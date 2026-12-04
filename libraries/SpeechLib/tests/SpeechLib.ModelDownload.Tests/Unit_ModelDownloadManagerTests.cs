@@ -305,10 +305,10 @@ public sealed class Unit_ModelDownloadManagerTests : IDisposable
     }
 
     [Fact]
-    public void Catalog_RecommendsParakeetInt4()
+    public void Catalog_RecommendsParakeetUltraInt4()
     {
         var recommended = ModelCatalog.Recommended;
-        Assert.Equal("Parakeet TDT 0.6B v3", recommended.CommercialName);
+        Assert.Equal("Parakeet Ultra 0.6B", recommended.CommercialName);
         Assert.Equal("int4", recommended.QuantizationFolder);
         Assert.Equal(ModelLatencyProfile.Streaming, recommended.Latency);
         Assert.Single(ModelCatalog.Models, m => m.IsRecommended);

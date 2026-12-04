@@ -42,14 +42,18 @@ public sealed class Unit_ModelCatalogPresentationTests
     }
 
     [Fact]
-    public void ParakeetVariants_ShareARepoButGetDistinctFolders()
+    public void ParakeetVariants_ShareTheirFamilysRepoButGetDistinctFolders()
     {
         var parakeet = ModelCatalog.Models
             .Where(m => m.CommercialName.StartsWith("Parakeet", StringComparison.Ordinal))
             .ToList();
 
-        Assert.True(parakeet.Count >= 2);
-        Assert.Single(parakeet.Select(m => m.RepoId).Distinct(StringComparer.Ordinal));
+        // Each Parakeet repo (v3, Ultra) keeps one sub-folder per precision.
+        foreach (var family in parakeet.GroupBy(m => m.RepoId, StringComparer.Ordinal))
+        {
+            Assert.True(family.Count() >= 2);
+            Assert.All(family, m => Assert.NotNull(m.QuantizationFolder));
+        }
         Assert.Equal(parakeet.Count, parakeet.Select(m => m.SubfolderName).Distinct().Count());
     }
 

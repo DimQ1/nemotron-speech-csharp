@@ -18,21 +18,20 @@ public static class ModelCatalog
         new(
             CommercialName: "Parakeet TDT 0.6B v3",
             RepoId: "DimQ1/parakeet-tdt-0.6b-v3-onnx",
-            Tagline: "Recommended — best accuracy, live text",
-            Description: "Most accurate model on our test set, now with live streaming: words show within a fraction of a second and settle about a second later. 25 European languages, compact 4-bit download.",
+            Tagline: "Original Parakeet v3, live text",
+            Description: "NVIDIA's original Parakeet v3 with live streaming: words show within a fraction of a second and settle about a second later. 25 European languages, compact 4-bit download.",
             SizeBytes: 730_850_263,
             Precision: ModelPrecision.Int4,
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
             Research: new ModelResearch(new WerMetrics(9.05, 6.67, 11.23), new SpeedMetrics(0.498), Cv17, "build/wer-reports/parakeet-tdt-int4-20261026.md"),
-            QuantizationFolder: "int4",
-            IsRecommended: true),
+            QuantizationFolder: "int4"),
         new(
             CommercialName: "Parakeet TDT 0.6B v3 Compact",
             RepoId: "DimQ1/parakeet-tdt-0.6b-v3-onnx",
             Tagline: "Same accuracy, smaller download",
-            Description: "The recommended Parakeet with a repacked encoder: a third smaller download and about 190 MB less memory, with the same accuracy on our test set. Good for phones and machines with little RAM.",
+            Description: "The 4-bit Parakeet v3 with a repacked encoder: a third smaller download and about 190 MB less memory, with the same accuracy on our test set. Good for phones and machines with little RAM.",
             SizeBytes: 477_239_719,
             Precision: ModelPrecision.Int4,
             ContextWindow: null,
@@ -64,6 +63,34 @@ public static class ModelCatalog
             UseCase: ModelUseCase.Multilingual,
             Research: new ModelResearch(new WerMetrics(12.84, 9.86, 15.58), new SpeedMetrics(0.296), Cv17, "build/wer-reports/parakeet-tdt-int8-20261026.md"),
             QuantizationFolder: "int8"),
+
+        // ── Parakeet Ultra (moondream/parakeet-ultra: parakeet-tdt-0.6b-v3 post-trained, same graphs and runtime) ─
+        // Measured 2026-12-04 with the same WerEval --streaming setup; v3 rerun that day: INT4 9.12 %, compact 8.96 %.
+        new(
+            CommercialName: "Parakeet Ultra 0.6B",
+            RepoId: "DimQ1/parakeet-ultra-onnx",
+            Tagline: "Recommended — fewest errors, live text",
+            Description: "Parakeet v3 post-trained by Moondream: the fewest errors on our test set, most of all in Russian. Words show within a fraction of a second and settle about a second later. 25 European languages, compact 4-bit download.",
+            SizeBytes: 730_850_263,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: null,
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(8.31, 5.51, 10.87), new SpeedMetrics(0.433), Cv17, "build/wer-reports/parakeet-ultra-int4-20261204.md"),
+            QuantizationFolder: "int4",
+            IsRecommended: true),
+        new(
+            CommercialName: "Parakeet Ultra 0.6B Compact",
+            RepoId: "DimQ1/parakeet-ultra-onnx",
+            Tagline: "Post-trained Parakeet, smaller download",
+            Description: "Parakeet Ultra with a repacked encoder: a third smaller download and less memory, still fewer errors than the original Parakeet on our test set. Good for phones and machines with little RAM.",
+            SizeBytes: 477_239_719,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: null,
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(8.56, 5.71, 11.19), new SpeedMetrics(0.428), Cv17, "build/wer-reports/parakeet-ultra-int4-compact-20261204.md"),
+            QuantizationFolder: "int4-compact"),
 
         // ── Nemotron 3.5 ASR (RNN-T, ONNX Runtime, streaming) ──
         new(
@@ -148,7 +175,7 @@ public static class ModelCatalog
 
     };
 
-    /// <summary>The recommended everyday model (Parakeet TDT INT4: best accuracy, live streaming).</summary>
+    /// <summary>The recommended everyday model (Parakeet Ultra INT4: fewest errors, live streaming).</summary>
     public static ModelDescriptor Recommended => Models.First(m => m.IsRecommended);
 
     /// <summary>
