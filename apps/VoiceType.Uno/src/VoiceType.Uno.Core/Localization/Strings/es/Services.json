@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Se agotó el tiempo de espera al detener el reconocimiento.",
+  "Services.Recognition.AudioLost": "El reconocimiento se quedó atrás: se perdieron {0} s de audio sin reconocer.",
   "Services.Recognition.HistoryCaptureStopped": "La captura para el historial se detuvo: {0}",
   "Services.Translation.EngineNative": "Motor de traducción: nativo (en el proceso)",
   "Services.Translation.EngineHttp": "Motor de traducción: servidor HTTP",

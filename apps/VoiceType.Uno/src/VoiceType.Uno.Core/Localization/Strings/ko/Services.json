@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "인식 종료 시간이 초과되었습니다.",
+  "Services.Recognition.AudioLost": "인식이 따라가지 못했습니다: {0}초 분량의 오디오가 손실되어 인식되지 않았습니다.",
   "Services.Recognition.HistoryCaptureStopped": "기록 캡처가 중지되었습니다: {0}",
   "Services.Translation.EngineNative": "번역 엔진: 네이티브(프로세스 내)",
   "Services.Translation.EngineHttp": "번역 엔진: HTTP 서버",

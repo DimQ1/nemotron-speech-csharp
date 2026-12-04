@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "認識の終了がタイムアウトしました。",
+  "Services.Recognition.AudioLost": "認識が追いつきませんでした：{0} 秒の音声が失われ、認識されませんでした。",
   "Services.Recognition.HistoryCaptureStopped": "履歴への記録が停止しました：{0}",
   "Services.Translation.EngineNative": "翻訳エンジン：ネイティブ（プロセス内）",
   "Services.Translation.EngineHttp": "翻訳エンジン：HTTP サーバー",

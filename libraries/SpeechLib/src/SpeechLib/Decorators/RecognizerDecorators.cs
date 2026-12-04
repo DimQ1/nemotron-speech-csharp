@@ -34,6 +34,8 @@ public sealed class MetricsRecognizerDecorator : IStreamingSpeechRecognizer, ILa
 
     public void ResetStreamingState() => _inner.ResetStreamingState();
 
+    public void WarmUp() => _inner.WarmUp();
+
     /// <summary>Get the inner recognizer (for unwrapping decorators).</summary>
     public IStreamingSpeechRecognizer GetInner() => _inner;
 
@@ -102,6 +104,8 @@ public sealed class LoggingRecognizerDecorator : IStreamingSpeechRecognizer, ILa
         (_inner as IRuntimeConfigurable)?.TrySetSearchOptions(numBeams, repetitionPenalty) == true;
 
     public void ResetStreamingState() => _inner.ResetStreamingState();
+
+    public void WarmUp() => _inner.WarmUp();
 
     public string? ProcessAudio(float[] chunk)
     {

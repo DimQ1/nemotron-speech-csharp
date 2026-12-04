@@ -99,6 +99,32 @@ public sealed class Unit_RecognizerWarmupTests
         Assert.Equal(["process:8960:silence"], recognizer.Calls);
     }
 
+    /// <summary>Has its own warm-up, like Parakeet TDT (a silent chunk would never reach its model).</summary>
+    private sealed class OwnWarmupRecognizer : IStreamingSpeechRecognizer
+    {
+        public int SampleRate => 16000;
+        public int ChunkSamples => 1600;
+        public int WarmUps { get; private set; }
+        public int Processed { get; private set; }
+        public string? ProcessAudio(float[] chunk) { Processed++; return null; }
+        public string? Flush() => null;
+        public void WarmUp() => WarmUps++;
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void Run_ShouldUseTheRecognizersOwnWarmUpThroughDecorators()
+    {
+        var inner = new OwnWarmupRecognizer();
+        using var decorated = new SpeechLib.Decorators.LoggingRecognizerDecorator(
+            new SpeechLib.Decorators.MetricsRecognizerDecorator(inner, "test"), _ => { });
+
+        RecognizerWarmup.Run(decorated);
+
+        Assert.Equal(1, inner.WarmUps);
+        Assert.Equal(0, inner.Processed);
+    }
+
     [Fact]
     public void LiveTranscriber_ShouldWarmUpBeforeTheFirstBatchAndStartTheStreamAtZero()
     {

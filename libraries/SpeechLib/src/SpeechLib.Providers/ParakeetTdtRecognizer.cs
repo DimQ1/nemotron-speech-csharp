@@ -348,6 +348,18 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         _lastTokenStartSample = long.MinValue;
     }
 
+    /// <summary>
+    /// Runs the encoder and decoder once on a silent window of the shortest commit window (3.84 s). A streaming chunk of
+    /// silence would not reach the model: a step needs <see cref="ChunkSeconds"/> of new audio and the silence gate skips
+    /// the encoder for it. <see cref="Transcribe"/> does not touch the streaming state, which is reset anyway.
+    /// </summary>
+    public void WarmUp()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _ = Transcribe(new float[MinCommitSamples]);
+        ResetStreamingState();
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<WordTiming> TranscribeWords(float[] waveform)
     {

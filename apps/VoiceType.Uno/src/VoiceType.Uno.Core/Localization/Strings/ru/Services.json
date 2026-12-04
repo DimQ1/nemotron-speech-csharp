@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Истекло время остановки распознавания.",
+  "Services.Recognition.AudioLost": "Распознавание не успевало: {0} с звука потеряно и не распознано.",
   "Services.Recognition.HistoryCaptureStopped": "Запись в историю остановлена: {0}",
   "Services.Translation.EngineNative": "Движок перевода: встроенный (в процессе)",
   "Services.Translation.EngineHttp": "Движок перевода: HTTP-сервер",

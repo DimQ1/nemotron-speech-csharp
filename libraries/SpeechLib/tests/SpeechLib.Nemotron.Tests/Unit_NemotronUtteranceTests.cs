@@ -1243,4 +1243,33 @@ public sealed class Unit_NemotronUtteranceTests
         Assert.Equal(0, warmed.Engine.Calls[1].ChunkIndex);                // the chunk after the warm-up is chunk 0 again
         Assert.Equal(first.StartSeconds + N / 16000.0, unreset.Feed(new float[N]).PartialWords![^1].StartSeconds, 6);   // one chunk late
     }
+
+    [Fact]
+    public void Warmup_ShouldRunTheModelButLeaveTheGainControlAsNew()
+    {
+        using var warmed = Make(RawOptions() with { AutoGain = true });
+        using var fresh = Make(RawOptions() with { AutoGain = true });
+
+        RecognizerWarmup.Run(warmed.Recognizer);
+        Assert.Single(warmed.Engine.Calls);                                  // the silent chunk reached the model
+
+        // Quiet syllables over room tone: the gain control lifts them, from a noise floor the warm-up must not have lowered.
+        var random = new Random(7);
+        var audio = new float[3 * N];
+        for (var i = 0; i < audio.Length; i++)
+        {
+            var syllable = i / 1600 % 3 == 1;                               // 100 ms bursts every 300 ms
+            audio[i] = (float)((random.NextDouble() - 0.5) * 0.0006 + (syllable ? 0.004 * Math.Sin(i * 0.2) : 0));
+        }
+        warmed.FeedChunks(3, audio);
+        fresh.FeedChunks(3, audio);
+
+        var afterWarmup = warmed.Engine.Calls.Skip(1).ToList();
+        Assert.Equal(fresh.Engine.Calls.Count, afterWarmup.Count);
+        for (var k = 0; k < afterWarmup.Count; k++)
+        {
+            Assert.Equal(fresh.Engine.Calls[k].ChunkIndex, afterWarmup[k].ChunkIndex);
+            Assert.Equal(fresh.Engine.Calls[k].Chunk, afterWarmup[k].Chunk);       // bit for bit the audio of a new recognizer
+        }
+    }
 }

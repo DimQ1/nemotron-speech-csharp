@@ -17,6 +17,13 @@ namespace VoiceType.Uno.Services;
 /// </summary>
 public sealed class RecognitionService : IDisposable, IAsyncDisposable
 {
+    /// <summary>
+    /// Captured audio kept while recognition is behind: ten minutes. Recognition that falls behind for a while (the first
+    /// run, a decision over two model branches, a busy phone) catches up from the queue and no audio is lost; only a
+    /// recognizer slower than real time for ten minutes loses the oldest audio, and says so (<see cref="Error"/>).
+    /// </summary>
+    private const int MaxBacklogSeconds = 600;
+
     private readonly IAudioSourceFactory _audioSourceFactory;
 
     private IStreamingSpeechRecognizer? _recognizer;
@@ -85,7 +92,14 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
         ModelState = ModelLifecycleState.Loading;
         try
         {
-            var recognizer = await Task.Run(() => CreateRecognizer(settings)).ConfigureAwait(false);
+            var recognizer = await Task.Run(() =>
+            {
+                var created = CreateRecognizer(settings);
+                // One run on silence while the model loads, so the first words of the first session do not wait for
+                // ONNX Runtime's lazy first run; the stream is left as new.
+                RecognizerWarmup.Run(created);
+                return created;
+            }).ConfigureAwait(false);
             var info = await Task.Run(() => DescribeRecognizer(recognizer, settings.ModelPath)).ConfigureAwait(false);
             var previous = Interlocked.Exchange(ref _recognizer, recognizer);
             Volatile.Write(ref _recognizerInfo, info);
@@ -205,7 +219,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
         _lastCommitted = null;
         _captureException = null;
 
-        var buffer = new ConcurrentQueueWrapper();
+        var buffer = new ConcurrentQueueWrapper((long)_recognizer.SampleRate * MaxBacklogSeconds);
         var signal = new ManualResetEventSlim(false);
         var capture = new SwitchableCapture(_audioSourceFactory, _recognizer.SampleRate, buffer, signal);
         capture.Failed += OnCaptureFailed;
@@ -232,7 +246,8 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
         _buffer = buffer;
         _signal = signal;
         _capture = capture;
-        _processTask = Task.Run(() => ProcessLoop(pipeline, tap, capture, buffer, signal));
+        var sampleRate = _recognizer.SampleRate;
+        _processTask = Task.Run(() => ProcessLoop(pipeline, tap, capture, buffer, signal, sampleRate));
     }
 
     /// <summary>The source capture runs on now (meaningful while <see cref="IsRunning"/>).</summary>
@@ -290,7 +305,11 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
             SetLanguageCore(language);
     }
 
-    /// <summary>Stops capture, waits for final decoding, and releases session resources.</summary>
+    /// <summary>
+    /// Stops capture, waits until the audio still queued has been recognized and flushed, and releases session resources.
+    /// There is no time limit: the decode loop owns the recognizer until it ends, so a new session, a model reload or a
+    /// source restart that went ahead earlier would reset or dispose the recognizer under audio that was not yet heard.
+    /// </summary>
     public async Task StopAndCleanupAsync()
     {
         Stop();
@@ -300,12 +319,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
         {
             try
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                await processTask.WaitAsync(timeout.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                Error?.Invoke(new TimeoutException(Loc.T("Services.Recognition.ShutdownTimedOut")));
+                await processTask.ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -330,8 +344,10 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
     }
 
     private Task ProcessLoop(
-        IRecognitionPipeline pipeline, IRecognitionTap? tap, SwitchableCapture capture, ConcurrentQueueWrapper buffer, ManualResetEventSlim signal)
+        IRecognitionPipeline pipeline, IRecognitionTap? tap, SwitchableCapture capture, ConcurrentQueueWrapper buffer, ManualResetEventSlim signal,
+        int sampleRate)
     {
+        var lost = new LostAudio(sampleRate);
         try
         {
             // IsActive stays true while the source is being exchanged, so a switch never ends the session.
@@ -341,6 +357,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
                 while (buffer.TryDequeue(out var batch))
                 {
                     gotData = true;
+                    AccountLostAudio(buffer, lost, ref tap);
                     if (capture.IsSwitchMarker(batch, out var newSource))
                     {
                         // Not audio: the place in the stream where the source changed.
@@ -372,6 +389,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
                 }
             }
 
+            AccountLostAudio(buffer, lost, ref tap, final: true);
             RecognitionStep tail;
             lock (_recognizerOperationGate)
                 tail = pipeline.Flush();
@@ -393,6 +411,42 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Audio the queue gave up since the last call (recognition was more than <see cref="MaxBacklogSeconds"/> behind):
+    /// the tap gets the gap so History keeps its timeline, the user gets the total, at most every 10 s (and once more at
+    /// the end of the session when more was lost since).
+    /// </summary>
+    private void AccountLostAudio(ConcurrentQueueWrapper buffer, LostAudio lost, ref IRecognitionTap? tap, bool final = false)
+    {
+        var dropped = buffer.DroppedSamples;
+        if (dropped > lost.Tapped)
+        {
+            var gap = dropped - lost.Tapped;
+            lost.Tapped = dropped;
+            InvokeTap(ref tap, t => t.OnAudioLost(gap));
+        }
+
+        if (lost.Tapped == lost.Shown)
+            return;
+        var now = Environment.TickCount64;
+        if (!final && lost.ShownAt is { } shownAt && now - shownAt < 10_000)
+            return;
+
+        lost.Shown = lost.Tapped;
+        lost.ShownAt = now;
+        var seconds = Math.Round((double)lost.Shown / lost.SampleRate, 1);
+        Error?.Invoke(new InvalidOperationException(Loc.F("Services.Recognition.AudioLost", seconds)));
+    }
+
+    /// <summary>Lost samples of one session: given to the tap, shown to the user, and when they were last shown.</summary>
+    private sealed class LostAudio(int sampleRate)
+    {
+        public int SampleRate { get; } = sampleRate;
+        public long Tapped { get; set; }
+        public long Shown { get; set; }
+        public long? ShownAt { get; set; }
     }
 
     /// <summary>Calls the tap; a failing tap is dropped for the rest of the session.</summary>
@@ -506,6 +560,13 @@ public interface IRecognitionTap
 
     /// <summary>A batch of <paramref name="samples"/> dropped because capture is muted.</summary>
     void OnMuted(int samples);
+
+    /// <summary>
+    /// <paramref name="samples"/> of captured audio that were never recognized: recognition fell so far behind that the
+    /// capture queue gave them up. Like muted audio they are not in the file, but the time passed; the default records them
+    /// as a muted stretch so the timeline stays continuous.
+    /// </summary>
+    void OnAudioLost(long samples) => OnMuted((int)Math.Min(samples, int.MaxValue));
 
     /// <summary>The batch was recognized: its uncommitted tail and the raw text it committed.</summary>
     void OnStep(int samples, string? tail, string? committed);

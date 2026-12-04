@@ -119,6 +119,14 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
         _inner.ResetStreamingState();
     }
 
+    /// <summary>Warms up the inner recognizer directly: the gate would hold a chunk of silence back from it.</summary>
+    public void WarmUp()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _inner.WarmUp();
+        ResetStreamingState();
+    }
+
     // ---- IRuntimeConfigurable ----
 
     /// <inheritdoc />

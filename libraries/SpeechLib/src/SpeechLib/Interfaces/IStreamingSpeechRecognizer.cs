@@ -48,4 +48,17 @@ public interface IStreamingSpeechRecognizer : IDisposable
     /// (e.g. Parakeet TDT) override this.
     /// </summary>
     void ResetStreamingState() { }
+
+    /// <summary>
+    /// Runs the model once on silence so that the first chunk of a live session does not pay for lazy initialization
+    /// (the first ONNX Runtime run allocates its arenas and picks its kernels), and leaves no trace in the stream: the clock,
+    /// the buffers and the decoder state are as after <see cref="ResetStreamingState"/>. The default feeds one silent chunk
+    /// and resets. A recognizer whose silent chunk would not reach the model (a silence gate, a minimum window) or would
+    /// change state that a reset keeps (gain control) overrides it. Call it before a session, never during one.
+    /// </summary>
+    void WarmUp()
+    {
+        ProcessAudio(new float[ChunkSamples]);
+        ResetStreamingState();
+    }
 }

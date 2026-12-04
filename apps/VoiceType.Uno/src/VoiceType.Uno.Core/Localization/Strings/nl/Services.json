@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Time-out bij het afsluiten van de herkenning.",
+  "Services.Recognition.AudioLost": "De herkenning liep achter: {0} s audio is verloren gegaan en niet herkend.",
   "Services.Recognition.HistoryCaptureStopped": "Opname voor Geschiedenis gestopt: {0}",
   "Services.Translation.EngineNative": "Vertaalengine: native (in het proces)",
   "Services.Translation.EngineHttp": "Vertaalengine: HTTP-server",

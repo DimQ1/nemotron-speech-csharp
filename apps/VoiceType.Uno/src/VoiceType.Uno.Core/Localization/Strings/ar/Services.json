@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "انتهت مهلة إيقاف التعرف.",
+  "Services.Recognition.AudioLost": "تأخر التعرف: فُقدت {0} ث من الصوت ولم يُتعرَّف عليها.",
   "Services.Recognition.HistoryCaptureStopped": "توقف الالتقاط للسجل: {0}",
   "Services.Translation.EngineNative": "محرك الترجمة: مدمج (داخل العملية)",
   "Services.Translation.EngineHttp": "محرك الترجمة: خادم HTTP",

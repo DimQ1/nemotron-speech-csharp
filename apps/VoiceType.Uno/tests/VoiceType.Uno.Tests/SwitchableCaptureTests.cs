@@ -11,7 +11,7 @@ public class SwitchableCaptureTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     private readonly FakeAudioSourceFactory _factory = new();
-    private readonly ConcurrentQueueWrapper _buffer = new(capacity: 100_000);
+    private readonly ConcurrentQueueWrapper _buffer = new();
     private readonly ManualResetEventSlim _signal = new(false);
 
     private SwitchableCapture Create() => new(_factory, 16000, _buffer, _signal) { StartGrace = TimeSpan.FromMilliseconds(120) };

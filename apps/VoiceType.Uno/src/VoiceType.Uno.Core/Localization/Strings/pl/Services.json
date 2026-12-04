@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Przekroczono czas zatrzymywania rozpoznawania.",
+  "Services.Recognition.AudioLost": "Rozpoznawanie nie nadążało: utracono {0} s dźwięku, który nie został rozpoznany.",
   "Services.Recognition.HistoryCaptureStopped": "Zapis do historii zatrzymany: {0}",
   "Services.Translation.EngineNative": "Silnik tłumaczenia: wbudowany (w procesie)",
   "Services.Translation.EngineHttp": "Silnik tłumaczenia: serwer HTTP",

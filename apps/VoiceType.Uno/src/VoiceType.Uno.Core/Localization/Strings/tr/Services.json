@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Tanımayı kapatma zaman aşımına uğradı.",
+  "Services.Recognition.AudioLost": "Tanıma geride kaldı: {0} sn ses kayboldu ve tanınmadı.",
   "Services.Recognition.HistoryCaptureStopped": "Geçmiş için yakalama durdu: {0}",
   "Services.Translation.EngineNative": "Çeviri motoru: yerel (işlem içi)",
   "Services.Translation.EngineHttp": "Çeviri motoru: HTTP sunucusu",

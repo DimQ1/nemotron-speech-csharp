@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "पहचान बंद होने का समय समाप्त हो गया।",
+  "Services.Recognition.AudioLost": "पहचान पीछे रह गई: {0} सेकंड का ऑडियो खो गया और पहचाना नहीं गया।",
   "Services.Recognition.HistoryCaptureStopped": "इतिहास के लिए कैप्चर रुक गया: {0}",
   "Services.Translation.EngineNative": "अनुवाद इंजन: नेटिव (इन-प्रोसेस)",
   "Services.Translation.EngineHttp": "अनुवाद इंजन: HTTP सर्वर",

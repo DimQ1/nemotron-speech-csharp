@@ -233,6 +233,27 @@ public sealed class NemotronUtteranceRecognizer : ITimedUtteranceRecognizer, ILa
         _lastWordEnd = 0;
     }
 
+    /// <summary>
+    /// Runs one chunk of silence through the model (encoder, prediction network, joint and the Silero gate) and resets the
+    /// stream. The silence bypasses the gain control: its 2 s noise-floor history survives <see cref="ResetStreamingState"/>
+    /// on purpose (it describes the microphone), and digital zeros in it would set the floor for the first seconds of speech.
+    /// </summary>
+    public void WarmUp()
+    {
+        ThrowIfDisposed();
+        var gain = _gain;
+        _gain = null;
+        try
+        {
+            Feed(new float[_engine.ChunkSamples + _engine.Engine.LookaheadSamples]);
+        }
+        finally
+        {
+            _gain = gain;
+            ResetStreamingState();
+        }
+    }
+
     // ── utterance interface ─────────────────────────────────────────────
 
     /// <inheritdoc />

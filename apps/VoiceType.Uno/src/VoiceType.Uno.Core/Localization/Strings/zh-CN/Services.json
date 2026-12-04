@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "识别关闭超时。",
+  "Services.Recognition.AudioLost": "识别跟不上：{0} 秒音频已丢失，未被识别。",
   "Services.Recognition.HistoryCaptureStopped": "历史记录采集已停止：{0}",
   "Services.Translation.EngineNative": "翻译引擎：本机（进程内）",
   "Services.Translation.EngineHttp": "翻译引擎：HTTP 服务器",

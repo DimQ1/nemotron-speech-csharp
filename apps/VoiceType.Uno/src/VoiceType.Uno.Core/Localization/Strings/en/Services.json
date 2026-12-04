@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Recognition shutdown timed out.",
+  "Services.Recognition.AudioLost": "Recognition fell behind: {0} s of audio were lost and not recognized.",
   "Services.Recognition.HistoryCaptureStopped": "History capture stopped: {0}",
   "Services.Translation.EngineNative": "Translation engine: native (in-process)",
   "Services.Translation.EngineHttp": "Translation engine: HTTP server",

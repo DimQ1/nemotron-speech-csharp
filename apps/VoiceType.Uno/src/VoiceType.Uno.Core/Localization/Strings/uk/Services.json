@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Минув час очікування зупинки розпізнавання.",
+  "Services.Recognition.AudioLost": "Розпізнавання не встигало: {0} с звуку втрачено й не розпізнано.",
   "Services.Recognition.HistoryCaptureStopped": "Запис в історію зупинено: {0}",
   "Services.Translation.EngineNative": "Рушій перекладу: вбудований (у процесі)",
   "Services.Translation.EngineHttp": "Рушій перекладу: HTTP-сервер",

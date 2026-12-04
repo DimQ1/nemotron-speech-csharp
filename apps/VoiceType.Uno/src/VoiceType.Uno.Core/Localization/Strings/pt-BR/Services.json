@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "O encerramento do reconhecimento excedeu o tempo limite.",
+  "Services.Recognition.AudioLost": "O reconhecimento ficou para trás: {0} s de áudio foram perdidos e não reconhecidos.",
   "Services.Recognition.HistoryCaptureStopped": "A captura para o histórico parou: {0}",
   "Services.Translation.EngineNative": "Mecanismo de tradução: nativo (no processo)",
   "Services.Translation.EngineHttp": "Mecanismo de tradução: servidor HTTP",

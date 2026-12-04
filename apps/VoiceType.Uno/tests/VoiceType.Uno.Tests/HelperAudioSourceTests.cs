@@ -10,7 +10,7 @@ public class HelperAudioSourceTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
-    private readonly ConcurrentQueueWrapper _buffer = new(capacity: 10_000);
+    private readonly ConcurrentQueueWrapper _buffer = new();
     private readonly ManualResetEventSlim _signal = new(false);
     private readonly CaptureState _state = new();
 

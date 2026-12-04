@@ -1,5 +1,5 @@
 {
-  "Services.Recognition.ShutdownTimedOut": "Zeitüberschreitung beim Beenden der Erkennung.",
+  "Services.Recognition.AudioLost": "Die Erkennung kam nicht hinterher: {0} s Audio gingen verloren und wurden nicht erkannt.",
   "Services.Recognition.HistoryCaptureStopped": "Aufnahme für den Verlauf gestoppt: {0}",
   "Services.Translation.EngineNative": "Übersetzungs-Engine: nativ (im Prozess)",
   "Services.Translation.EngineHttp": "Übersetzungs-Engine: HTTP-Server",
