@@ -1,0 +1,75 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Services.json
+  s_a5f71b8eefb458::t_2d69cb2fb0b1f5 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Services.json
+  s_a5f71b8eefb458::t_175e24d0210a6f 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Services.json
+  s_a5f71b8eefb458::t_e1ee03185e9f4f 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Services.json
+  s_a5f71b8eefb458::t_7a30b7e43100f3 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Services.json
+  s_a5f71b8eefb458::t_f93b2968e3b01e 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Services.json
+  s_a5f71b8eefb458::t_f64f0e21b07320 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Services.json
+  s_a5f71b8eefb458::t_219b42854f3c9c 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Services.json
+  s_a5f71b8eefb458::t_8787852f624e18 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Services.json
+  s_a5f71b8eefb458::t_8da40a88f27019 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Services.json
+  s_a5f71b8eefb458::t_ede7f848403810 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Services.json
+  s_a5f71b8eefb458::t_a7a97caa828b65 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Services.json
+  s_a5f71b8eefb458::t_4cc481e83e3110 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Services.json
+  s_a5f71b8eefb458::t_ccb6a66007d045 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Services.json
+  s_a5f71b8eefb458::t_2419ff51f16c29 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Services.json
+  s_a5f71b8eefb458::t_a101e9dc31441c 2
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Services.json
+  s_a5f71b8eefb458::t_86c14d4be9a06a 2
+libraries/SpeechLib/src/SpeechLib/Decorators/RecognizerDecorators.cs
+  s_a5f71b8eefb458::t_a1d120de62f23a 37-38,108-109
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_ConcurrentQueueWrapperTests.cs
+  s_a5f71b8eefb458::t_611d8b79bd3c85 11,26-29,32,34,37-65
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/RecognitionService.cs
+  s_a5f71b8eefb458::t_a7e797f5b36a7b 20-26,95-102,222,249-250,308-312,322,347-348,350,360,392,416-451,564-570
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/HelperAudioSourceTests.cs
+  s_a5f71b8eefb458::t_ed670bdba4ac5e 13
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/SwitchableCaptureTests.cs
+  s_a5f71b8eefb458::t_718e6c938d60ee 14
+libraries/SpeechLib/src/SpeechLib.Providers/Nemotron/NemotronUtteranceRecognizer.cs
+  s_a5f71b8eefb458::t_2c72648919b7e1 236-256
+libraries/SpeechLib/src/SpeechLib.Providers/ParakeetTdtRecognizer.cs
+  s_a5f71b8eefb458::t_089e8f7807ef58 351-362
+libraries/SpeechLib/src/SpeechLib/Audio/ConcurrentQueueWrapper.cs
+  s_a5f71b8eefb458::t_c2ec413bf3d84e 9-15,18-20,22,24,26,28-31,33-34,36,39-40,45-47,49-52,55-56,66,68-70,72-73,88
+libraries/SpeechLib/src/SpeechLib/Audio/VadSpeechRecognizer.cs
+  s_a5f71b8eefb458::t_6ec161920a25fb 122-129
+libraries/SpeechLib/src/SpeechLib/Interfaces/IStreamingSpeechRecognizer.cs
+  s_a5f71b8eefb458::t_f79fe41c654645 51-63
+libraries/SpeechLib/src/SpeechLib/RecognizerWarmup.cs
+  s_a5f71b8eefb458::t_b08833bb604098 7-10,17
+libraries/SpeechLib/tests/SpeechLib.Nemotron.Tests/Unit_NemotronUtteranceTests.cs
+  s_a5f71b8eefb458::t_7714d295204ba1 1246-1274
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_RecognizerWarmupTests.cs
+  s_a5f71b8eefb458::t_bc75f2cc121287 102-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4c8dd344868ce1a25b3d14310306d87539a822f1",
+  "prompts": {},
+  "sessions": {
+    "s_a5f71b8eefb458": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f278752c-fc4a-4afc-8152-21127175d19b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
