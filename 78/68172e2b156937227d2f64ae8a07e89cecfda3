@@ -1,0 +1,19 @@
+docs/store/uno-store-release.md
+  s_a5f71b8eefb458::t_42e72a681bbc20 22-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7868172e2b156937227d2f64ae8a07e89cecfda3",
+  "prompts": {},
+  "sessions": {
+    "s_a5f71b8eefb458": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f278752c-fc4a-4afc-8152-21127175d19b",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
