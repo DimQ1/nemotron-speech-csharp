@@ -53,7 +53,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private static readonly Regex DecodeSpacePattern = new(@"\A\s|\s\B|(\s)\b", RegexOptions.Compiled);
 
     /// <summary>Audio samples per encoder frame (160 samples/mel frame × 8 subsampling).</summary>
-    private const int SamplesPerFrame = 1280;
+    private const int DefaultSamplesPerFrame = 1280;
 
     /// <summary>Encoder output width.</summary>
     private const int EncoderDim = 1024;
@@ -62,7 +62,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private const int StateSize = 2 * 640;
 
     /// <summary>Shortest window worth sending through the encoder for a preview.</summary>
-    private const int MinPreviewSamples = 6 * SamplesPerFrame; // 0.48 s
+    private const int MinPreviewSamples = 6 * DefaultSamplesPerFrame; // 0.48 s
 
     /// <summary>
     /// Ceiling on the silence threshold (≈ −54 dBFS peak). The effective threshold is the
@@ -79,7 +79,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// committing from a very short window mis-hears the first word (the preview still
     /// shows it immediately, revisable).
     /// </summary>
-    private const int MinCommitSamples = 48 * SamplesPerFrame; // 3.84 s
+    private const int MinCommitSamples = 48 * DefaultSamplesPerFrame; // 3.84 s
 
     /// <summary>Default step: text shows within a third of a second of being spoken.</summary>
     public const double DefaultChunkSeconds = 0.32;
@@ -112,6 +112,10 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private int _committedSamples;  // committed boundary, relative to _audio[0] (frame-aligned)
     private int _examinedSamples;   // relative end of the frames decoded with full right context in the last step
     private int _steppedSamples;    // _audio.Count when the last step ran
+    private readonly int _melDim;          // feature channels the preprocessor produces / the encoder takes
+    private readonly int _encoderDim;      // encoder output channels
+    private readonly int _frameSamples;    // audio samples per encoder output frame (decoder time step)
+    private readonly int _alignSamples;    // grid (absolute samples) encoder windows start on; a multiple of _frameSamples
     private readonly int _chunkSamples;
     private readonly int _leftSamples;
     private readonly int _rightSamples;
@@ -230,7 +234,19 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         _vocabSize = _vocab.Count;
         _blankIdx = _vocab.First(kv => kv.Value == "<blk>").Key;
 
-        _maxTokensPerStep = LoadMaxTokensPerStep(Path.Combine(dir, "config.json"));
+        var configPath = Path.Combine(dir, "config.json");
+        _maxTokensPerStep = LoadMaxTokensPerStep(configPath);
+
+        // Encoder geometry. Parakeet: 128 mel in, 1024 wide, one frame per 1280 samples. Other trunks (hybrids built with
+        // tools/converters/Alloy) say so: the preprocessor's and the encoder's output widths are read from the graphs, the frame
+        // length and the grid windows must start on come from config.json (encoder_frame_samples, window_align_samples).
+        _melDim = ReadDim(_preprocessor.OutputMetadata[_preprocessor.OutputNames[0]], 128);
+        _encoderDim = ReadDim(_encoder.OutputMetadata[_encoder.OutputNames[0]], EncoderDim);
+        _frameSamples = LoadConfigInt(configPath, "encoder_frame_samples", DefaultSamplesPerFrame);
+        _alignSamples = LoadConfigInt(configPath, "window_align_samples", _frameSamples);
+        if (_frameSamples <= 0 || _alignSamples < _frameSamples || _alignSamples % _frameSamples != 0)
+            throw new InvalidDataException(
+                $"config.json: window_align_samples ({_alignSamples}) must be a positive multiple of encoder_frame_samples ({_frameSamples}).");
 
         // Window boundaries are cut on whole encoder frames so committed frames line up
         // exactly from one step to the next (5 s = 62.5 frames would drift half a frame).
@@ -245,10 +261,10 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         _state = new DecoderState(_blankIdx);
     }
 
-    private static int ToFrameSamples(double seconds, int minFrames)
+    private int ToFrameSamples(double seconds, int minFrames)
     {
-        var frames = (int)Math.Round(seconds * 16000 / SamplesPerFrame);
-        return Math.Max(minFrames, frames) * SamplesPerFrame;
+        var frames = (int)Math.Round(seconds * 16000 / _alignSamples);
+        return Math.Max(minFrames, frames) * _alignSamples;
     }
 
     // ------------------------------------------------------------------ //
@@ -439,7 +455,8 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         // than the words after it before the joint reliably prefers it over blank.
         int right = _state.LastToken == _blankIdx ? _onsetSamples : _rightSamples;
 
-        int windowStart = Math.Max(0, _committedSamples - _leftSamples);
+        // Windows start on the encoder's alignment grid (absolute): a model whose trunk is coarser than its output frame needs it.
+        int windowStart = Math.Max(0, _committedSamples - _leftSamples) / _alignSamples * _alignSamples;
         int windowLength = _audio.Count - windowStart;
 
         // Phase-1 extent: everything but the trailing right context, on whole frames.
@@ -448,7 +465,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             ? open
             : windowLength < MinCommitSamples
                 ? 0
-                : Math.Max(0, open - right) / SamplesPerFrame * SamplesPerFrame;
+                : Math.Max(0, open - right) / _frameSamples * _frameSamples;
         bool preview = _previewEnabled && !flush;
         bool examineGrew = _committedSamples + examineSamples > _examinedSamples;
         if (!flush && !examineGrew && !preview)
@@ -469,10 +486,10 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         var encodings = Encode(window);
         long windowStartAbs = _trimmedSamples + windowStart;
         int totalFrames = encodings.Length;
-        int leftFrames = (_committedSamples - windowStart) / SamplesPerFrame;
+        int leftFrames = (_committedSamples - windowStart) / _frameSamples;
         int examineEnd = flush
             ? totalFrames
-            : Math.Min(totalFrames, leftFrames + examineSamples / SamplesPerFrame);
+            : Math.Min(totalFrames, leftFrames + examineSamples / _frameSamples);
 
         var scratch = _state.Clone();
         int nextFrame = leftFrames;
@@ -513,16 +530,16 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
                 // duration does: those frames belong to that token, re-decoding them from
                 // the post-token state can emit it again ("starve started").
                 int boundary = Math.Min(totalFrames, decoded.LastTokenEnd);
-                _committedSamples = windowStart + boundary * SamplesPerFrame;
+                _committedSamples = windowStart + boundary * _frameSamples;
                 examineEnd = Math.Max(examineEnd, boundary);
             }
-            else if (examineEnd - leftFrames > _silenceSamples / SamplesPerFrame)
+            else if (examineEnd - leftFrames > _silenceSamples / _frameSamples)
             {
                 // A long token-free stretch: keep only its most recent silenceContext open.
-                _committedSamples = windowStart + (examineEnd - _silenceSamples / SamplesPerFrame) * SamplesPerFrame;
+                _committedSamples = windowStart + (examineEnd - _silenceSamples / _frameSamples) * _frameSamples;
             }
 
-            _examinedSamples = windowStart + examineEnd * SamplesPerFrame;
+            _examinedSamples = windowStart + examineEnd * _frameSamples;
         }
 
         if (flush)
@@ -547,7 +564,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             Console.Error.WriteLine(
                 $"[parakeet] step flush={flush} audio={_trimmedSamples + _audio.Count} committed={_trimmedSamples + _committedSamples} " +
                 $"examined={_trimmedSamples + _examinedSamples} window={windowStart}+{windowLength} frames={totalFrames} left={leftFrames} " +
-                $"examineEnd={examineEnd} right={right / SamplesPerFrame}f tokens={committed.Count} preview={_previewIds.Count} " +
+                $"examineEnd={examineEnd} right={right / _frameSamples}f tokens={committed.Count} preview={_previewIds.Count} " +
                 $"lastEmit={_state.LastEmitSample} ms={_lastStepSeconds * 1000:F0}");
         }
 
@@ -643,7 +660,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             return true;
 
         // Audio since one frame after the last token is below the silence floor.
-        long quietFrom = lastEmit + SamplesPerFrame - _trimmedSamples;
+        long quietFrom = lastEmit + _frameSamples - _trimmedSamples;
         long quietLength = _audio.Count - quietFrom;
         return quietFrom >= 0
                && quietLength > _stopEouSamples
@@ -658,7 +675,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// </summary>
     private void TrimConsumedAudio()
     {
-        int removable = _committedSamples - _leftSamples;
+        int removable = (_committedSamples - _leftSamples) / _alignSamples * _alignSamples;
         if (removable <= _leftSamples)
             return;
 
@@ -930,7 +947,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
                 // Blank-based endpointing: the silence between two emitted tokens
                 // is the run of blank frames between them. A gap longer than
                 // _stopEouSamples marks the start of a new utterance.
-                long absSample = windowStartSample + (long)t * SamplesPerFrame;
+                long absSample = windowStartSample + (long)t * _frameSamples;
                 if (state.LastEmitSample >= 0 && absSample - state.LastEmitSample > _stopEouSamples)
                     splits.Add(tokens.Count);
                 state.LastEmitSample = absSample;
@@ -961,7 +978,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             {
                 lastTokenEnd = t;
                 // The frame that emitted the token up to the end of its duration (at least that frame).
-                timed[^1] = PositionToken(token, windowStartSample, emitFrame, t);
+                timed[^1] = PositionToken(token, windowStartSample, emitFrame, t, _frameSamples);
             }
         }
 
@@ -973,10 +990,10 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// (<paramref name="emitFrame"/>, relative to the window that starts at <paramref name="windowStartSample"/>)
     /// to the frame the decoder moved to after its duration (<paramref name="nextFrame"/>), at least one frame long.
     /// </summary>
-    internal static TimedWordBuilder.RawToken PositionToken(int token, long windowStartSample, int emitFrame, int nextFrame) =>
+    internal static TimedWordBuilder.RawToken PositionToken(int token, long windowStartSample, int emitFrame, int nextFrame, int frameSamples = DefaultSamplesPerFrame) =>
         new(token,
-            windowStartSample + (long)emitFrame * SamplesPerFrame,
-            windowStartSample + (long)Math.Max(nextFrame, emitFrame + 1) * SamplesPerFrame);
+            windowStartSample + (long)emitFrame * frameSamples,
+            windowStartSample + (long)Math.Max(nextFrame, emitFrame + 1) * frameSamples);
 
     private static SessionOptions CreateSessionOptions(string executionProvider)
     {
@@ -1023,8 +1040,8 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private (float[][] encodings, int encLen) RunEncoder(float[] features, long featuresLens)
     {
         // nemo128 produced features [1, 128, T]
-        int t = (int)(features.LongLength / 128);
-        var audioTensor = new DenseTensor<float>(features, new[] { 1, 128, t });
+        int t = (int)(features.LongLength / _melDim);
+        var audioTensor = new DenseTensor<float>(features, new[] { 1, _melDim, t });
         var lenTensor = new DenseTensor<long>(new[] { featuresLens }, new[] { 1 });
 
         var inputs = new List<NamedOnnxValue>
@@ -1038,7 +1055,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         var encLens = results[1].AsTensor<long>();
 
         int tEnc = (int)encLens[0];
-        int totalFrames = (int)(outputs.Length / EncoderDim);   // batch(1) * T_enc
+        int totalFrames = (int)(outputs.Length / _encoderDim);   // batch(1) * T_enc
         if (TraceEnabled)
             Console.Error.WriteLine($"[parakeet] encoder mel={t} featuresLens={featuresLens} encLen={tEnc} frames={totalFrames}");
 
@@ -1046,8 +1063,8 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         var encodings = new float[totalFrames][];
         for (int frame = 0; frame < totalFrames; frame++)
         {
-            var row = new float[EncoderDim];
-            for (int dim = 0; dim < EncoderDim; dim++)
+            var row = new float[_encoderDim];
+            for (int dim = 0; dim < _encoderDim; dim++)
                 row[dim] = outputs[0, dim, frame];
             encodings[frame] = row;
         }
@@ -1059,7 +1076,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         float[][] encodings, int t, DecoderState state)
     {
         // encoder_outputs [1, 1024, 1] — single frame
-        var encoderOutputs = new DenseTensor<float>(encodings[t], new[] { 1, EncoderDim, 1 });
+        var encoderOutputs = new DenseTensor<float>(encodings[t], new[] { 1, _encoderDim, 1 });
 
         var targets = new DenseTensor<int>(new[] { 1, 1 });
         targets[0, 0] = state.LastToken;
@@ -1107,14 +1124,20 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         }
     }
 
-    private static int LoadMaxTokensPerStep(string path)
+    private static int LoadMaxTokensPerStep(string path) => LoadConfigInt(path, "max_tokens_per_step", 10);
+
+    private static int LoadConfigInt(string path, string key, int fallback)
     {
-        if (!File.Exists(path)) return 10;
+        if (!File.Exists(path)) return fallback;
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
-        if (doc.RootElement.TryGetProperty("max_tokens_per_step", out var v) && v.TryGetInt32(out int n))
+        if (doc.RootElement.TryGetProperty(key, out var v) && v.TryGetInt32(out int n))
             return n;
-        return 10;
+        return fallback;
     }
+
+    /// <summary>Channel count (axis 1) of a [batch, channels, time] graph output, or the fallback when the graph leaves it dynamic.</summary>
+    internal static int ReadDim(NodeMetadata metadata, int fallback) =>
+        metadata.Dimensions.Length >= 2 && metadata.Dimensions[1] > 0 ? metadata.Dimensions[1] : fallback;
 
     private string Detokenize(IReadOnlyList<int> ids)
     {

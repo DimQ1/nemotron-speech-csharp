@@ -1,0 +1,7 @@
+{
+  "model_type": "toy-geometry",
+  "features_size": 2,
+  "max_tokens_per_step": 10,
+  "encoder_frame_samples": 640,
+  "window_align_samples": 1280
+}
