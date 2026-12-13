@@ -81,3 +81,12 @@ widths of the graph outputs; nothing about Parakeet is hard-coded any more.
 GigaAM-v4: code and weights MIT; the Zapformer parts are Apache-2.0 adapted code, keep the attribution. Parakeet-TDT-0.6B-v3 and its
 Ultra transplant: CC-BY-4.0. A hybrid contains weights of both (a copy of the Parakeet layers 0..19, the adapter fitted from them, and
 GigaAM's stage 1 and 2, heads and tokenizer): ship both notices and credit both sources.
+
+## Phase 2: one multilingual model (alloy-asr-multilingual-onnx)
+
+`scripts/build_multi.py <phase-1 fp32 hybrid> <Ultra fp32 folder> <langid.npz> <out> --compact --acc 0 --g-acc 4` builds variant A: Parakeet Ultra layers 0..19 as the shared trunk, a
+3-class language identifier (`scripts/p2_langid.py`, LDA on layer-19 frames) and an ONNX `If` between the GigaAM stack (en, ru) and Parakeet layers 20..23 + TDT head (other languages),
+merged vocabulary and decoder (`alloy/multi_build.py`). `compact_hybrid.py` takes `--acc` / `--g-acc` (MatMulNBits `accuracy_level`; 4 on the INT8 GigaAM part is the speed fix: RTF 0.80 -> 0.60 in phase 1)
+and `--g-ffn-bits` (mixed precision). Evaluation helpers: `p2_score.py` (per-language WER and sign tests from `WerEval --hyp-out` files), `p2_final_table.py` (the TEST table), `p2_rtf_batch.ps1`
+(RTF and peak memory, idle CPU). The delivered folder keeps `model_type: nemo-conformer-tdt` so every detector finds it, and `streaming_defaults.right_context_seconds` in `config.json` is applied by
+`ParakeetTdtRecognizer` when no right context is given. Closed branches (Cohere windows, T + CTC, C/T trunks, GCCA hub, ROVER, weight matching) are in `work/alloy/reports/phase2.md`.
