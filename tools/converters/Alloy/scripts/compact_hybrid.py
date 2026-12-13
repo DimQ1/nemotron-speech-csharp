@@ -17,6 +17,8 @@ ap.add_argument("--g-block", type=int, default=0)
 ap.add_argument("--bits", type=int, default=4)
 ap.add_argument("--block", type=int, default=32)
 ap.add_argument("--asym", action="store_true")
+ap.add_argument("--acc", type=int, default=0, help="MatMulNBits accuracy_level of the trunk (4 = int8 activations, VNNI dot products; 0 = not set)")
+ap.add_argument("--g-acc", type=int, default=-1, help="accuracy_level of the GigaAM MatMuls (-1 = same as --acc)")
 ap.add_argument("--no-pw", action="store_true")
 ap.add_argument("--pw-prefix", default="p_")
 a = ap.parse_args()
@@ -55,21 +57,25 @@ keep = [t for t in g.initializer if t.name not in dead]
 del g.initializer[:]; g.initializer.extend(keep)
 print("pointwise convs rewritten:", converted, flush=True)
 
-def run(model, bits, block, exclude):
-    q = MatMulNBitsQuantizer(model, block_size=block, is_symmetric=not a.asym, bits=bits, nodes_to_exclude=exclude)
+def run(model, bits, block, exclude, acc=None):
+    acc = a.acc if acc is None else acc
+    kw = {"accuracy_level": acc} if acc else {}
+    q = MatMulNBitsQuantizer(model, block_size=block, is_symmetric=not a.asym, bits=bits, nodes_to_exclude=exclude, **kw)
     q.process()
     return q.model.model
 
 names = [n.name for n in g.node]
+small = [n for n in names if n.startswith(("h_", "m_"))]      # gate and language-id matmuls stay float
 if a.part == "trunk":
-    out = run(model, a.bits, a.block, ["h_gate_mm"] + [n for n in names if n.startswith("g_")])
+    out = run(model, a.bits, a.block, small + [n for n in names if n.startswith("g_")])
 elif a.g_bits and (a.g_bits != a.bits or (a.g_block and a.g_block != a.block)):
-    out = run(model, a.bits, a.block, ["h_gate_mm"] + [n for n in names if n.startswith("g_")])      # trunk first
-    out = run(out, a.g_bits, a.g_block or a.block, ["h_gate_mm"] + [n for n in names if n.startswith("p_")])  # then the GigaAM part
+    out = run(model, a.bits, a.block, small + [n for n in names if n.startswith("g_")])      # trunk first
+    out = run(out, a.g_bits, a.g_block or a.block, small + [n for n in names if n.startswith("p_")], a.g_acc if a.g_acc >= 0 else a.acc)  # then the GigaAM part
 else:
-    out = run(model, a.bits, a.block, ["h_gate_mm"])
+    out = run(model, a.bits, a.block, small)
 print("encoder-model.onnx", round(out.ByteSize() / 1e6), "MB", flush=True)
 onnx.save_model(out, os.path.join(a.dst, "encoder-model.onnx"))
 for f in ("nemo128.onnx", "decoder_joint-model.onnx", "vocab.txt", "config.json"):
-    shutil.copy2(os.path.join(a.src, f), os.path.join(a.dst, f))
+    if os.path.exists(os.path.join(a.src, f)):
+        shutil.copy2(os.path.join(a.src, f), os.path.join(a.dst, f))
 print(sorted(os.listdir(a.dst)))
