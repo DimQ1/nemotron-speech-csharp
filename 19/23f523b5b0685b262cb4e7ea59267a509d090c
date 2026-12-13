@@ -1,0 +1,41 @@
+tools/converters/Alloy/alloy/common.py
+  s_94617e18fc90e6::t_1012b2eaba80ef 24-25
+tools/converters/Alloy/alloy/windows.py
+  s_94617e18fc90e6::t_bde119fb7923f8 11-13,33-34,36
+tools/converters/Alloy/scripts/fit_hybrid.py
+  s_94617e18fc90e6::t_820a3b163efd48 15-17,27-31
+tools/converters/Alloy/scripts/s2_stitch_g4.py
+  s_94617e18fc90e6::t_fe264cffefe781 1-105
+tools/converters/Alloy/scripts/extract_win.py
+  s_636d54dd4abcab::t_504ed20858f758 1-49
+tools/converters/Alloy/scripts/s2_stitch_g2.py
+  s_636d54dd4abcab::t_b06a6d7775c410 16-17,38
+tools/converters/Alloy/scripts/s2_stitch_g3.py
+  s_636d54dd4abcab::t_338ffc16be273a 1-92
+tools/converters/Alloy/tests/test_hybrid_build.py
+  s_636d54dd4abcab::t_7ce7655cedcbb6 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1923f523b5b0685b262cb4e7ea59267a509d090c",
+  "prompts": {},
+  "sessions": {
+    "s_636d54dd4abcab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9bb980e61e9f10a5",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
