@@ -1,0 +1,35 @@
+tools/converters/Alloy/scripts/p2_langid.py
+  s_94617e18fc90e6::t_851cf53cb5faa4 1-52
+tools/converters/Alloy/scripts/p2_extract_p.py
+  s_2233f6cbe640b3::t_e2e9277df0e4fe 1-36
+tools/converters/Alloy/scripts/p2_hub.py
+  s_2233f6cbe640b3::t_d26510081d0c1e 1-111
+tools/converters/Alloy/scripts/p2_lag.py
+  s_2233f6cbe640b3::t_0c912ccbc92f94 1-50
+tools/converters/Alloy/scripts/p2_rover.py
+  s_2233f6cbe640b3::t_3568ea8d291cbd 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "28f7084fea1b5d2d95c71302bac72a4bfac929f3",
+  "prompts": {},
+  "sessions": {
+    "s_2233f6cbe640b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a555bdee20965aac5",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
