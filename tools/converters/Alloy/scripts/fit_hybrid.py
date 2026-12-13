@@ -12,6 +12,9 @@ out = sys.argv[3]
 ctx = int(sys.argv[4]) if len(sys.argv) > 4 else 1
 lam = float(sys.argv[5]) if len(sys.argv) > 5 else 0.1
 
+# env ACT_SUFFIX = "W": adapter fitted on the window-faithful taps (extract_win.py) of the languages in FIT_LANGS (default ru,en); the gate always uses the plain taps
+SUF = os.environ.get("ACT_SUFFIX", "")
+FIT_LANGS = os.environ.get("FIT_LANGS", "ru,en").split(",")
 acc = fuse.CovAccumulator(1024 * (2 * ctx + 1), 1024)
 sums = {}
 for lang in ("ru", "en"):
@@ -19,10 +22,13 @@ for lang in ("ru", "en"):
     n = 0; s = np.zeros(1024); ss = np.zeros((1024, 1024))
     for i in range(len(ap)):
         h = ap.clip(i)
-        x = fuse.stack_context(h, ctx, ratio=1); z = ag.clip(i); T = min(len(x), len(z))
-        acc.update(x[:T], z[:T])
         hd = h.astype(np.float64); s += hd.sum(0); ss += hd.T @ hd; n += len(hd)
     sums[lang] = (n, s, ss)
+    if lang not in FIT_LANGS: continue
+    apf, agf = (acts.Acts("cal", lang, f"P{L}{SUF}"), acts.Acts("cal", lang, f"GS{l}{SUF}")) if SUF else (ap, ag)
+    for i in range(len(apf)):
+        x = fuse.stack_context(apf.clip(i), ctx, ratio=1); z = agf.clip(i); T = min(len(x), len(z))
+        acc.update(x[:T], z[:T])
 a, b, ev = fuse.ridge(acc, lam)
 print("ridge cal explained", round(ev, 3), flush=True)
 

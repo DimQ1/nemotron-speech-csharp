@@ -8,8 +8,9 @@ import numpy as np
 SR = 16000
 
 
-def windowed_encode(encode_fn, wav: np.ndarray, frame_samples: int, left: float = 5.0, right: float = 1.0, step: float = 0.32) -> np.ndarray:
-    """encode_fn(audio) -> frames [T, D] for the whole given audio with full attention. Returns the concatenated committed frames."""
+def windowed_encode(encode_fn, wav: np.ndarray, frame_samples: int, left: float = 5.0, right: float = 1.0, step: float = 0.32, out_ratio: int = 1) -> np.ndarray:
+    """encode_fn(audio) -> frames [T, D] for the whole given audio with full attention. Returns the concatenated committed frames.
+    out_ratio = encoder frames per `frame_samples` window-alignment unit (2 for a 40 ms encoder on the 80 ms grid of the hybrid)."""
     n = len(wav)
     step_s = int(step * SR)
     right_s = int(right * SR)
@@ -29,10 +30,10 @@ def windowed_encode(encode_fn, wav: np.ndarray, frame_samples: int, left: float 
         start_sample = max(0, committed * frame_samples - left_s)
         ws = (start_sample // frame_samples) * frame_samples      # keep the window frame-aligned
         h = encode_fn(wav[ws:t])
-        a = committed - ws // frame_samples
-        b = min(last - ws // frame_samples, len(h))
+        a = (committed - ws // frame_samples) * out_ratio
+        b = min((last - ws // frame_samples) * out_ratio, len(h))
         out.append(h[a:b])
-        committed = ws // frame_samples + b
+        committed = ws // frame_samples + b // out_ratio
         if flush:
             break
     return np.concatenate(out, 0) if out else np.zeros((0, 1), np.float32)

@@ -13,7 +13,8 @@ l, ctx, lam = int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])
 alphas = [float(a) for a in sys.argv[5].split(",")]
 limit = int(sys.argv[6]) if len(sys.argv) > 6 and sys.argv[6] != "0" else None
 langs = sys.argv[7].split(",") if len(sys.argv) > 7 else ["ru", "en"]
-G = GigaAM(10)
+fit_langs = sys.argv[8].split(",") if len(sys.argv) > 8 else ["ru", "en"]    # languages the adapter is fitted on
+G = GigaAM(int(os.environ.get("NT", "10")))
 stack = G.model.encoder.encoder.encoders[1]
 state = {"ovr": None}
 def hook(m, i, o):
@@ -34,7 +35,7 @@ def pairs(which, lang, lim=None):
 
 D = 1024 * (2 * ctx + 1) * len(Ls)
 acc = fuse.CovAccumulator(D, 1024)
-for lang in ("ru", "en"):
+for lang in fit_langs:
     for _, x, z, _, _ in pairs("cal", lang): acc.update(x, z)
 a, b, ev = fuse.ridge(acc, lam)
 res = {"P_layers": Ls, "G_s1_layer": l, "ctx": ctx, "lam": lam, "cal_explained": round(ev, 3)}

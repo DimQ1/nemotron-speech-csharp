@@ -21,6 +21,8 @@ SET_DIRS = {
     "test": lambda lang: os.path.join(TEST_AUDIO, lang),
     "dev": lambda lang: os.path.join(DATA, "dev", lang),
     "cal": lambda lang: os.path.join(DATA, "cal", lang),
+    "dev2": lambda lang: os.path.join(DATA, "dev2", lang),    # more English rows of the test split beyond TEST and DEV (selection of the en variants)
+    "cal2": lambda lang: os.path.join(DATA, "cal2", lang),    # more English validation rows
 }
 
 _TAG = re.compile(r"<[^>\s]+>")
