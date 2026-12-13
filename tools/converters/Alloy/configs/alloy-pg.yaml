@@ -1,0 +1,9 @@
+# alloy build configs/alloy-pg.yaml   (env: ALLOY_PARAKEET_ULTRA_FP32, ALLOY_GIGAAM_SRC, ALLOY_GIGAAM_HF, ALLOY_GIGAAM_ONNX)
+name: alloy-pg
+trunk:  {passport: parakeet_ultra, layer: 19}     # Parakeet layers 0..19 run unchanged
+anchor: {passport: gigaam_v4,      layer: 10}     # replaced by a blend at the end of GigaAM's stage 1
+adapter: {ctx: 1, lam: 0.1}                       # ridge, +-1 frame of context, lam relative to the mean variance
+gate:                                            # weight of the anchor's own features = sigmoid(k * mean_t(w.x_t + c)); LDA on CAL frames
+  classes: {ru: cal, en: cal}                     # first class is the one the anchor serves
+  logit_at_class_mean: 4.0
+output: {dir: E:\Learn\nemotron-speech-csharp\work\alloy\out\alloy-pg, int4: true}

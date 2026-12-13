@@ -1,5 +1,5 @@
 """Builds the G-anchored hybrid model folder and self-checks it in Python.
-usage: build_g_hybrid.py <fit.npz> <out_dir> [gate_scale]"""
+usage: build_g_hybrid.py <fit.npz> <out_dir> [gate_scale|-] [force_gate 0|1]"""
 import sys, os, json, shutil, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import numpy as np, onnx, onnxruntime as ort, torch
@@ -8,7 +8,8 @@ from alloy import hybrid_build as hb
 from alloy.gigaam import GigaAM
 
 fit_path, out = sys.argv[1], sys.argv[2]
-gate_scale = float(sys.argv[3]) if len(sys.argv) > 3 else None
+gate_scale = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] != "-" else None
+force_gate = float(sys.argv[4]) if len(sys.argv) > 4 else None
 PSRC = r"E:\Learn\nemotron-speech-csharp\work\parakeet-ultra\out\parakeet-ultra-onnx-fp32"
 GSRC = r"E:\Learn\nemotron-speech-csharp\work\alloy\out\g_onnx_full"
 fit = dict(np.load(fit_path))
@@ -24,6 +25,6 @@ json.dump({"model_type": "alloy-pg-hybrid", "features_size": 192, "subsampling_f
            "encoder_frame_samples": 640, "window_align_samples": 1280, "gate_scale": float(fit["k"]) if gate_scale is None else gate_scale,
            "source": {"trunk": "Parakeet Ultra layers 0..%d" % int(fit["L"]), "upper": "GigaAM-v4 RNN-T raw head from stage-1 layer %d" % int(fit["l"])}},
           open(os.path.join(out, "config.json"), "w"), indent=2)
-hb.build_encoder(os.path.join(PSRC, "encoder-model.onnx"), os.path.join(GSRC, "v4_rnnt_encoder.onnx"), fit, out, gate_scale)
+hb.build_encoder(os.path.join(PSRC, "encoder-model.onnx"), os.path.join(GSRC, "v4_rnnt_encoder.onnx"), fit, out, gate_scale, force_gate)
 print("encoder", round(time.time() - t0, 1), flush=True)
 print(sorted(os.listdir(out)), [round(os.path.getsize(os.path.join(out, f)) / 1e6) for f in sorted(os.listdir(out))])

@@ -1,0 +1,14 @@
+# Passport of a model used as the ANCHOR of a hybrid (its upper layers, decoder and tokenizer are kept).
+name: gigaam-v4-rnnt
+kind: gigaam-zapformer
+src_dir: ${ALLOY_GIGAAM_SRC}      # GigaAM package source (MIT; Zapformer parts Apache-2.0: keep the attribution)
+hf_dir: ${ALLOY_GIGAAM_HF}        # config.json + model.safetensors + tokenizers (HF export; never the package's load_model(): it unpickles a CDN file)
+onnx_dir: ${ALLOY_GIGAAM_ONNX}    # model.to_onnx() export: v4_rnnt_encoder.onnx (full attention, both heads' enc projections), tokenizers
+encoder_onnx: v4_rnnt_encoder.onnx
+tokenizer: v4_rnnt_raw_tokenizer.model
+head: raw                         # the raw head avoids the e2e normaliser's yo mismatch
+blank_id: 1024
+mel: 64                           # HTK log-mel, n_fft = win = 320, hop 160
+frame_samples: 640                # 40 ms output frames
+anchor_stage: 1                   # splice inside stage 1 (1024 wide, 80 ms): tensor "/encoders.1/layers.{l}/norm/Mul_2_output_0", layout [1, T, 1024]
+license: MIT (code + weights); Zapformer parts Apache-2.0

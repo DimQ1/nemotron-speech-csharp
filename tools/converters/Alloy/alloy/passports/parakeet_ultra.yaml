@@ -1,0 +1,9 @@
+# Passport of a model used as the TRUNK of a hybrid (its first layers run unchanged).
+name: parakeet-ultra
+kind: onnx-fastconformer          # encoder-model.onnx with tap tensors "/layers.{k}/norm_out/LayerNormalization_output_0", layout [1, T, 1024]
+folder: ${ALLOY_PARAKEET_ULTRA_FP32}   # nemo128.onnx, encoder-model.onnx(+.data), decoder_joint-model.onnx, vocab.txt, config.json
+layers: 24
+dim: 1024
+frame_samples: 1280               # one encoder frame = 80 ms; also the grid windows must start on
+features: {file: nemo128.onnx, channels: 128, normalization: per-feature over the window}
+license: CC-BY-4.0 (NVIDIA Parakeet-TDT-0.6B-v3; Ultra = weight transplant, same licence)

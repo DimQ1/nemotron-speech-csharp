@@ -1,0 +1,76 @@
+# Alloy: closed-form hybrids of ASR models
+
+Builds one ONNX model out of several ASR models with **no gradient training and no voting**: linear maps (ridge), covariances, LDA and
+copies of weights, all computed from activation statistics on a small unlabeled calibration set (CAL). The result is a normal
+model folder for `ParakeetTdtRecognizer` (`tools/WerEval parakeet <folder> ...`).
+
+Plan and decisions: `docs/research/asr/model-alloy-plan.md`; results: `docs/research/asr/model-alloy-results.md`.
+
+## What is in the box
+
+| Path | What |
+|---|---|
+| `alloy/common.py` | paths, CAL/DEV/TEST sets, WerEval-identical tokenizer + WER, per-file sign test |
+| `alloy/acts.py` | activation store (`work/alloy/stats/act/<set>_<lang>_<tag>.npz`) |
+| `alloy/fuse.py` | ridge, context stacking, error covariances / inverse-covariance fusion, K-means conditions, GCCA, conditional expectation (unit-tested) |
+| `alloy/windows.py` | emulation of the recognizer's buffered windows (left 5 s, right 1 s, step 0.32 s) for statistics |
+| `alloy/parakeet.py`, `gigaam.py`, `nemotron.py` | model adapters: run the model, give activations and the joint's input; reproduce the C# numbers |
+| `alloy/onnxsurgery.py` | taps and overrides inside an ONNX graph without copying external weights |
+| `alloy/hybrid_build.py` | builds the hybrid folder: preprocessor, encoder (trunk + adapter + gate + anchor upper stack), decoder/joint shim, vocab, config |
+| `alloy/pipeline.py`, `alloy/__main__.py` | `python -m alloy build <config.yaml>` |
+| `alloy/passports/*.yaml`, `configs/*.yaml` | model passports and hybrid configs |
+| `scripts/` | experiments (stage 0..3), `build_g_hybrid.py` / `check_hybrid.py` / `quantize_hybrid_int4.py` (the steps of `build` as stand-alone scripts), `make_toy_geometry_model.py` (test fixture) |
+| `tests/` | `python -m pytest tests` (fusion math on synthetic data, window emulation) |
+
+## Setup
+
+```powershell
+py -3.12 -m venv work/alloy/venv
+work/alloy/venv/Scripts/pip install numpy scipy onnx onnxruntime torch torchaudio safetensors omegaconf pyyaml soundfile sentencepiece onnx_ir tqdm librosa
+# data: CAL = Common Voice 17 `validation`, DEV = `test` rows 400+, TEST = the first 250 rows of `test` (never used for fitting)
+pwsh tools/converters/Alloy/scripts/get_data.ps1
+```
+
+Downloaded code and weights are untrusted: run Python with `-I`, and never call GigaAM's `load_model()` (it unpickles a CDN file); the
+passport points at the HF safetensors and the package source instead.
+
+## Build the shipped hybrid
+
+```powershell
+$env:ALLOY_PARAKEET_ULTRA_FP32 = "<models>/parakeet-ultra-onnx-fp32"
+$env:ALLOY_GIGAAM_SRC  = "<GigaAM package source>"      # MIT
+$env:ALLOY_GIGAAM_HF   = "<HF export: config.json, model.safetensors, tokenizers>"
+$env:ALLOY_GIGAAM_ONNX = "<model.to_onnx() export: v4_rnnt_encoder.onnx, v4_rnnt_raw_tokenizer.model>"
+work/alloy/venv/Scripts/python -I -m alloy build configs/alloy-pg.yaml      # run from tools/converters/Alloy
+dotnet run --project tools/WerEval -c Release -- parakeet <out>/fp32 Test-Audio/cv17/ru --streaming
+```
+
+## How the hybrid works (alloy-pg)
+
+```
+waveform -> nemo128 (128 mel) ++ GigaAM 64 log-mel (centered)  -> [1,192,T]
+  Parakeet layers 0..19 (80 ms frames) --ridge adapter (3 frames of context)--> A(P19)
+  GigaAM stage 0 + stage 1 layers 0..10 (80 ms)  -> G10
+  mix = A(P19) + gate * (G10 - A(P19)),   gate = sigmoid(k * mean_t(w . P19_t + c))   (LDA on CAL: ru vs en)
+  GigaAM end of stage 1 .. stage 2 (40 ms) .. raw-head enc projection -> [1,320,T/4]
+decoder_joint = GigaAM prediction net + joint wrapped as a TDT-style graph (duration logits: advance 1 when the token is blank)
+```
+
+`ParakeetTdtRecognizer` needed only geometry from `config.json` (`encoder_frame_samples` 640, `window_align_samples` 1280) and the
+widths of the graph outputs; nothing about Parakeet is hard-coded any more.
+
+## Adding a model passport / building another hybrid
+
+1. Write `alloy/passports/<name>.yaml`: where the weights are, which tensor is the tap of layer k (name template and layout),
+   the frame step in samples, the decoder/vocab, the licence. Two kinds exist: `onnx-fastconformer` (trunk) and `gigaam-zapformer` (anchor).
+2. A new **kind** = a small adapter class in `alloy/` (see `parakeet.py`, `gigaam.py`: `features`, `encode`, taps, `decode`) plus its branch
+   in `pipeline.extract_missing` and `hybrid_build.build_*`. The statistics code (`fuse.py`) does not know models at all.
+3. Write `configs/<hybrid>.yaml` (trunk layer, anchor layer, adapter context and lambda, gate classes) and run `python -m alloy build`.
+   Extraction of CAL activations runs once per (model, layer); fits and builds reuse them.
+4. Evaluate on DEV (`work/alloy/data/dev/<lang>`) with `tools/WerEval parakeet <folder> <dir> --streaming`; TEST only for the final table.
+
+## Licences
+
+GigaAM-v4: code and weights MIT; the Zapformer parts are Apache-2.0 adapted code, keep the attribution. Parakeet-TDT-0.6B-v3 and its
+Ultra transplant: CC-BY-4.0. A hybrid contains weights of both (a copy of the Parakeet layers 0..19, the adapter fitted from them, and
+GigaAM's stage 1 and 2, heads and tokenizer): ship both notices and credit both sources.

@@ -126,8 +126,14 @@ def build_preprocessor(p_nemo: str, g_featurizer, dst: str):
     onnx.save(pm, dst)
 
 
-def build_encoder(p_enc: str, g_enc: str, fit: dict, dst_dir: str, gate_scale: float | None = None):
+def build_encoder(p_enc: str, g_enc: str, fit: dict, dst_dir: str, gate_scale: float | None = None, force_gate: float | None = None):
     """fit: A [1024, 3*1024] (ridge, stack order x[t-1],x[t],x[t+1]), b [1024], w [1024], c, k, L, l."""
+    fit = dict(fit)
+    if force_gate is not None:                      # diagnostic variants: 1 = GigaAM only, 0 = Parakeet trunk + adapter only
+        fit["w"] = np.zeros(1024, np.float32)
+        fit["c"] = np.float32(30.0 if force_gate >= 0.5 else -30.0)
+        fit["k"] = np.float32(1.0)
+        gate_scale = None
     L, l = int(fit["L"]), int(fit["l"])
     p_tap, g_tap = "p_" + P_TAP.format(L=L), "g_" + G_TAP.format(l=l)
     pm = onnx.load(p_enc, load_external_data=False)
