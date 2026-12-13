@@ -54,7 +54,7 @@ public static class RecognizerFactory
                 options.ModelPath,
                 chunkSeconds: options.StreamingChunkSeconds ?? ParakeetTdtRecognizer.DefaultChunkSeconds,
                 leftContextSeconds: options.StreamingLeftContextSeconds ?? ParakeetTdtRecognizer.DefaultLeftContextSeconds,
-                rightContextSeconds: options.StreamingRightContextSeconds ?? ParakeetTdtRecognizer.DefaultRightContextSeconds,
+                rightContextSeconds: options.StreamingRightContextSeconds,
                 executionProvider: executionProvider,
                 previewPartials: options.StreamingPreview,
                 silenceContextSeconds: options.StreamingSilenceContextSeconds ?? ParakeetTdtRecognizer.DefaultSilenceContextSeconds)

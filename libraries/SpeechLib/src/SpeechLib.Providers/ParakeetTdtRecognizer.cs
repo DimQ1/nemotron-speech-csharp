@@ -212,7 +212,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         string modelDir,
         double chunkSeconds = DefaultChunkSeconds,
         double leftContextSeconds = DefaultLeftContextSeconds,
-        double rightContextSeconds = DefaultRightContextSeconds,
+        double? rightContextSeconds = null,
         double stopHistoryEouSeconds = 0.8,
         string executionProvider = "cpu",
         bool previewPartials = true,
@@ -252,7 +252,8 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         // exactly from one step to the next (5 s = 62.5 frames would drift half a frame).
         _chunkSamples = ToFrameSamples(chunkSeconds, minFrames: 1);
         _leftSamples = ToFrameSamples(leftContextSeconds, minFrames: 0);
-        _rightSamples = ToFrameSamples(rightContextSeconds, minFrames: 0);
+        // null = what the model folder asks for in config.json ("streaming_defaults.right_context_seconds": the alloy models run best with 0.64 s), else 1.0 s.
+        _rightSamples = ToFrameSamples(rightContextSeconds ?? LoadConfigDouble(configPath, "streaming_defaults", "right_context_seconds") ?? DefaultRightContextSeconds, minFrames: 0);
         _silenceSamples = Math.Max(_rightSamples, ToFrameSamples(silenceContextSeconds, minFrames: 0));
         _onsetSamples = Math.Max(_rightSamples, ToFrameSamples(onsetContextSeconds, minFrames: 0));
         _stopEouSamples = (int)(16000 * stopHistoryEouSeconds);
@@ -1122,6 +1123,21 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
                 ? raw.Replace("▁", " ") // ▁ -> space
                 : "";
         }
+    }
+
+    /// <summary>A number nested one level deep in config.json (<c>{"section": {"key": 0.64}}</c>), or null when absent or not a number.</summary>
+    internal static double? LoadConfigDouble(string path, string section, string key)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            if (doc.RootElement.TryGetProperty(section, out var sec) && sec.ValueKind == System.Text.Json.JsonValueKind.Object
+                && sec.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetDouble(out double d) && d >= 0 && d <= 10)
+                return d;
+        }
+        catch (System.Text.Json.JsonException) { }
+        return null;
     }
 
     private static int LoadMaxTokensPerStep(string path) => LoadConfigInt(path, "max_tokens_per_step", 10);

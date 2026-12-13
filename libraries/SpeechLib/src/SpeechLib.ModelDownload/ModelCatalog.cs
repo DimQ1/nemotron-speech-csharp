@@ -92,6 +92,24 @@ public static class ModelCatalog
             Research: new ModelResearch(new WerMetrics(8.56, 5.71, 11.19), new SpeedMetrics(0.428), Cv17, "build/wer-reports/parakeet-ultra-int4-compact-20261204.md"),
             QuantizationFolder: "int4-compact"),
 
+        // ── Alloy (training-free hybrid, tools/converters/Alloy): Parakeet Ultra layers 0..19 as the shared trunk, then per language ──
+        // either the GigaAM-v4 stack (English, Russian) or Parakeet Ultra layers 20..23 (every other language), chosen by a language
+        // identifier inside the encoder graph. Weights: Parakeet (CC-BY-4.0) + GigaAM-v4 (MIT, Apache-2.0 parts); see the repo's NOTICE.md.
+        // Measured 2026-12-13, tools/WerEval --streaming (default right context of the folder: 0.96 s), CV17 TEST; RTF = the idle-CPU batch of
+        // 30 en + 30 ru clips (en/ru go through the GigaAM branch; the other languages run about 0.45).
+        new(
+            CommercialName: "Alloy Multilingual",
+            RepoId: "DimQ1/alloy-asr-multilingual-onnx",
+            Tagline: "Best Russian, plus all Parakeet languages",
+            Description: "Parakeet Ultra joined with a GigaAM Russian and English stack in one download, chosen by the language you speak: Russian errors fall to less than half of Parakeet's, English matches it, the other European languages run as in Parakeet Ultra. Live text, compact 4-bit and 8-bit weights.",
+            SizeBytes: 727_002_299,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: null,
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(6.83, 2.13, 11.14), new SpeedMetrics(0.536), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-20261213.md"),
+            QuantizationFolder: "int4-int8"),
+
         // ── Nemotron 3.5 ASR (RNN-T, ONNX Runtime, streaming) ──
         new(
             CommercialName: "Nemotron 3.5 ASR",

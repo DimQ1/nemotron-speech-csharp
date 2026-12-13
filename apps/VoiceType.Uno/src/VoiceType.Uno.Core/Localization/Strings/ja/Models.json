@@ -98,6 +98,8 @@
   "Models.Catalog.parakeet_ultra_onnx_int4.Description": "Moondream が追加学習した Parakeet v3。テストセットで最もエラーが少なく、特にロシア語で優れています。単語は一瞬で表示され、約 1 秒後に確定します。ヨーロッパの 25 言語、コンパクトな 4 ビットのダウンロード。",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "追加学習した Parakeet、より小さいダウンロード",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "エンコーダーを再パックした Parakeet Ultra。ダウンロードは 3 分の 1 小さく、メモリも少なく、それでもテストセットでは元の Parakeet よりエラーが少なくなります。スマートフォンや RAM の少ないマシンに適しています。",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "最高のロシア語認識と Parakeet の全言語",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy は Parakeet Ultra とロシア語・英語向けの GigaAM スタックを 1 つのダウンロードにまとめ、話している言語に合わせて自動で切り替えます。ロシア語の誤りは Parakeet の半分未満、英語は同等、その他のヨーロッパ言語は Parakeet Ultra と同じように動作します。ライブ表示、コンパクトな 4 ビットと 8 ビットの重み。",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Tagline": "高品質、低い CPU 負荷",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Description": "より多くの音声コンテキストで精度を高め、CPU 負荷は最小です。テキストはわずかに遅れて表示されます。",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_compact_cpu.Tagline": "高品質、より小さく高速",

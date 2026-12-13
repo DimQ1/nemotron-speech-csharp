@@ -101,6 +101,8 @@
   "Models.Catalog.parakeet_ultra_onnx_int4.Description": "Parakeet v3, von Moondream nachtrainiert: die wenigsten Fehler in unserem Testset, vor allem auf Russisch. Wörter erscheinen in Sekundenbruchteilen und stehen etwa eine Sekunde später fest. 25 europäische Sprachen, kompakter 4-Bit-Download.",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Nachtrainiertes Parakeet, kleinerer Download",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Parakeet Ultra mit neu gepacktem Encoder: ein Drittel kleinerer Download und weniger Arbeitsspeicher, dennoch weniger Fehler als das ursprüngliche Parakeet in unserem Testset. Gut für Telefone und Rechner mit wenig RAM.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "Bestes Russisch, dazu alle Parakeet-Sprachen",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy verbindet Parakeet Ultra und einen russisch-englischen GigaAM-Stack in einem Download und wählt je nach gesprochener Sprache den passenden. Im Russischen sinkt die Fehlerrate auf weniger als die Hälfte von Parakeet, Englisch liegt gleichauf, die übrigen europäischen Sprachen laufen wie in Parakeet Ultra. Live-Text, kompakte 4-Bit- und 8-Bit-Gewichte.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Tagline": "Höhere Qualität, geringe CPU-Last",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Description": "Mehr Audiokontext für bessere Genauigkeit und die geringste CPU-Last. Der Text erscheint mit leichter Verzögerung.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_compact_cpu.Tagline": "Höhere Qualität, kleiner und schneller",

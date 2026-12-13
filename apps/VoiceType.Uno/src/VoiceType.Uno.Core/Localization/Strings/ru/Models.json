@@ -107,6 +107,8 @@
   "Models.Catalog.parakeet_ultra_onnx_int4.Description": "Parakeet v3, дообученная Moondream: меньше всего ошибок на нашем тестовом наборе, особенно в русском. Слова появляются за доли секунды и уточняются примерно через секунду. 25 европейских языков, компактная 4-битная загрузка.",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Дообученная Parakeet, загрузка меньше",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Parakeet Ultra с переупакованным энкодером: загрузка на треть меньше и меньше памяти, а ошибок на нашем тестовом наборе всё равно меньше, чем у исходной Parakeet. Подходит для телефонов и компьютеров с небольшим объёмом RAM.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "Лучший русский и все языки Parakeet",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy объединяет Parakeet Ultra и русско-английский стек GigaAM в одной загрузке и сам выбирает подходящий по языку речи. Ошибок в русском меньше чем вдвое по сравнению с Parakeet, английский на том же уровне, остальные европейские языки работают как в Parakeet Ultra. Текст появляется по ходу речи, веса компактные, 4 и 8 бит.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Tagline": "Выше качество, низкая нагрузка на CPU",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Description": "Больше звукового контекста для лучшей точности и самая низкая нагрузка на CPU. Текст появляется с небольшой задержкой.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_compact_cpu.Tagline": "Выше качество, меньше и быстрее",

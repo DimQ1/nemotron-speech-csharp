@@ -101,6 +101,8 @@
   "Models.Catalog.parakeet_ultra_onnx_int4.Description": "Moondream द्वारा आगे प्रशिक्षित Parakeet v3: हमारे परीक्षण सेट पर सबसे कम त्रुटियाँ, खासकर रूसी में। शब्द एक सेकंड के अंश में दिखते हैं और लगभग एक सेकंड बाद स्थिर हो जाते हैं। 25 यूरोपीय भाषाएँ, कॉम्पैक्ट 4-बिट डाउनलोड।",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "आगे प्रशिक्षित Parakeet, छोटा डाउनलोड",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "रीपैक किए गए एन्कोडर के साथ Parakeet Ultra: एक-तिहाई छोटा डाउनलोड और कम मेमोरी, फिर भी हमारे परीक्षण सेट पर मूल Parakeet से कम त्रुटियाँ। फ़ोन और कम RAM वाली मशीनों के लिए अच्छा।",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "सबसे अच्छी रूसी और Parakeet की सभी भाषाएँ",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy एक ही डाउनलोड में Parakeet Ultra और रूसी-अंग्रेज़ी GigaAM स्टैक को जोड़ता है और आपकी बोली गई भाषा के अनुसार सही स्टैक चुनता है। रूसी में त्रुटियाँ Parakeet की आधी से भी कम हैं, अंग्रेज़ी बराबर है, और अन्य यूरोपीय भाषाएँ Parakeet Ultra की तरह चलती हैं। लाइव टेक्स्ट, संक्षिप्त 4-बिट और 8-बिट वज़न।",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Tagline": "बेहतर गुणवत्ता, CPU पर कम भार",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Description": "बेहतर सटीकता के लिए अधिक ऑडियो संदर्भ और CPU पर सबसे कम भार। टेक्स्ट थोड़ी देरी से दिखता है।",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_compact_cpu.Tagline": "बेहतर गुणवत्ता, छोटा और तेज़",

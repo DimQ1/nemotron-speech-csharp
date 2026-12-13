@@ -101,6 +101,8 @@
   "Models.Catalog.parakeet_ultra_onnx_int4.Description": "Moondream tarafından ek eğitim verilmiş Parakeet v3: test setimizde en az hata, özellikle Rusçada. Kelimeler saniyenin çok küçük bir bölümünde görünür ve yaklaşık bir saniye sonra kesinleşir. 25 Avrupa dili, kompakt 4 bit indirme.",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Ek eğitimli Parakeet, daha küçük indirme",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Yeniden paketlenmiş kodlayıcılı Parakeet Ultra: üçte bir daha küçük indirme ve daha az bellek, yine de test setimizde orijinal Parakeet'ten daha az hata. Telefonlar ve az RAM'li makineler için uygundur.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "En iyi Rusça ve tüm Parakeet dilleri",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy, Parakeet Ultra ile Rusça ve İngilizce için bir GigaAM yığınını tek indirmede birleştirir ve konuştuğunuz dile göre doğru olanı seçer. Rusçadaki hatalar Parakeet'in yarısından azdır, İngilizce aynı düzeydedir, diğer Avrupa dilleri Parakeet Ultra'daki gibi çalışır. Canlı metin, kompakt 4 bit ve 8 bit ağırlıklar.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Tagline": "Daha yüksek kalite, düşük CPU yükü",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Description": "Daha iyi doğruluk için daha fazla ses bağlamı ve en düşük CPU yükü. Metin hafif bir gecikmeyle görünür.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_compact_cpu.Tagline": "Daha yüksek kalite, daha küçük ve daha hızlı",

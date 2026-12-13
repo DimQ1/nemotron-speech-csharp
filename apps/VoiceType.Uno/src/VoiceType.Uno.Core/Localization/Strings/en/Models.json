@@ -101,6 +101,8 @@
   "Models.Catalog.parakeet_ultra_onnx_int4.Description": "Parakeet v3 post-trained by Moondream: the fewest errors on our test set, most of all in Russian. Words show within a fraction of a second and settle about a second later. 25 European languages, compact 4-bit download.",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Post-trained Parakeet, smaller download",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Parakeet Ultra with a repacked encoder: a third smaller download and less memory, still fewer errors than the original Parakeet on our test set. Good for phones and machines with little RAM.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "Best Russian, plus all Parakeet languages",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy joins Parakeet Ultra with a GigaAM Russian and English stack in one download and picks the right one for the language you speak. Russian errors fall to less than half of Parakeet's, English matches it, and the other European languages run as in Parakeet Ultra. Live text, compact 4-bit and 8-bit weights.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Tagline": "Higher quality, low CPU load",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Description": "More audio context for better accuracy and the lowest CPU load. Text appears with a slight lag.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_compact_cpu.Tagline": "Higher quality, smaller and faster",

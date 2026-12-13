@@ -113,6 +113,8 @@
   "Models.Catalog.parakeet_ultra_onnx_int4.Description": "Parakeet v3 بتدريب إضافي من Moondream: أقل الأخطاء في مجموعة اختبارنا، خاصة في الروسية. تظهر الكلمات خلال جزء من الثانية وتستقر بعد نحو ثانية. 25 لغة أوروبية، تنزيل مضغوط بدقة 4 بت.",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Parakeet بتدريب إضافي، تنزيل أصغر",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Parakeet Ultra مع مُرمِّز مُعاد تجميعه: تنزيل أصغر بمقدار الثلث وذاكرة أقل، مع أخطاء أقل من Parakeet الأصلي في مجموعة اختبارنا. مناسب للهواتف والأجهزة ذات الذاكرة المحدودة.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "أفضل أداء للروسية مع جميع لغات Parakeet",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "يجمع Alloy بين Parakeet Ultra ومكدس GigaAM للروسية والإنجليزية في تنزيل واحد ويختار المناسب حسب اللغة التي تتحدثها. تنخفض أخطاء الروسية إلى أقل من نصف أخطاء Parakeet، والإنجليزية بالمستوى نفسه، وتعمل بقية اللغات الأوروبية كما في Parakeet Ultra. نص مباشر وأوزان مضغوطة بدقة 4 و8 بت.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Tagline": "جودة أعلى، حمل منخفض على المعالج",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_cpu.Description": "سياق صوتي أطول لدقة أفضل وأقل حمل على المعالج. يظهر النص بتأخير طفيف.",
   "Models.Catalog.nemotron_3.5_asr_streaming_0.6b_onnx_int4_c112_compact_cpu.Tagline": "جودة أعلى، أصغر وأسرع",

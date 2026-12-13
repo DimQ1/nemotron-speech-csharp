@@ -634,7 +634,7 @@ enum Op { Ok, Sub, Ins, Del }
 sealed class ParakeetStreamingOptions
 {
     public double ChunkSeconds = ParakeetTdtRecognizer.DefaultChunkSeconds;
-    public double RightContextSeconds = ParakeetTdtRecognizer.DefaultRightContextSeconds;
+    public double? RightContextSeconds;   // null = the model folder's own default (config.json streaming_defaults), else 1.0 s
     public double LeftContextSeconds = ParakeetTdtRecognizer.DefaultLeftContextSeconds;
     public double SilenceContextSeconds = ParakeetTdtRecognizer.DefaultSilenceContextSeconds;
     public double OnsetContextSeconds = ParakeetTdtRecognizer.DefaultOnsetContextSeconds;
