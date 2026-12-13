@@ -1,0 +1,53 @@
+tools/converters/Alloy/scripts/build_g_hybrid.py
+  s_94617e18fc90e6::t_296fac8b0628ab 2,11-12,28
+tools/eval/download_cv_test.py
+  s_94617e18fc90e6::t_cc7f55eff756fb 84
+tools/converters/Alloy/alloy/__init__.py
+  s_636d54dd4abcab::t_09b69af6c51837 1
+tools/converters/Alloy/alloy/__main__.py
+  s_636d54dd4abcab::t_645ff731c96353 1-18
+tools/converters/Alloy/alloy/hybrid_build.py
+  s_636d54dd4abcab::t_3dfe0c08b27c7c 129,131-136
+tools/converters/Alloy/alloy/passports/gigaam_v4.yaml
+  s_636d54dd4abcab::t_aeaf5f0e4ec9ec 1-14
+tools/converters/Alloy/alloy/passports/parakeet_ultra.yaml
+  s_636d54dd4abcab::t_c335aa8070024f 1-9
+tools/converters/Alloy/alloy/pipeline.py
+  s_636d54dd4abcab::t_e0328ad72bb56a 1-189
+tools/converters/Alloy/configs/alloy-pg.yaml
+  s_636d54dd4abcab::t_a44281fd303020 1-9
+tools/converters/Alloy/scripts/s2_stitch_g2.py
+  s_636d54dd4abcab::t_4dcec566ee38f2 1-57
+tools/converters/Alloy/README.md
+  s_636d54dd4abcab::t_05fe59fd853e6a 1-76
+tools/converters/Alloy/scripts/measure_run.ps1
+  s_636d54dd4abcab::t_07af356675fa1f 1-27
+tools/converters/Alloy/scripts/quantize_hybrid_int4.py
+  s_636d54dd4abcab::t_b9e876a930aad7 1-26
+tools/converters/Alloy/scripts/run_test_matrix.ps1
+  s_636d54dd4abcab::t_4b16954fa761e7 1-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75b22a437f195e8a398b36e17d054155f00833f4",
+  "prompts": {},
+  "sessions": {
+    "s_636d54dd4abcab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9bb980e61e9f10a5",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
