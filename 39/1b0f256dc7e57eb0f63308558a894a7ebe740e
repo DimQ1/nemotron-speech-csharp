@@ -1,0 +1,33 @@
+tools/converters/Alloy/README.md
+  s_94617e18fc90e6::t_c1398bbf87d25b 44
+tools/converters/Alloy/scripts/compact_hybrid.py
+  s_94617e18fc90e6::t_520d2d5ab419d4 1-75
+tools/converters/Alloy/scripts/run_test_matrix.ps1
+  s_94617e18fc90e6::t_5d2542fafebf35 29-30,33
+tools/converters/Alloy/scripts/score_hyp.py
+  s_636d54dd4abcab::t_2e68060ee8b0ae 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "391b0f256dc7e57eb0f63308558a894a7ebe740e",
+  "prompts": {},
+  "sessions": {
+    "s_636d54dd4abcab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9bb980e61e9f10a5",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
