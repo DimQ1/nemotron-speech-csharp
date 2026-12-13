@@ -1,0 +1,35 @@
+libraries/SpeechLib/src/SpeechLib.Providers/ParakeetTdtRecognizer.cs
+  s_94617e18fc90e6::t_9f7a9b0381c04c 56,65,82,115-118,237-249,264,266-267,458-459,468,489,492,533,536,539,542,567,663,678,950,981,993,995-996,1043-1044,1058,1066-1067,1079,1127-1129,1131,1133,1135,1138-1141
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Fixtures/toy-geometry/config.json
+  s_94617e18fc90e6::t_a104047652ae6d 1-7
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Fixtures/toy-geometry/vocab.txt
+  s_94617e18fc90e6::t_78fc6b980daa44 1-3
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/SpeechLib.ParakeetTdt.Tests.csproj
+  s_94617e18fc90e6::t_c66adf388ff90b 17-21
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Unit_ParakeetGeometryTests.cs
+  s_636d54dd4abcab::t_54bc01ed32e8c6 1-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "776a006132a215cde35fc5119ae6b8dca189ea1c",
+  "prompts": {},
+  "sessions": {
+    "s_636d54dd4abcab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9bb980e61e9f10a5",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
