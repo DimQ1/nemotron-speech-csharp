@@ -83,20 +83,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", choices=["ru", "en"], required=True)
     ap.add_argument("--count", type=int, default=250)
+    ap.add_argument("--split", default="test", help="dataset split (default test)")
+    ap.add_argument("--start-offset", type=int, default=0, help="first dataset row to read (default 0)")
+    ap.add_argument("--out", default=None, help="output folder (default <repo>/Test-Audio/cv17/<lang>)")
     args = ap.parse_args()
 
-    out_dir = OUT_ROOT / args.lang
+    out_dir = Path(args.out) if args.out else OUT_ROOT / args.lang
     out_dir.mkdir(parents=True, exist_ok=True)
 
     saved = 0
-    offset = 0
+    offset = args.start_offset
     page = 100
     t0 = time.time()
     while saved < args.count:
         q = urllib.parse.urlencode({
             "dataset": DATASET,
             "config": args.lang,
-            "split": "test",
+            "split": args.split,
             "offset": offset,
             "length": page,
         })
