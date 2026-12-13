@@ -17,6 +17,8 @@ ap.add_argument("--g-block", type=int, default=0)
 ap.add_argument("--bits", type=int, default=4)
 ap.add_argument("--block", type=int, default=32)
 ap.add_argument("--asym", action="store_true")
+ap.add_argument("--g-ffn-bits", type=int, default=0, help="bits of the GigaAM feed_forward MatMuls (mixed precision inside the GigaAM part; the rest uses --g-bits)")
+ap.add_argument("--g-ffn-block", type=int, default=32)
 ap.add_argument("--acc", type=int, default=0, help="MatMulNBits accuracy_level of the trunk (4 = int8 activations, VNNI dot products; 0 = not set)")
 ap.add_argument("--g-acc", type=int, default=-1, help="accuracy_level of the GigaAM MatMuls (-1 = same as --acc)")
 ap.add_argument("--no-pw", action="store_true")
@@ -70,6 +72,8 @@ if a.part == "trunk":
     out = run(model, a.bits, a.block, small + [n for n in names if n.startswith("g_")])
 elif a.g_bits and (a.g_bits != a.bits or (a.g_block and a.g_block != a.block)):
     out = run(model, a.bits, a.block, small + [n for n in names if n.startswith("g_")])      # trunk first
+    if a.g_ffn_bits:
+        out = run(out, a.g_ffn_bits, a.g_ffn_block, small + [n for n in names if n.startswith("p_") or "feed_forward" not in n], a.g_acc if a.g_acc >= 0 else a.acc)   # GigaAM FFNs first
     out = run(out, a.g_bits, a.g_block or a.block, small + [n for n in names if n.startswith("p_")], a.g_acc if a.g_acc >= 0 else a.acc)  # then the GigaAM part
 else:
     out = run(model, a.bits, a.block, small)

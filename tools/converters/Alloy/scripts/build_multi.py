@@ -10,6 +10,7 @@ from alloy import multi_build as mb
 ap = argparse.ArgumentParser()
 ap.add_argument("pg"); ap.add_argument("ultra"); ap.add_argument("langid"); ap.add_argument("out")
 ap.add_argument("--force-class", default=None); ap.add_argument("--compact", action="store_true"); ap.add_argument("--merged-vocab", default=None)
+ap.add_argument("--acc", type=int, default=0, help="MatMulNBits accuracy_level of the compact form (4 = int8 activation compute)"); ap.add_argument("--g-ffn-bits", type=int, default=0); ap.add_argument("--g-acc", type=int, default=-1, help="accuracy_level of the GigaAM part (-1 = same as --acc)")
 a = ap.parse_args()
 li = dict(np.load(a.langid, allow_pickle=False))
 if li["W"].shape[0] != 1024:                        # p2_langid.py saves [classes, 1024]; the graph wants [1024, classes]
@@ -47,6 +48,7 @@ finish(flat, os.path.join(a.out, "fp32-if"), a.pg)
 if a.compact:
     cdir = os.path.join(a.out, "compact-flat")
     subprocess.check_call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "compact_hybrid.py"), flat, cdir, "--part", "both", "--bits", "4", "--block", "64",
-                           "--g-bits", "8", "--g-block", "128"])
+                           "--g-bits", "8", "--g-block", "128", "--acc", str(a.acc), "--g-acc", str(a.acc if a.g_acc < 0 else a.g_acc)]
+                          + (["--g-ffn-bits", str(a.g_ffn_bits)] if a.g_ffn_bits else []))
     finish(cdir, os.path.join(a.out, "compact"), a.pg)
 print("done", a.out)

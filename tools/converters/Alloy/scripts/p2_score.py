@@ -1,16 +1,24 @@
 """WER per language and sign tests from WerEval --hyp-out files made over one root with <lang>/NNNN.wav|txt (DEV or TEST).
-usage: p2_score.py <root> <base.tsv> [other.tsv ...]
+usage: p2_score.py <root[,root2,...]> <base.tsv> [other.tsv ...]   (several roots: the first one that holds the clip's .txt wins; e.g. Test-Audio/cv17,work/alloy/phase2/test)
 Prints per language: WER of every file and the per-clip sign test of every other file against the base (base-better/other-better clips, p)."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from alloy.common import wer, per_file_errors, sign_test
 
-root, files = sys.argv[1], sys.argv[2:]
+roots, files = sys.argv[1].split(","), sys.argv[2:]
+
+
+def ref_of(k):
+    for r in roots:
+        p = os.path.join(r, k[:-4] + ".txt")
+        if os.path.exists(p):
+            return open(p, encoding="utf-8").read().strip()
+    raise FileNotFoundError(k)
 
 
 def load(p):
     out = {}
-    for line in open(p, encoding="utf-8"):
+    for line in open(p, encoding="utf-8", errors="replace"):
         f, _, h = line.rstrip("\n").partition("\t")
         out[f.replace("\\", "/")] = h
     return out
@@ -23,9 +31,10 @@ print("lang  n   " + "  ".join(f"{l:>14s}" for l in labels))
 tot = [[0, 0] for _ in files]
 for lang in langs:
     keys = sorted(k for k in hyps[0] if k.startswith(lang + "/") and all(k in h for h in hyps))
+    keys = [k for k in keys if any(os.path.exists(os.path.join(r, k[:-4] + ".txt")) for r in roots)]
     if not keys:
         continue
-    refs = [open(os.path.join(root, k[:-4] + ".txt"), encoding="utf-8").read().strip() for k in keys]
+    refs = [ref_of(k) for k in keys]
     row, errs = [], []
     for i, h in enumerate(hyps):
         hh = [h[k] for k in keys]
