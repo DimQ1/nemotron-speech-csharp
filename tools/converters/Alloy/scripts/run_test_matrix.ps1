@@ -10,6 +10,8 @@ $ultra = "$root\work\parakeet-ultra\out"
 $m = "$root\models\asr"
 $measure = Join-Path $PSScriptRoot "measure_run.ps1"
 $runs = @(
+    @{ L = "Q-alloy-compact";   P = "parakeet"; M = "$hyb\pg-c4b64g8b128";               X = "--streaming" },
+    @{ L = "F-alloy-compact";   P = "parakeet"; M = "$hyb\pg-c4b64g8b128";               X = "--streaming --right 0.64" },
     @{ L = "Q-alloy-fp32";      P = "parakeet"; M = "$hyb\pg-fp32";                        X = "--streaming" },
     @{ L = "Q-ultra-fp32";      P = "parakeet"; M = "$ultra\parakeet-ultra-onnx-fp32";    X = "--streaming" },
     @{ L = "Q-ultra-int4";      P = "parakeet"; M = "$ultra\parakeet-ultra-onnx-int4";    X = "--streaming" },

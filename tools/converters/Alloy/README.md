@@ -19,7 +19,7 @@ Plan and decisions: `docs/research/asr/model-alloy-plan.md`; results: `docs/rese
 | `alloy/hybrid_build.py` | builds the hybrid folder: preprocessor, encoder (trunk + adapter + gate + anchor upper stack), decoder/joint shim, vocab, config |
 | `alloy/pipeline.py`, `alloy/__main__.py` | `python -m alloy build <config.yaml>` |
 | `alloy/passports/*.yaml`, `configs/*.yaml` | model passports and hybrid configs |
-| `scripts/` | experiments (stage 0..3), `build_g_hybrid.py` / `check_hybrid.py` / `quantize_hybrid_int4.py` (the steps of `build` as stand-alone scripts), `make_toy_geometry_model.py` (test fixture) |
+| `scripts/` | experiments (stage 0..3), `build_g_hybrid.py` / `check_hybrid.py` / `compact_hybrid.py` (size recipe) / `quantize_hybrid_int4.py` (old recipe) (the steps of `build` as stand-alone scripts), `extract_win.py` (window-faithful taps), `score_dev.py` / `score_hyp.py` (DEV / TEST sign tests from `WerEval --hyp-out`), `run_test_matrix.ps1` + `measure_run.ps1` (TEST matrix with peak memory), `make_toy_geometry_model.py` (test fixture) |
 | `tests/` | `python -m pytest tests` (fusion math on synthetic data, window emulation) |
 
 ## Setup
@@ -44,6 +44,13 @@ $env:ALLOY_GIGAAM_ONNX = "<model.to_onnx() export: v4_rnnt_encoder.onnx, v4_rnnt
 work/alloy/venv/Scripts/python -m alloy build configs/alloy-pg.yaml      # run from tools/converters/Alloy (first-party code: no -I here)
 dotnet run --project tools/WerEval -c Release -- parakeet <out>/fp32 Test-Audio/cv17/ru --streaming
 ```
+
+## Size recipe (`output.compact` in the config, `scripts/compact_hybrid.py`)
+
+The stock INT4 quantizer only sees MatMul nodes. The compact recipe first rewrites the 1x1 pointwise convolutions of the Conformer
+conv modules (250 MB fp32) as Transpose + MatMul + Transpose (exact), then quantizes with onnxruntime `MatMulNBitsQuantizer`:
+Parakeet trunk INT4 block 64, GigaAM part INT8 block 128. Measured on DEV: no quality loss against fp32 (INT4 for the GigaAM part
+DOES lose: +13 en, +6 ru errors on 100 clips each). 570 MiB (598 MB) instead of 2.9 GiB.
 
 ## How the hybrid works (alloy-pg)
 

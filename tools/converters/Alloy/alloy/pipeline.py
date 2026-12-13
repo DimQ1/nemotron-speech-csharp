@@ -186,4 +186,11 @@ def build(cfg_path: str, force: bool = False, log=print):
         import subprocess
         subprocess.check_call([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "quantize_hybrid_int4.py"),
                                folder, os.path.join(out, "int4")])
+    comp = cfg["output"].get("compact")
+    if comp:
+        log("4/4 compact (pointwise convs as MatMul, trunk INT%d block %d, anchor INT%d block %d)" % (comp.get("bits", 4), comp.get("block", 64), comp.get("g_bits", 8), comp.get("g_block", 128)))
+        import subprocess
+        subprocess.check_call([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "compact_hybrid.py"),
+                               folder, os.path.join(out, "compact"), "--part", "both", "--bits", str(comp.get("bits", 4)), "--block", str(comp.get("block", 64)),
+                               "--g-bits", str(comp.get("g_bits", 8)), "--g-block", str(comp.get("g_block", 128))])
     return out

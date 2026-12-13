@@ -6,4 +6,6 @@ adapter: {ctx: 1, lam: 0.1}                       # ridge, +-1 frame of context,
 gate:                                            # weight of the anchor's own features = sigmoid(k * mean_t(w.x_t + c)); LDA on CAL frames
   classes: {ru: cal, en: cal}                     # first class is the one the anchor serves
   logit_at_class_mean: 4.0
-output: {dir: E:\Learn\nemotron-speech-csharp\work\alloy\out\alloy-pg, int4: true}
+output:
+  dir: E:\Learn\nemotron-speech-csharp\work\alloy\out\alloy-pg
+  compact: {bits: 4, block: 64, g_bits: 8, g_block: 128}   # delivered size recipe (591 MB): INT4 Parakeet trunk, INT8 GigaAM part
