@@ -81,7 +81,7 @@ def decode_to_16k_mono(data):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lang", choices=["ru", "en", "de", "es", "fr"], required=True)
+    ap.add_argument("--lang", required=True, help="Common Voice language code (any config of the dataset)")
     ap.add_argument("--count", type=int, default=250)
     ap.add_argument("--split", default="test", help="dataset split (default test)")
     ap.add_argument("--start-offset", type=int, default=0, help="first dataset row to read (default 0)")

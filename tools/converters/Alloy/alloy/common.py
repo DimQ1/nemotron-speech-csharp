@@ -17,9 +17,23 @@ DATA = os.path.join(WORK, "data")
 STATS = os.path.join(WORK, "stats")
 OUT = os.path.join(WORK, "out")
 
+PHASE2 = os.path.join(WORK, "phase2")
+
+
+def _test_dir(lang: str) -> str:
+    d = os.path.join(TEST_AUDIO, lang)
+    return d if os.path.isdir(d) else os.path.join(PHASE2, "test", lang)    # phase 2 added languages live outside the shared Test-Audio
+
+
+def _dev_dir(lang: str) -> str:
+    d = os.path.join(DATA, "dev", lang)
+    p2 = os.path.join(PHASE2, "dev", lang)
+    return d if (os.path.isdir(d) and not os.path.isdir(p2)) else p2 if os.path.isdir(p2) else d
+
+
 SET_DIRS = {
-    "test": lambda lang: os.path.join(TEST_AUDIO, lang),
-    "dev": lambda lang: os.path.join(DATA, "dev", lang),
+    "test": _test_dir,
+    "dev": _dev_dir,
     "cal": lambda lang: os.path.join(DATA, "cal", lang),
     "dev2": lambda lang: os.path.join(DATA, "dev2", lang),    # more English rows of the test split beyond TEST and DEV (selection of the en variants)
     "cal2": lambda lang: os.path.join(DATA, "cal2", lang),    # more English validation rows
