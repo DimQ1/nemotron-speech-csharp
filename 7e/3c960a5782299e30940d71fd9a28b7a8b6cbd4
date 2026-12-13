@@ -1,0 +1,119 @@
+docs/research/asr/model-alloy-plan.md
+  s_94617e18fc90e6::t_c77fb0a8a15456 1-311
+tools/converters/Alloy/alloy/gigaam.py
+  s_94617e18fc90e6::t_eca6e58052c2a1 1-66
+tools/converters/Alloy/alloy/parakeet.py
+  s_94617e18fc90e6::t_b9e70bf97a092d 1-111
+tools/converters/Alloy/scripts/find_boundary.py
+  s_94617e18fc90e6::t_5ab6cff5ab1ee3 1-21
+tools/converters/Alloy/scripts/g_offline.py
+  s_94617e18fc90e6::t_59b2739fbab339 1-21
+tools/converters/Alloy/scripts/list_gnodes.py
+  s_94617e18fc90e6::t_c0c61dfce1bd34 1-8
+tools/converters/Alloy/scripts/list_matmuls.py
+  s_94617e18fc90e6::t_6422233d4f114e 1-8
+tools/converters/Alloy/scripts/s2_stitch.py
+  s_94617e18fc90e6::t_dce304328997a9 1-54
+tools/converters/Alloy/scripts/s3_transfer.py
+  s_94617e18fc90e6::t_b4107cd9d6c989 1-48
+tools/eval/download_cv_test.py
+  s_94617e18fc90e6::t_6efd25bb0fbd5a 86-88,91,95,102
+tools/converters/Alloy/alloy/acts.py
+  s_636d54dd4abcab::t_4e177e79a66235 1-39
+tools/converters/Alloy/alloy/common.py
+  s_636d54dd4abcab::t_8f088f2bb67ac7 1-109
+tools/converters/Alloy/alloy/fuse.py
+  s_636d54dd4abcab::t_e4cd4cb9dfd826 1-237
+tools/converters/Alloy/alloy/hybrid_build.py
+  s_636d54dd4abcab::t_5f2685aa7e6fe6 1-256
+tools/converters/Alloy/alloy/nemotron.py
+  s_636d54dd4abcab::t_8f849190db2e61 1-127
+tools/converters/Alloy/alloy/onnxsurgery.py
+  s_636d54dd4abcab::t_1df8fe3afd3696 1-47
+tools/converters/Alloy/alloy/windows.py
+  s_636d54dd4abcab::t_f77c734f18517b 1-38
+tools/converters/Alloy/scripts/build_g_hybrid.py
+  s_636d54dd4abcab::t_d43e3a337940cd 1-29
+tools/converters/Alloy/scripts/cmp_json.py
+  s_636d54dd4abcab::t_61b35f98e5d59e 1-8
+tools/converters/Alloy/scripts/extract.py
+  s_636d54dd4abcab::t_af8ac696a57c16 1-23
+tools/converters/Alloy/scripts/extract_n.py
+  s_636d54dd4abcab::t_304e116de64d67 1-15
+tools/converters/Alloy/scripts/extract_taps.py
+  s_636d54dd4abcab::t_c04447f50feaba 1-49
+tools/converters/Alloy/scripts/fit_hybrid.py
+  s_636d54dd4abcab::t_50d381035ad790 1-50
+tools/converters/Alloy/scripts/g_export.py
+  s_636d54dd4abcab::t_4c347c8539cdec 1-10
+tools/converters/Alloy/scripts/g_probe.py
+  s_636d54dd4abcab::t_a1f4d677cdd12b 1-21
+tools/converters/Alloy/scripts/g_stream_batch.py
+  s_636d54dd4abcab::t_9f15d644f82901 1-30
+tools/converters/Alloy/scripts/g_windowed.py
+  s_636d54dd4abcab::t_05d4968f1a79c2 1-30
+tools/converters/Alloy/scripts/get_data.ps1
+  s_636d54dd4abcab::t_4abd778f333a29 1-8
+tools/converters/Alloy/scripts/inspect_graphs.py
+  s_636d54dd4abcab::t_153e9d54221fd3 1-15
+tools/converters/Alloy/scripts/inspect_onnx.py
+  s_636d54dd4abcab::t_13b4b38331ec7c 1-11
+tools/converters/Alloy/scripts/kinship_quick.py
+  s_636d54dd4abcab::t_0f36fd809a0ade 1-32
+tools/converters/Alloy/scripts/list_inits.py
+  s_636d54dd4abcab::t_3f679a6c6fc159 1-10
+tools/converters/Alloy/scripts/list_inits2.py
+  s_636d54dd4abcab::t_4c7ab11c7a167d 1-5
+tools/converters/Alloy/scripts/list_nodes.py
+  s_636d54dd4abcab::t_5a43654b5d5afe 1-7
+tools/converters/Alloy/scripts/n_check.py
+  s_636d54dd4abcab::t_9223bfb1e5bde5 1-14
+tools/converters/Alloy/scripts/p_layers.py
+  s_636d54dd4abcab::t_05d1a3f4258190 1-19
+tools/converters/Alloy/scripts/p_offline_check.py
+  s_636d54dd4abcab::t_bdc7911b9e5baa 1-18
+tools/converters/Alloy/scripts/probe_g_onnx.py
+  s_636d54dd4abcab::t_940d83ec562153 1-37
+tools/converters/Alloy/scripts/s2_map.py
+  s_636d54dd4abcab::t_81ec4b1c935cd5 1-36
+tools/converters/Alloy/scripts/s2_stitch_g.py
+  s_636d54dd4abcab::t_3e76374e7c4479 1-52
+tools/converters/Alloy/scripts/s3_cluster.py
+  s_636d54dd4abcab::t_f76529d162da0a 1-61
+tools/converters/Alloy/scripts/s3_fuse.py
+  s_636d54dd4abcab::t_bc9b053f378938 1-54
+tools/converters/Alloy/scripts/s3_transfer_g.py
+  s_636d54dd4abcab::t_00b53b45cdc662 1-52
+tools/converters/Alloy/tests/test_fuse.py
+  s_636d54dd4abcab::t_8d5a0bd4332a2f 1-122
+tools/converters/Alloy/tests/test_windows.py
+  s_636d54dd4abcab::t_f3c540f65c3098 1-46
+tools/converters/Alloy/scripts/check_hybrid.py
+  s_636d54dd4abcab::t_125963ae69c17a 1-62
+tools/converters/Alloy/scripts/make_toy_geometry_model.py
+  s_636d54dd4abcab::t_48f143248b8fe3 1-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e3c960a5782299e30940d71fd9a28b7a8b6cbd4",
+  "prompts": {},
+  "sessions": {
+    "s_636d54dd4abcab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9bb980e61e9f10a5",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
