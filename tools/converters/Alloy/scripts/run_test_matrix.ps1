@@ -26,7 +26,9 @@ $runs = @(
     @{ L = "F-ultra-int4";      P = "parakeet"; M = "$ultra\parakeet-ultra-onnx-int4";    X = "--streaming --right 0.64" },
     @{ L = "F-gigaam-window";   P = "parakeet"; M = "$hyb\pg-g1";                         X = "--streaming --right 0.64" }
 )
+$hypdir = "$root\work\alloy\reports\hyp"
+New-Item -ItemType Directory -Force $hypdir | Out-Null
 foreach ($r in $runs) {
     if ($Only.Count -gt 0 -and $Only -notcontains $r.L) { continue }
-    & $measure -Label $r.L -Provider $r.P -Model $r.M -Audio $audio -Extra $r.X -Out $log
+    & $measure -Label $r.L -Provider $r.P -Model $r.M -Audio $audio -Extra ($r.X + " --hyp-out $hypdir\$($r.L).tsv") -Out $log
 }

@@ -41,7 +41,7 @@ $env:ALLOY_PARAKEET_ULTRA_FP32 = "<models>/parakeet-ultra-onnx-fp32"
 $env:ALLOY_GIGAAM_SRC  = "<GigaAM package source>"      # MIT
 $env:ALLOY_GIGAAM_HF   = "<HF export: config.json, model.safetensors, tokenizers>"
 $env:ALLOY_GIGAAM_ONNX = "<model.to_onnx() export: v4_rnnt_encoder.onnx, v4_rnnt_raw_tokenizer.model>"
-work/alloy/venv/Scripts/python -I -m alloy build configs/alloy-pg.yaml      # run from tools/converters/Alloy
+work/alloy/venv/Scripts/python -m alloy build configs/alloy-pg.yaml      # run from tools/converters/Alloy (first-party code: no -I here)
 dotnet run --project tools/WerEval -c Release -- parakeet <out>/fp32 Test-Audio/cv17/ru --streaming
 ```
 
