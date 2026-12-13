@@ -1,0 +1,33 @@
+tools/converters/Alloy/scripts/compact_hybrid.py
+  s_94617e18fc90e6::t_7e7bcb8839956d 20-21,75-76
+tools/converters/Alloy/scripts/p2_score.py
+  s_94617e18fc90e6::t_2cfed5ff14f265 2,8-16,21,34,37
+tools/converters/Alloy/scripts/build_multi.py
+  s_2233f6cbe640b3::t_6833aa283e78af 13,51-52
+tools/converters/Alloy/scripts/p2_rtf_batch.ps1
+  s_2233f6cbe640b3::t_ebb5b3fe90260f 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cdbff0642fe10dba062fc1d7a4c2ab9ae4cd32ed",
+  "prompts": {},
+  "sessions": {
+    "s_2233f6cbe640b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a555bdee20965aac5",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
