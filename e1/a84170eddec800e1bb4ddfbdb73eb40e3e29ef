@@ -1,0 +1,19 @@
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Voices/SpeakerComputeSettingsTests.cs
+  s_94617e18fc90e6::t_ed1b561d7161e1 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e1a84170eddec800e1bb4ddfbdb73eb40e3e29ef",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
