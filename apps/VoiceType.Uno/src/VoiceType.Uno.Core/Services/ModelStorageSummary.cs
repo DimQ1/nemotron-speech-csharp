@@ -118,6 +118,10 @@ public static class DiarizationModels
         return roots;
     }
 
+    /// <summary>The installed speaker-embedding model (CAM++ zh-en advanced), or null. Nothing downloads it yet: a later phase adds the catalog entry.</summary>
+    public static SpeechLib.Diarization.SpeakerEmbeddingModelDescriptor? FindEmbeddingModel(AppSettings settings) =>
+        SpeechLib.Diarization.SpeakerEmbeddingModelLocator.Find(Roots(settings));
+
     /// <summary>Valid folders under <c>diarization/</c> (then the flat root of older versions), in locator order.</summary>
     public static IReadOnlyList<DiarizationModelDescriptor> Installed(ModelStorageLayout layout)
     {

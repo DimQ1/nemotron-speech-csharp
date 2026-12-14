@@ -27,6 +27,22 @@ public sealed class SpeakerSettings
     /// </summary>
     public SpeakerAutoMode? AutoAfterStop { get; set; }
 
+    /// <summary>
+    /// Live speaker labels while recording (design §10.7): the transcript shows "Speaker N" above the turns, the live run is saved as
+    /// <c>r1</c>. Off by default; needs the diarization model and a desktop (phones wait for a device test). Not shown while typing into
+    /// another app.
+    /// </summary>
+    public bool LiveLabels { get; set; }
+
+    /// <summary>After live labels, queue the offline run too (more exact by 0.5 to 2 points DER); the names carry over (<c>SpeakerMatcher</c>).</summary>
+    public bool RediarizeAfterLive { get; set; } = true;
+
+    /// <summary>Whether the platform offers live labels: not on phones until a device test exists (design §10.7).</summary>
+    public static bool LiveLabelsAvailable(bool isPhone) => !isPhone;
+
+    /// <summary>Live labels are in effect: on, available on this platform, and the model is installed.</summary>
+    public bool LiveLabelsActive(bool isPhone, bool modelInstalled) => LiveLabels && LiveLabelsAvailable(isPhone) && modelInstalled;
+
     /// <summary>Model threads; 0 = the platform default (<see cref="DesktopThreads"/> / <see cref="PhoneThreads"/>).</summary>
     public int Threads { get; set; }
 

@@ -70,6 +70,13 @@ public sealed record ModelStorageLayout
     /// <summary>Full path of a speaker model folder, e.g. <c>&lt;root&gt;/diarization/nemotron-3-diarization-onnx-int8</c>.</summary>
     public string DiarizationModelPath(string folder) => Path.Combine(DiarizationDir, folder);
 
+    /// <summary>
+    /// Full path of the speaker-embedding model folder (CAM++ zh-en advanced, the voice-library model of the later phases):
+    /// it lives next to the diarizer, e.g. <c>&lt;root&gt;/diarization/campplus-zh-en-advanced-onnx</c>.
+    /// </summary>
+    public string SpeakerEmbeddingModelPath(string folder = SpeechLib.Diarization.SpeakerEmbeddingModelLocator.CamPlusFolderName) =>
+        DiarizationModelPath(folder);
+
     /// <summary>Where speech models are looked for: <c>asr/</c> first, then the flat root of older versions.</summary>
     public IReadOnlyList<string> AsrScanRoots => [AsrDir, Root];
 
