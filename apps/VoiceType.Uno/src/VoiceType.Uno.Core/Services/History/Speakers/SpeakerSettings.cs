@@ -43,6 +43,9 @@ public sealed class SpeakerSettings
     /// <summary>Live labels are in effect: on, available on this platform, and the model is installed.</summary>
     public bool LiveLabelsActive(bool isPhone, bool modelInstalled) => LiveLabels && LiveLabelsAvailable(isPhone) && modelInstalled;
 
+    /// <summary>The voice library (spike phase 2): remembering voices across recordings. Off by default, local only.</summary>
+    public VoiceLibrarySettings Voices { get; set; } = new();
+
     /// <summary>Model threads; 0 = the platform default (<see cref="DesktopThreads"/> / <see cref="PhoneThreads"/>).</summary>
     public int Threads { get; set; }
 
@@ -56,7 +59,30 @@ public sealed class SpeakerSettings
     public int EffectiveThreads(bool isPhone) =>
         Threads > 0 ? Threads : isPhone ? PhoneThreads : DesktopThreads;
 
-    public SpeakerSettings Clone() => (SpeakerSettings)MemberwiseClone();
+    public SpeakerSettings Clone()
+    {
+        var copy = (SpeakerSettings)MemberwiseClone();
+        copy.Voices = (Voices ?? new VoiceLibrarySettings()).Clone();
+        return copy;
+    }
+}
+
+/// <summary>
+/// <c>History.Speakers.Voices</c>: the opt-in voice library. Nothing is computed, stored or matched while <see cref="Enabled"/> is false;
+/// the vectors live only in <c>voices/library.json</c> in the app data folder and never leave the machine.
+/// </summary>
+public sealed class VoiceLibrarySettings
+{
+    /// <summary>The user agreed to remember voices (Settings > History > Speakers > Voices). Off by default.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Show recognised names on the live screen (needs live speaker labels). On once the library is enabled.</summary>
+    public bool LiveNames { get; set; } = true;
+
+    /// <summary>Speaker-embedding model: a <c>SpeakerModelProfile.Id</c>; null = CAM++ (the default), else the first installed one.</summary>
+    public string? ModelId { get; set; }
+
+    public VoiceLibrarySettings Clone() => (VoiceLibrarySettings)MemberwiseClone();
 }
 
 /// <summary>What automatic reprocessing does (<c>Reprocess.Profile</c>).</summary>

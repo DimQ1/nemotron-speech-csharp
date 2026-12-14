@@ -163,6 +163,35 @@ public sealed class SpeakerPersonInfo
     /// <summary>People merged into this one, oldest first (Split restores the last).</summary>
     public List<MergedPersonInfo>? Merged { get; set; }
 
+    /// <summary>
+    /// The voice-library person this speaker was linked to ("Remember this voice", a confirmed suggestion, or a name given by voice). A back-reference
+    /// only: no vector is kept here, and a link to a forgotten person is ignored.
+    /// </summary>
+    public string? VoiceId { get; set; }
+
+    /// <summary>The name came from recognising the voice (live or after Stop), not from the user; a name the user types clears it.</summary>
+    public bool? VoiceAuto { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+}
+
+/// <summary>"Maybe Anna?": a library person whose voice a speaker of the recording resembles; applied only by the user's confirmation.</summary>
+public sealed class VoiceSuggestionInfo
+{
+    /// <summary>The recording's person (<see cref="SpeakerPersonInfo.Id"/>).</summary>
+    public string Person { get; set; } = "";
+
+    /// <summary>The library person.</summary>
+    public string Voice { get; set; } = "";
+
+    /// <summary>The library name at the time (shown even if the library is unavailable).</summary>
+    public string Name { get; set; } = "";
+    public double Score { get; set; }
+    public double Seconds { get; set; }
+    public string? Run { get; set; }
+    public DateTimeOffset At { get; set; }
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }
@@ -200,6 +229,9 @@ public sealed class SpeakerDirectoryInfo
     public Dictionary<string, Dictionary<string, string>> Map { get; set; } = [];
     public List<SpeakerOverrideInfo> Overrides { get; set; } = [];
     public List<SuggestedSpeakerName> Suggested { get; set; } = [];
+
+    /// <summary>Voice-library suggestions ("maybe Anna?") per person; null until the first one.</summary>
+    public List<VoiceSuggestionInfo>? VoiceSuggestions { get; set; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
