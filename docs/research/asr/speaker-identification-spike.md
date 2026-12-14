@@ -314,6 +314,8 @@ Any new Core code that calls `Run` with a fresh `RunOptions` should be checked.
 
 ## 7. Proposed thresholds and minimum speech (CAM++ zh-en, cosine on L2-normalised 192-d vectors)
 
+> **Update 2026-12-14:** the 0.58 / 0.50 pair below holds for libraries of up to about 20 people only. For larger libraries see section 11 (the accept threshold must grow with the library size).
+
 Operating curves (`op_curve.py`, TEST clients, ru and en weighted equally, random half-enrolled / half-unknown libraries,
 200 splits). Tuned on TEST by design. "Right" = enrolled person named correctly, "unknown named" = a not-enrolled person
 given a name. Clean / with 10 dB noise on the probe.
@@ -452,9 +454,9 @@ New Core code under `Services/Speakers/Voices/` (no UI types):
   conversion of the 3D-Speaker checkpoint by us (the file measured is the sherpa-onnx export).
 - Identical weights of the pyannote copy of WeSpeaker ResNet34-LM vs the official ONNX (stated by the card, not checked here:
   the `.bin` was not opened).
-- Score normalisation (cohort / s-norm), a margin rule beyond the simple one, PLDA.
-- The 90 % right-name rate at 1 s and the 3 to 6 % false-name rate of the DEV-chosen thresholds (5.3): thresholds must come
-  from a bigger impostor set.
+- PLDA. (Score normalisation, margin rules and a larger impostor set were measured in section 11.)
+- The 90 % right-name rate at 1 s. (The 3 to 6 % false-name rate of the DEV-chosen thresholds (5.3) was re-measured with 1400 to 2200 DEV
+  impostors in section 11: 0.3 to 1.4 % at a 1 % target for 2 s and 3 s probes.)
 - Legal/provenance questions of the training data and biometric-data rules (GDPR "special category" for voice used to identify a
   person): the opt-in, local-only design is the mitigation, a legal read is a maintainer decision.
 
@@ -477,3 +479,458 @@ python tools/SpeakerIdBench/compare_parity.py <model> <wav> F:\...\bin
 
 `tools/SpeakerIdBench` is standalone (not in `NemotronSpeech.slnx`), like `tools/DiarBench`. Raw results
 (`verification.json`, `ident*.json`, `conv_ident*.json`, `opcurve.txt`, `combined*.log`) are in the F: folder.
+
+## 11. Large libraries (20 to 1000 people)
+
+Status: measured 2026-12-14 (branch `worktree-agent-a475ed5b8bc8fd8a8`, not merged), CAM++ zh-en advanced only, cosine on
+L2-normalised 192-d vectors. Section 7's accept threshold of 0.58 was measured with libraries of about 8 to 150 people and
+tuned on TEST. This section measures the open-set behaviour as the library grows, with thresholds picked on DEV only and
+every number below taken from TEST people.
+
+**Short answer.** A fixed accept threshold does not survive a growing library. At 0.58 and a 3 s clean probe the share of
+not-enrolled people who get a name is 0.14 % at 20 people, 0.75 % at 100, 2.0 % at 300 and 5.4 % at 1000 (en); the wrong-name
+rate for enrolled people grows from 0.04 % to 0.9 %. The right-name rate does not change with the library size (92 %). The
+threshold that keeps unknown-named at 1 % rises by about 0.06 per decade of library size (3 s en: 0.528 at 20 people, 0.644 at
+1000), and it costs right-names (97.5 % at 20, 83.6 % at 1000, clean). Everything below is about how to pay that cost
+back.
+
+### 11.1 Data and method
+
+- **Source**: Common Voice 17 (`fixie-ai/common_voice_17_0` through the datasets-server, metadata scan + only the needed
+  audio, sequential with back-off). en: test split (clients with 2 to 3 clips can be enrolled, clients with 1 clip are
+  impostors only); ru: test + validation splits (clients with at least 5 clips can be enrolled; 400 ru impostors per side
+  with 1 to 4 clips, first clip only). Clients present in two splits were dropped. Client ids are 16-hex prefixes on `F:` only.
+- **Pools** (split by client, crc32 parity, so nobody is on both sides): en DEV 1100 enrollable + 1438 impostor-only people,
+  TEST 1100 + 2200; ru DEV 500 + 203, TEST 500 + 400. A slice of the DEV impostor-only people (en 762, ru 197) is reserved as
+  the s-norm cohort and is never evaluated. Data: 8824 en and 5800 ru clips (1.3 GB flac), embeddings 47 MB.
+- **Enrolment**: the speech-only frames of the person's first clip (about 3 to 5 s) = one vector; for ru additionally the first
+  3 clips (about 12 to 15 s) for the multi-clip variants (11.4d). **Probe** = a window of exactly 2, 3 or 5 s of speech
+  (energy-VAD frames, as in section 3) cut from the person's other clip(s) (en: clip 2 or 2 to 3; ru: clips 4 to 5; impostor-only
+  people: their only clip), at most 2 non-overlapping windows per length; clean, or with 10 dB pink noise on the probe
+  (enrolment stays clean, the recipe of 5.2).
+- **Libraries**: L people drawn at random from the enrollable pool of one side; 150 draws for L = 20, 50, 100, 100 for 300, 60 for 1000.
+  Known probe = its owner is in the library; impostor probe = its owner is not (other enrollable people plus impostor-only
+  people). Per draw the best score decides: accept (name given) if it is at least T and, where stated, the margin to the second
+  best is at least m; "maybe" (a name only suggested) if it is below T but at least the suggest threshold (0.50 fixed, or the DEV
+  threshold at which 5 % of impostors score at least that); else unknown. **right** / **wrong** are shares of known
+  probes; **unknown-named** is the share of impostor probes that get a name (the figure that must stay near 1 %).
+- **DEV picks, TEST reports**: every threshold ("DEV 1 %") is the smallest T for which at most 1 % (or 0.5 %) of DEV impostor
+  probes, pooled over all DEV draws of the same probe length, library size and noise condition, are accepted; it is then
+  applied to the TEST draws. Rules fitted on DEV (11.4a) are checked on TEST draws.
+- **Statistics, so you can judge the noise**: probes per side (en / ru): 2 s: DEV 3119 / 1167, TEST 3939 / 1375; 3 s: DEV 1798 / 940,
+  TEST 2192 / 1058; 5 s: DEV 444 / 509, TEST 561 / 543 (people with a probe of the length: en 3 s 714 TEST owners, en 5 s 238).
+  The English **5 s cells are thin** (about 320 impostor probes), the TEST unknown-named of a DEV-1 % threshold there runs 1.0
+  to 1.7 %. Libraries of 1000 are drawn from 1100 people and libraries of 300 (ru) from 500, so draws overlap heavily: the
+  quoted spread underestimates the true uncertainty. Across draws the right-name rate of a 3 s en cell has a standard
+  deviation of 0.5 points (L = 1000) to 3.9 points (L = 20, 14 known probes per draw); the unknown-named rate 0.07 to 0.5 points.
+- **Common Voice has one session per client, so every accept/right rate here is an upper bound** for real use (another day,
+  room or microphone lowers same-person scores; impostors do not get easier). The recommended rule below should be re-checked
+  on recordings of the same person across sessions before it is frozen. A real library is also not a random sample of a
+  language community: relatives or similar voices in one library would score higher than random pairs (**unmeasured**).
+
+### 11.2 Fixed thresholds (accept 0.58, suggest 0.50), TEST
+
+| lang | probe | library | clean: right | wrong | maybe | unknown-named | unknown-maybe | 10 dB: right | wrong | unknown-named |
+|---|---|---|---|---|---|---|---|---|---|---|
+| en | 2 s | 20 | 85.4 | 0.03 | 9.9 | 0.08 | 1.3 | 58.9 | 0.03 | 0.04 |
+| en | 2 s | 50 | 84.8 | 0.02 | 10.2 | 0.21 | 3.1 | 60.3 | 0.04 | 0.11 |
+| en | 2 s | 100 | 84.9 | 0.09 | 10.0 | 0.43 | 5.9 | 60.2 | 0.10 | 0.24 |
+| en | 2 s | 300 | 84.9 | 0.14 | 10.1 | 1.19 | 14.0 | 59.8 | 0.28 | 0.63 |
+| en | 2 s | 1000 | 84.6 | 0.56 | 10.6 | 3.42 | 29.8 | 59.3 | 1.01 | 1.80 |
+| en | 3 s | 20 | 92.6 | 0.04 | 6.0 | 0.14 | 2.1 | 77.1 | 0.13 | 0.10 |
+| en | 3 s | 50 | 92.4 | 0.03 | 5.5 | 0.36 | 4.8 | 78.5 | 0.11 | 0.23 |
+| en | 3 s | 100 | 92.2 | 0.17 | 5.7 | 0.75 | 8.9 | 78.4 | 0.20 | 0.48 |
+| en | 3 s | 300 | 92.6 | 0.30 | 5.2 | 2.00 | 19.8 | 78.6 | 0.32 | 1.28 |
+| en | 3 s | 1000 | 92.1 | 0.92 | 5.6 | 5.43 | 36.1 | 78.1 | 0.88 | 3.57 |
+| en | 5 s | 20 | 96.2 | 0.00 | 1.2 | 0.40 | 3.4 | 90.1 | 0.00 | 0.28 |
+| en | 5 s | 50 | 96.1 | 0.00 | 2.4 | 1.05 | 7.8 | 89.6 | 0.00 | 0.68 |
+| en | 5 s | 100 | 95.7 | 0.00 | 2.6 | 2.00 | 13.6 | 89.0 | 0.15 | 1.39 |
+| en | 5 s | 300 | 95.6 | 0.00 | 2.7 | 5.30 | 27.0 | 88.5 | 0.20 | 3.65 |
+| en | 5 s | 1000 | 95.5 | 0.00 | 3.6 | 13.81 | 40.6 | 88.2 | 0.73 | 9.48 |
+| ru | 2 s | 20 | 77.0 | 0.04 | 13.5 | 0.30 | 3.5 | 47.3 | 0.05 | 0.10 |
+| ru | 2 s | 50 | 77.7 | 0.16 | 13.8 | 0.80 | 7.8 | 47.9 | 0.12 | 0.24 |
+| ru | 2 s | 100 | 77.3 | 0.27 | 14.3 | 1.50 | 14.1 | 48.1 | 0.22 | 0.49 |
+| ru | 2 s | 300 | 77.0 | 0.90 | 15.4 | 3.88 | 28.6 | 47.8 | 0.82 | 1.30 |
+| ru | 3 s | 20 | 86.6 | 0.08 | 6.9 | 0.49 | 5.5 | 65.6 | 0.02 | 0.15 |
+| ru | 3 s | 50 | 87.5 | 0.09 | 6.8 | 1.30 | 12.1 | 66.1 | 0.14 | 0.39 |
+| ru | 3 s | 100 | 87.3 | 0.27 | 7.1 | 2.56 | 20.7 | 66.0 | 0.27 | 0.79 |
+| ru | 3 s | 300 | 87.2 | 0.97 | 8.0 | 6.76 | 38.3 | 66.0 | 0.89 | 1.96 |
+| ru | 5 s | 20 | 89.9 | 0.10 | 6.3 | 0.92 | 8.0 | 79.8 | 0.04 | 0.29 |
+| ru | 5 s | 50 | 91.4 | 0.21 | 5.4 | 2.31 | 17.3 | 81.3 | 0.11 | 0.71 |
+| ru | 5 s | 100 | 90.6 | 0.43 | 6.3 | 4.48 | 28.3 | 80.9 | 0.18 | 1.42 |
+| ru | 5 s | 300 | 90.7 | 1.60 | 5.9 | 10.96 | 47.2 | 80.9 | 0.80 | 3.64 |
+
+Reading: right-names are flat in L (en 3 s: 92 % clean, 78 % at 10 dB; ru, one enrolment clip: 87 % / 66 %); only the
+false rates grow. At 1000 people (en) 0.58 names 5.4 % of strangers (3 s) and 13.8 % (5 s: longer probes raise impostor
+scores too), 1.8 % (2 s) to 9.5 % (5 s) at 10 dB. The 0.50 suggest threshold turns into a noise generator: the share of strangers that
+receive a suggestion is 2 % at 20 people and 36 % (3 s en) at 1000. Section 7's 0.58 / 0.50 pair is only valid up to roughly
+20 people (at 20 people en 0.1 to 0.4 %, ru 0.3 to 0.9 %).
+
+### 11.3 Thresholds picked on DEV for unknown-named 1 % and 0.5 %, TEST result
+
+| lang | probe | library | clean 1 %: T | right | wrong | maybe | unknown-named | clean 0.5 %: T | right | unknown-named | 10 dB 1 %: T | right | wrong | unknown-named | 10 dB 0.5 %: T | right | unknown-named |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| en | 2 s | 20 | 0.511 | 94.4 | 0.08 | 3.1 | 0.97 | 0.533 | 92.8 | 0.48 | 0.494 | 84.9 | 0.37 | 1.01 | 0.517 | 78.9 | 0.49 |
+| en | 2 s | 50 | 0.539 | 91.1 | 0.03 | 5.0 | 0.98 | 0.558 | 88.1 | 0.52 | 0.521 | 79.0 | 0.21 | 1.02 | 0.539 | 74.3 | 0.55 |
+| en | 2 s | 100 | 0.558 | 88.1 | 0.12 | 6.0 | 1.05 | 0.577 | 85.8 | 0.49 | 0.541 | 73.5 | 0.36 | 1.06 | 0.560 | 67.8 | 0.51 |
+| en | 2 s | 300 | 0.587 | 83.9 | 0.10 | 7.4 | 0.93 | 0.604 | 81.1 | 0.41 | 0.569 | 64.1 | 0.38 | 1.00 | 0.584 | 58.3 | 0.56 |
+| en | 2 s | 1000 | 0.620 | 76.7 | 0.17 | 9.5 | 0.52 | 0.646 | 67.7 | 0.17 | 0.595 | 52.8 | 0.76 | 0.94 | 0.607 | 48.2 | 0.59 |
+| en | 3 s | 20 | 0.528 | 97.5 | 0.13 | 1.3 | 0.99 | 0.550 | 95.6 | 0.46 | 0.513 | 90.0 | 0.44 | 0.98 | 0.535 | 87.2 | 0.49 |
+| en | 3 s | 50 | 0.555 | 95.0 | 0.07 | 3.0 | 1.01 | 0.575 | 93.2 | 0.44 | 0.538 | 86.9 | 0.15 | 1.02 | 0.557 | 83.4 | 0.51 |
+| en | 3 s | 100 | 0.577 | 92.6 | 0.17 | 4.7 | 0.85 | 0.594 | 90.9 | 0.45 | 0.560 | 83.2 | 0.26 | 0.96 | 0.582 | 78.2 | 0.44 |
+| en | 3 s | 300 | 0.600 | 90.7 | 0.16 | 4.5 | 1.03 | 0.619 | 88.4 | 0.49 | 0.591 | 76.1 | 0.20 | 0.75 | 0.604 | 72.2 | 0.52 |
+| en | 3 s | 1000 | 0.644 | 83.6 | 0.00 | 7.9 | 0.30 | 0.664 | 78.9 | 0.15 | 0.621 | 62.2 | 0.32 | 0.78 | 0.642 | 53.6 | 0.22 |
+| en | 5 s | 20 | 0.547 | 96.6 | 0.00 | 0.8 | 1.06 | 0.570 | 96.2 | 0.57 | 0.537 | 94.0 | 0.00 | 1.07 | 0.556 | 92.3 | 0.47 |
+| en | 5 s | 50 | 0.577 | 96.1 | 0.00 | 2.0 | 1.16 | 0.596 | 95.7 | 0.59 | 0.560 | 92.1 | 0.05 | 1.05 | 0.580 | 89.6 | 0.68 |
+| en | 5 s | 100 | 0.599 | 95.2 | 0.00 | 1.5 | 0.98 | 0.612 | 94.9 | 0.65 | 0.584 | 88.3 | 0.15 | 1.21 | 0.603 | 85.5 | 0.68 |
+| en | 5 s | 300 | 0.618 | 94.2 | 0.00 | 0.9 | 1.67 | 0.631 | 93.3 | 1.09 | 0.605 | 83.1 | 0.20 | 1.68 | 0.612 | 80.0 | 1.27 |
+| en | 5 s | 1000 | 0.649 | 92.2 | 0.00 | 2.4 | 1.69 | 0.663 | 89.7 | 0.87 | 0.624 | 78.3 | 0.00 | 2.30 | 0.629 | 77.5 | 2.01 |
+| ru | 2 s | 20 | 0.547 | 84.3 | 0.14 | 7.4 | 0.88 | 0.570 | 79.3 | 0.43 | 0.519 | 69.0 | 0.20 | 0.83 | 0.538 | 62.8 | 0.44 |
+| ru | 2 s | 50 | 0.576 | 78.8 | 0.16 | 10.1 | 0.92 | 0.598 | 72.7 | 0.50 | 0.542 | 61.1 | 0.27 | 0.93 | 0.557 | 57.4 | 0.55 |
+| ru | 2 s | 100 | 0.596 | 73.2 | 0.22 | 12.7 | 0.97 | 0.612 | 69.1 | 0.68 | 0.557 | 57.4 | 0.34 | 1.07 | 0.570 | 52.3 | 0.62 |
+| ru | 2 s | 300 | 0.621 | 65.2 | 0.38 | 13.6 | 1.19 | 0.640 | 59.5 | 0.63 | 0.577 | 49.3 | 0.82 | 1.39 | 0.598 | 40.5 | 0.69 |
+| ru | 3 s | 20 | 0.563 | 88.6 | 0.12 | 4.5 | 0.89 | 0.586 | 85.7 | 0.38 | 0.537 | 76.8 | 0.10 | 0.83 | 0.556 | 72.9 | 0.41 |
+| ru | 3 s | 50 | 0.591 | 85.7 | 0.06 | 6.3 | 0.85 | 0.607 | 82.8 | 0.52 | 0.559 | 72.9 | 0.20 | 0.90 | 0.577 | 68.0 | 0.43 |
+| ru | 3 s | 100 | 0.606 | 82.6 | 0.11 | 7.3 | 1.13 | 0.628 | 78.7 | 0.52 | 0.576 | 67.8 | 0.27 | 0.89 | 0.596 | 61.1 | 0.43 |
+| ru | 3 s | 300 | 0.635 | 76.2 | 0.29 | 9.8 | 1.13 | 0.646 | 73.7 | 0.59 | 0.601 | 59.2 | 0.52 | 0.92 | 0.616 | 53.7 | 0.53 |
+| ru | 5 s | 20 | 0.578 | 90.2 | 0.10 | 5.2 | 0.97 | 0.602 | 87.9 | 0.46 | 0.552 | 85.7 | 0.10 | 0.94 | 0.575 | 80.8 | 0.40 |
+| ru | 5 s | 50 | 0.606 | 88.6 | 0.15 | 4.9 | 0.93 | 0.629 | 87.2 | 0.44 | 0.580 | 81.3 | 0.11 | 0.69 | 0.603 | 76.8 | 0.27 |
+| ru | 5 s | 100 | 0.624 | 87.0 | 0.16 | 4.3 | 1.07 | 0.650 | 84.8 | 0.60 | 0.600 | 76.5 | 0.05 | 0.59 | 0.619 | 71.8 | 0.27 |
+| ru | 5 s | 300 | 0.653 | 84.4 | 0.66 | 4.0 | 1.73 | 0.722 | 66.5 | 0.22 | 0.627 | 68.8 | 0.37 | 0.57 | 0.637 | 65.6 | 0.27 |
+
+Reading: the DEV-picked threshold transfers: over the 36 cells of 2 s and 3 s probes (en, ru, clean, 10 dB, all library sizes)
+the TEST unknown-named of the 1 % threshold is 0.30 to 1.39 %, 26 of the 36 within 0.75 to 1.05 % (lowest 0.30 % at en 3 s
+L = 1000, where the DEV estimate rests on about 20 events; highest 1.39 % at ru 2 s L = 300 with noise); for the 0.5 % target
+it is 0.15 to 0.69 %. The 5 s cells overshoot at large L (en L = 1000: 1.7 % clean, 2.3 % at 10 dB; ru L = 300: 1.7 %), where the
+impostor set is thin.
+This answers the open point of 5.3 (3 to 7 % false names from DEV thresholds): with about 1500 to 2200 DEV impostor
+people instead of a few dozen the DEV threshold is within about +0.4 / -0.7 points of the target (2 s and 3 s). The price is visible in
+the right-name column: for 3 s en it falls from 97.5 % (20 people) to 83.6 % (1000), for ru (one enrolment clip) from 88.6 %
+to 76.2 % (300), with 10 dB noise from 90.0 % to 62.2 % (en). The threshold also depends on the noise: the 10 dB
+threshold is 0.009 to 0.044 lower than the clean one at the same target (mean 0.023), because noisy impostors score lower too, but an
+app cannot tell which one applies, so use the clean (higher) one or the pooled one in 11.4a.
+
+Suggest tier: the DEV threshold at which 5 % of impostors score at least that is 0.03 to 0.06 below the accept
+threshold (usually 0.05 to 0.06) (en 3 s: 0.468 at 20 people, 0.593 at 1000; ru 3 s: 0.505 at 20, 0.589 at 300); with it, 2.7 to 4.5 % of the
+impostors get a suggestion and the suggestion for a known person names the right one in 91 to 100 % of the cases (`maybe` vs `of which right`):
+
+| lang | probe | library | T_accept | T_suggest | clean: maybe | of which right | impostors that get a suggestion |
+|---|---|---|---|---|---|---|---|
+| en | 2 s | 20 | 0.511 | 0.452 | 3.1 | 3.0 | 4.1 |
+| en | 2 s | 50 | 0.539 | 0.486 | 5.0 | 4.9 | 4.0 |
+| en | 2 s | 100 | 0.558 | 0.509 | 6.0 | 5.9 | 3.8 |
+| en | 2 s | 300 | 0.587 | 0.540 | 7.4 | 7.2 | 3.9 |
+| en | 2 s | 1000 | 0.620 | 0.574 | 9.5 | 9.0 | 3.7 |
+| en | 3 s | 20 | 0.528 | 0.468 | 1.3 | 1.3 | 4.0 |
+| en | 3 s | 50 | 0.555 | 0.502 | 3.0 | 2.8 | 3.9 |
+| en | 3 s | 100 | 0.577 | 0.525 | 4.7 | 4.6 | 4.2 |
+| en | 3 s | 300 | 0.600 | 0.558 | 4.5 | 4.2 | 3.8 |
+| en | 3 s | 1000 | 0.644 | 0.593 | 7.9 | 7.2 | 3.4 |
+| en | 5 s | 20 | 0.547 | 0.489 | 0.8 | 0.8 | 3.9 |
+| en | 5 s | 50 | 0.577 | 0.524 | 2.0 | 2.0 | 3.8 |
+| en | 5 s | 100 | 0.599 | 0.547 | 1.5 | 1.5 | 4.1 |
+| en | 5 s | 300 | 0.618 | 0.584 | 0.9 | 0.9 | 2.7 |
+| en | 5 s | 1000 | 0.649 | 0.615 | 2.4 | 2.4 | 3.4 |
+| ru | 2 s | 20 | 0.547 | 0.489 | 7.4 | 7.1 | 4.3 |
+| ru | 2 s | 50 | 0.576 | 0.522 | 10.1 | 9.7 | 3.7 |
+| ru | 2 s | 100 | 0.596 | 0.544 | 12.7 | 12.1 | 3.6 |
+| ru | 2 s | 300 | 0.621 | 0.577 | 13.6 | 13.0 | 3.3 |
+| ru | 3 s | 20 | 0.563 | 0.505 | 4.5 | 4.3 | 4.5 |
+| ru | 3 s | 50 | 0.591 | 0.538 | 6.3 | 6.1 | 4.3 |
+| ru | 3 s | 100 | 0.606 | 0.559 | 7.3 | 7.0 | 3.9 |
+| ru | 3 s | 300 | 0.635 | 0.589 | 9.8 | 9.4 | 3.6 |
+| ru | 5 s | 20 | 0.578 | 0.520 | 5.2 | 5.0 | 4.4 |
+| ru | 5 s | 50 | 0.606 | 0.554 | 4.9 | 4.8 | 4.2 |
+| ru | 5 s | 100 | 0.624 | 0.576 | 4.3 | 4.0 | 4.0 |
+| ru | 5 s | 300 | 0.653 | 0.607 | 4.0 | 3.6 | 2.9 |
+
+### 11.4 The mitigations
+
+**a. Threshold that grows with the library size.** Fit T(L) = a + b * log10(L) on the DEV thresholds of the library
+sizes, using clean and 10 dB DEV impostors pooled, then apply on TEST. The fit reproduces the DEV thresholds to within about
+0.01 and its TEST behaviour is in the table. The slope is the same for all probe lengths and both languages (b = 0.054 to
+0.066 for the 1 % target, 0.055 to 0.069 for 0.5 %); the intercept is 0.43 to 0.50. With the pooled threshold the clean probes
+see 0.65 to 1.5 % unknown-named in en (2 s and 3 s; 5 s up to 2.4 %) and 1.1 to 2.1 % in ru, the 10 dB probes 0.3 to 0.8 % (en 5 s up to 1.4 %, ru up to 0.55 %): the pooled
+target is a compromise between the two conditions.
+
+| lang | probe | target | a | b | L | T(DEV exact) | T(rule) | clean: right | unknown-named | 10 dB: right | unknown-named |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| en | 2 s | 1 % | 0.427 | 0.060 | 20 | 0.504 | 0.506 | 94.9 | 1.13 | 81.8 | 0.71 |
+| en | 2 s | 1 % | 0.427 | 0.060 | 50 | 0.531 | 0.530 | 92.5 | 1.31 | 76.6 | 0.74 |
+| en | 2 s | 1 % | 0.427 | 0.060 | 100 | 0.551 | 0.548 | 89.8 | 1.47 | 71.8 | 0.77 |
+| en | 2 s | 1 % | 0.427 | 0.060 | 300 | 0.579 | 0.577 | 85.9 | 1.36 | 61.0 | 0.71 |
+| en | 2 s | 1 % | 0.427 | 0.060 | 1000 | 0.606 | 0.609 | 79.6 | 0.93 | 47.6 | 0.56 |
+| en | 2 s | 0.5 % | 0.449 | 0.060 | 20 | 0.525 | 0.526 | 93.5 | 0.59 | 76.2 | 0.36 |
+| en | 2 s | 0.5 % | 0.449 | 0.060 | 50 | 0.550 | 0.550 | 89.3 | 0.68 | 71.1 | 0.35 |
+| en | 2 s | 0.5 % | 0.449 | 0.060 | 100 | 0.570 | 0.568 | 86.7 | 0.70 | 64.6 | 0.38 |
+| en | 2 s | 0.5 % | 0.449 | 0.060 | 300 | 0.597 | 0.596 | 82.3 | 0.59 | 51.9 | 0.34 |
+| en | 2 s | 0.5 % | 0.449 | 0.060 | 1000 | 0.627 | 0.628 | 74.1 | 0.38 | 39.9 | 0.31 |
+| en | 3 s | 1 % | 0.435 | 0.066 | 20 | 0.521 | 0.521 | 97.5 | 1.22 | 89.0 | 0.76 |
+| en | 3 s | 1 % | 0.435 | 0.066 | 50 | 0.547 | 0.548 | 95.6 | 1.27 | 85.5 | 0.76 |
+| en | 3 s | 1 % | 0.435 | 0.066 | 100 | 0.570 | 0.568 | 93.8 | 1.25 | 81.5 | 0.76 |
+| en | 3 s | 1 % | 0.435 | 0.066 | 300 | 0.597 | 0.599 | 90.7 | 1.06 | 73.9 | 0.61 |
+| en | 3 s | 1 % | 0.435 | 0.066 | 1000 | 0.635 | 0.634 | 85.1 | 0.65 | 58.1 | 0.54 |
+| en | 3 s | 0.5 % | 0.461 | 0.063 | 20 | 0.543 | 0.543 | 96.1 | 0.59 | 85.3 | 0.37 |
+| en | 3 s | 0.5 % | 0.461 | 0.063 | 50 | 0.568 | 0.568 | 93.9 | 0.60 | 81.7 | 0.37 |
+| en | 3 s | 0.5 % | 0.461 | 0.063 | 100 | 0.590 | 0.587 | 91.2 | 0.61 | 76.6 | 0.36 |
+| en | 3 s | 0.5 % | 0.461 | 0.063 | 300 | 0.611 | 0.617 | 89.0 | 0.53 | 65.4 | 0.31 |
+| en | 3 s | 0.5 % | 0.461 | 0.063 | 1000 | 0.652 | 0.649 | 82.7 | 0.24 | 50.4 | 0.21 |
+| en | 5 s | 1 % | 0.476 | 0.054 | 20 | 0.542 | 0.547 | 96.6 | 1.06 | 93.5 | 0.74 |
+| en | 5 s | 1 % | 0.476 | 0.054 | 50 | 0.568 | 0.568 | 96.4 | 1.51 | 90.1 | 0.85 |
+| en | 5 s | 1 % | 0.476 | 0.054 | 100 | 0.594 | 0.585 | 95.2 | 1.64 | 88.3 | 1.19 |
+| en | 5 s | 1 % | 0.476 | 0.054 | 300 | 0.612 | 0.611 | 94.6 | 2.00 | 80.3 | 1.27 |
+| en | 5 s | 1 % | 0.476 | 0.054 | 1000 | 0.634 | 0.639 | 93.4 | 2.38 | 74.7 | 1.38 |
+| en | 5 s | 0.5 % | 0.494 | 0.055 | 20 | 0.565 | 0.566 | 96.2 | 0.63 | 90.8 | 0.36 |
+| en | 5 s | 0.5 % | 0.494 | 0.055 | 50 | 0.591 | 0.588 | 95.7 | 0.77 | 87.8 | 0.54 |
+| en | 5 s | 0.5 % | 0.494 | 0.055 | 100 | 0.606 | 0.605 | 95.2 | 0.76 | 83.6 | 0.64 |
+| en | 5 s | 0.5 % | 0.494 | 0.055 | 300 | 0.624 | 0.631 | 93.3 | 1.09 | 77.6 | 0.67 |
+| en | 5 s | 0.5 % | 0.494 | 0.055 | 1000 | 0.663 | 0.660 | 89.7 | 1.16 | 69.3 | 0.80 |
+| ru | 2 s | 1 % | 0.460 | 0.059 | 20 | 0.536 | 0.537 | 86.1 | 1.25 | 63.1 | 0.45 |
+| ru | 2 s | 1 % | 0.460 | 0.059 | 50 | 0.561 | 0.561 | 82.0 | 1.55 | 56.1 | 0.45 |
+| ru | 2 s | 1 % | 0.460 | 0.059 | 100 | 0.581 | 0.579 | 77.5 | 1.61 | 49.0 | 0.51 |
+| ru | 2 s | 1 % | 0.460 | 0.059 | 300 | 0.606 | 0.607 | 69.4 | 2.09 | 37.8 | 0.55 |
+| ru | 2 s | 0.5 % | 0.474 | 0.063 | 20 | 0.557 | 0.556 | 82.5 | 0.70 | 57.2 | 0.21 |
+| ru | 2 s | 0.5 % | 0.474 | 0.063 | 50 | 0.581 | 0.582 | 77.1 | 0.77 | 47.3 | 0.22 |
+| ru | 2 s | 0.5 % | 0.474 | 0.063 | 100 | 0.599 | 0.601 | 72.3 | 0.92 | 39.7 | 0.23 |
+| ru | 2 s | 0.5 % | 0.474 | 0.063 | 300 | 0.631 | 0.631 | 63.0 | 0.77 | 28.6 | 0.08 |
+| ru | 3 s | 1 % | 0.480 | 0.057 | 20 | 0.552 | 0.554 | 90.0 | 1.20 | 73.6 | 0.45 |
+| ru | 3 s | 1 % | 0.480 | 0.057 | 50 | 0.577 | 0.576 | 87.8 | 1.50 | 68.1 | 0.45 |
+| ru | 3 s | 1 % | 0.480 | 0.057 | 100 | 0.597 | 0.593 | 85.0 | 1.59 | 62.4 | 0.50 |
+| ru | 3 s | 1 % | 0.480 | 0.057 | 300 | 0.618 | 0.620 | 79.9 | 1.89 | 52.9 | 0.35 |
+| ru | 3 s | 0.5 % | 0.500 | 0.057 | 20 | 0.572 | 0.574 | 87.4 | 0.64 | 68.3 | 0.17 |
+| ru | 3 s | 0.5 % | 0.500 | 0.057 | 50 | 0.599 | 0.596 | 85.0 | 0.72 | 61.6 | 0.21 |
+| ru | 3 s | 0.5 % | 0.500 | 0.057 | 100 | 0.612 | 0.613 | 81.1 | 0.82 | 54.4 | 0.21 |
+| ru | 3 s | 0.5 % | 0.500 | 0.057 | 300 | 0.640 | 0.640 | 75.0 | 0.94 | 45.4 | 0.17 |
+| ru | 5 s | 1 % | 0.495 | 0.059 | 20 | 0.570 | 0.572 | 90.4 | 1.13 | 81.2 | 0.47 |
+| ru | 5 s | 1 % | 0.495 | 0.059 | 50 | 0.597 | 0.595 | 89.6 | 1.55 | 78.9 | 0.37 |
+| ru | 5 s | 1 % | 0.495 | 0.059 | 100 | 0.614 | 0.613 | 87.3 | 1.53 | 73.4 | 0.35 |
+| ru | 5 s | 1 % | 0.495 | 0.059 | 300 | 0.639 | 0.641 | 85.0 | 1.94 | 64.0 | 0.27 |
+| ru | 5 s | 0.5 % | 0.500 | 0.069 | 20 | 0.590 | 0.590 | 88.7 | 0.70 | 78.1 | 0.18 |
+| ru | 5 s | 0.5 % | 0.500 | 0.069 | 50 | 0.619 | 0.617 | 87.5 | 0.61 | 72.9 | 0.16 |
+| ru | 5 s | 0.5 % | 0.500 | 0.069 | 100 | 0.633 | 0.638 | 85.6 | 0.77 | 65.1 | 0.08 |
+| ru | 5 s | 0.5 % | 0.500 | 0.069 | 300 | 0.673 | 0.671 | 81.5 | 1.22 | 54.7 | 0.09 |
+
+**b. Margin rule (best minus second best at least 0.05 or 0.08), 3 s probes.** On its own at 0.58 it only cuts the false
+names, it does not fix them: en 3 s clean L = 1000: unknown-named 5.43 % to 3.03 % (m 0.05) to 1.61 % (m 0.08), right 92.1 % to 91.1 % to
+89.3 %; ru L = 300: 6.76 % to 4.53 % to 2.87 %, right 87.2 % to 85.6 % to 83.1 %. Combined with a threshold re-picked on DEV the
+margin buys little (right-name change from -1.5 to +2.0 points over the 3 s cells with L up to 300, both languages and conditions; at L = 1000 en +3.6 clean and +7.8 at 10 dB with
+m 0.08, but there the unknown-named rate also rises from 0.30 to 0.84 % clean, so it is partly the DEV estimate, not the margin):
+**an L-dependent threshold does the job, the margin is a small optional extra.**
+
+| lang | probe | cond | library | 0.58: right / unk-named | +m 0.05: right / unk-named | +m 0.08: right / unk-named | DEV-1 %: T, right / unk-named | DEV-1 % + m 0.05: T, right / unk-named | DEV-1 % + m 0.08: T, right / unk-named |
+|---|---|---|---|---|---|---|---|---|---|
+| en | 3 s | clean | 20 | 92.6 / 0.14 | 92.6 / 0.13 | 92.6 / 0.13 | 0.528, 97.5 / 0.99 | 0.525, 97.3 / 0.98 | 0.523, 97.0 / 0.99 |
+| en | 3 s | clean | 50 | 92.4 / 0.36 | 92.4 / 0.35 | 92.3 / 0.32 | 0.555, 95.0 / 1.01 | 0.551, 95.0 / 1.03 | 0.547, 95.3 / 1.03 |
+| en | 3 s | clean | 100 | 92.2 / 0.75 | 92.0 / 0.68 | 91.8 / 0.60 | 0.577, 92.6 / 0.85 | 0.573, 92.8 / 0.90 | 0.565, 93.4 / 1.00 |
+| en | 3 s | clean | 300 | 92.6 / 2.00 | 92.2 / 1.59 | 91.7 / 1.20 | 0.600, 90.7 / 1.03 | 0.597, 90.8 / 0.96 | 0.589, 90.8 / 0.99 |
+| en | 3 s | clean | 1000 | 92.1 / 5.43 | 91.1 / 3.03 | 89.3 / 1.61 | 0.644, 83.6 / 0.30 | 0.641, 83.9 / 0.26 | 0.608, 87.2 / 0.84 |
+| en | 3 s | snr10 | 20 | 77.1 / 0.10 | 77.0 / 0.09 | 77.0 / 0.09 | 0.513, 90.0 / 0.98 | 0.511, 89.8 / 0.97 | 0.508, 90.3 / 0.96 |
+| en | 3 s | snr10 | 50 | 78.5 / 0.23 | 78.4 / 0.22 | 78.3 / 0.20 | 0.538, 86.9 / 1.02 | 0.535, 87.7 / 1.02 | 0.531, 87.7 / 1.03 |
+| en | 3 s | snr10 | 100 | 78.4 / 0.48 | 78.2 / 0.44 | 77.9 / 0.38 | 0.560, 83.2 / 0.96 | 0.556, 83.2 / 0.99 | 0.549, 84.5 / 1.02 |
+| en | 3 s | snr10 | 300 | 78.6 / 1.28 | 78.1 / 1.06 | 77.1 / 0.81 | 0.591, 76.1 / 0.75 | 0.585, 76.8 / 0.90 | 0.578, 77.5 / 0.89 |
+| en | 3 s | snr10 | 1000 | 78.1 / 3.57 | 76.6 / 2.49 | 73.6 / 1.50 | 0.621, 62.2 / 0.78 | 0.606, 69.7 / 1.22 | 0.599, 70.0 / 0.92 |
+| ru | 3 s | clean | 20 | 86.6 / 0.49 | 86.5 / 0.47 | 86.3 / 0.44 | 0.563, 88.6 / 0.89 | 0.561, 88.8 / 0.90 | 0.559, 88.7 / 0.89 |
+| ru | 3 s | clean | 50 | 87.5 / 1.30 | 87.2 / 1.20 | 86.9 / 1.07 | 0.591, 85.7 / 0.85 | 0.590, 85.7 / 0.84 | 0.588, 85.5 / 0.84 |
+| ru | 3 s | clean | 100 | 87.3 / 2.56 | 86.6 / 2.17 | 85.7 / 1.76 | 0.606, 82.6 / 1.13 | 0.604, 82.5 / 1.11 | 0.602, 82.2 / 1.00 |
+| ru | 3 s | clean | 300 | 87.2 / 6.76 | 85.6 / 4.53 | 83.1 / 2.87 | 0.635, 76.2 / 1.13 | 0.624, 78.2 / 1.61 | 0.615, 78.0 / 1.28 |
+| ru | 3 s | snr10 | 20 | 65.6 / 0.15 | 65.5 / 0.14 | 65.4 / 0.14 | 0.537, 76.8 / 0.83 | 0.536, 76.8 / 0.82 | 0.534, 76.7 / 0.85 |
+| ru | 3 s | snr10 | 50 | 66.1 / 0.39 | 65.9 / 0.38 | 65.5 / 0.36 | 0.559, 72.9 / 0.90 | 0.557, 72.9 / 0.96 | 0.555, 72.6 / 0.94 |
+| ru | 3 s | snr10 | 100 | 66.0 / 0.79 | 65.4 / 0.73 | 64.7 / 0.66 | 0.576, 67.8 / 0.89 | 0.572, 68.0 / 0.91 | 0.570, 67.8 / 0.80 |
+| ru | 3 s | snr10 | 300 | 66.0 / 1.96 | 64.6 / 1.63 | 62.6 / 1.31 | 0.601, 59.2 / 0.92 | 0.601, 58.5 / 0.87 | 0.600, 57.7 / 0.69 |
+
+**c. "Recent people first" tier** (the 10 most recent people use T_r, everybody else a stricter T_o; 3 s probes, the 10
+recent people are a random 10 of the library, T_o picked on DEV so that the total unknown-named stays at 1 %). Two variants: A
+keeps T_r = 0.58, B uses T_r = the DEV-1 % threshold of a 20-person library (the "normal" threshold). TEST, right-name rate for a
+probe of a recent person / of an older person / unknown-named. Variant B: for en clean L = 1000 the recent people get 98.4 % instead
+of 83.6 % (+14.8), the older ones 80.0 % instead of 83.6 % (-3.6); ru clean L = 300 +12.1 / -2.4; en 10 dB L = 1000 +25.0 / -9.3. So the
+tier wins whenever more than a fraction p of the speech comes from the recent 10, with p = cost / (gain + cost): 0.20 (en clean
+L = 1000), 0.32 (en clean L = 100: +4.1 / -1.9), 0.17 (ru clean L = 300). Real "who speaks" statistics are **unmeasured** (the
+simulation draws the 10 recent people at random, and the 10 dB cases are worse than clean ones: p = 0.27). Variant A (T_r fixed at 0.58) is a pure gain only for large libraries (en clean L = 1000: recent 92.3 % / older 83.5 % against
+83.6 % / 83.6 % with one threshold; ru L = 300: 86.6 / 73.8 against 76.2 / 76.2) and a loss for recent people in small ones
+(en 3 s L = 20: 92.1 % against 97.7 %), because 0.58 is stricter than the single threshold there; B is better for the recent
+people at every L. The unknown-named stays at 0.64 to 1.23 % in variant B.
+
+| lang | cond | library | single threshold: T, recent / old / unk-named | tier A (recent 0.58, rest T_o): T_o, recent / old / unk-named | tier B (recent = T(20), rest T_o): T_r, T_o, recent / old / unk-named |
+|---|---|---|---|---|---|
+| en | clean | 20 | 0.528, 97.7 / 97.1 / 0.99 | 0.510, 92.1 / 97.8 / 0.95 | - |
+| en | clean | 50 | 0.555, 94.7 / 95.0 / 1.01 | 0.555, 91.7 / 95.0 / 0.89 | 0.528, 0.570, 97.2 / 93.9 / 0.93 |
+| en | clean | 100 | 0.577, 93.4 / 92.5 / 0.85 | 0.580, 93.1 / 92.1 / 0.75 | 0.528, 0.595, 97.5 / 90.6 / 0.89 |
+| en | clean | 300 | 0.600, 89.6 / 90.7 / 1.03 | 0.605, 91.0 / 90.3 / 0.89 | 0.528, 0.615, 96.4 / 89.0 / 1.04 |
+| en | clean | 1000 | 0.644, 83.6 / 83.6 / 0.30 | 0.645, 92.3 / 83.5 / 0.30 | 0.528, 0.660, 98.4 / 80.0 / 0.64 |
+| en | snr10 | 20 | 0.513, 89.6 / 90.1 / 0.98 | 0.495, 76.7 / 91.9 / 0.91 | - |
+| en | snr10 | 50 | 0.538, 86.2 / 87.1 / 1.02 | 0.535, 77.9 / 88.2 / 0.97 | 0.513, 0.555, 90.9 / 84.0 / 0.91 |
+| en | snr10 | 100 | 0.560, 85.5 / 82.9 / 0.96 | 0.560, 79.9 / 82.9 / 0.93 | 0.513, 0.580, 92.3 / 78.3 / 0.88 |
+| en | snr10 | 300 | 0.591, 76.7 / 76.1 / 0.75 | 0.595, 79.2 / 75.1 / 0.67 | 0.513, 0.605, 89.1 / 71.2 / 0.95 |
+| en | snr10 | 1000 | 0.621, 65.8 / 62.2 / 0.78 | 0.625, 78.8 / 61.2 / 0.68 | 0.513, 0.645, 90.8 / 52.9 / 0.64 |
+| ru | clean | 20 | 0.563, 88.4 / 88.7 / 0.89 | 0.555, 86.3 / 89.7 / 0.83 | - |
+| ru | clean | 50 | 0.591, 85.7 / 85.7 / 0.85 | 0.600, 87.7 / 84.4 / 0.78 | 0.563, 0.605, 89.7 / 83.1 / 0.90 |
+| ru | clean | 100 | 0.606, 80.8 / 82.8 / 1.13 | 0.615, 85.6 / 80.8 / 0.97 | 0.563, 0.620, 87.7 / 80.0 / 1.09 |
+| ru | clean | 300 | 0.635, 76.2 / 76.2 / 1.13 | 0.645, 86.6 / 73.8 / 0.99 | 0.563, 0.645, 88.3 / 73.8 / 1.23 |
+| ru | snr10 | 20 | 0.537, 76.5 / 77.1 / 0.83 | 0.515, 65.2 / 81.6 / 0.96 | - |
+| ru | snr10 | 50 | 0.559, 73.1 / 72.9 / 0.90 | 0.560, 66.7 / 72.4 / 0.75 | 0.537, 0.575, 77.4 / 68.4 / 0.76 |
+| ru | snr10 | 100 | 0.576, 66.0 / 68.0 / 0.89 | 0.580, 64.4 / 66.1 / 0.79 | 0.537, 0.595, 75.5 / 61.7 / 0.87 |
+| ru | snr10 | 300 | 0.601, 58.5 / 59.2 / 0.92 | 0.605, 64.8 / 58.1 / 0.80 | 0.537, 0.615, 75.1 / 54.2 / 0.96 |
+
+**d. Several vectors per person** (ru only, the only data with at least 4 clips per person). Enrolment from the first 3
+clips (12 to 15 s), compared with the 1-clip enrolment of the rest of this section, all at the DEV-1 % threshold of the
+scoring (TEST right / unknown-named): 3 s clean L = 100: 1 clip 82.6 / 1.13, centroid of 3 clips 96.1 / 0.75, max over the 3
+clip vectors 94.4 / 0.70; L = 300: 76.2, 94.2, 92.1; with 10 dB noise at 3 s, L = 300: 59.2, 74.3, 72.0. The **centroid
+beats max-over-vectors by 0.1 to 7 points in every ru cell**. The big gain is therefore "enrol with about 15 s instead of 4 s"
+(+11 to +23 points of right-names at L >= 100, +8 to +23 over all ru cells, median +15), not the multiple-vectors idea; the clips of one client are of one
+session, so what clusters would capture (different rooms and devices) cannot be tested with Common Voice (**unmeasured**).
+
+**e. Adaptive s-norm** against a cohort of DEV impostors (the 2 s windows of people who appear nowhere else; the top 100 (en)
+or top 28 (ru) scores of the enrolment vector and of the probe form mean and standard deviation,
+0.5 * ((s - mu_e) / sd_e + (s - mu_p) / sd_p)). A first run used the DEV people themselves as the cohort and was thrown away: the DEV
+threshold was too lenient and TEST unknown-named reached 1.3 to 6.9 %. With a separate cohort the DEV threshold carries over
+(TEST unknown-named 0.76 to 2.0 %, 0.7 points lower to 1.3 points higher than the plain score at the same DEV target). **en**
+(cohort of 762 people, 905 windows): right-names change by -3.3 to +12.8 points; for 3 s clean they gain +0.8 / +1.4 / +2.7 /
++2.5 / +4.5 points at L = 20 / 50 / 100 / 300 / 1000 (98.3 / 96.4 / 95.3 / 93.2 / 88.2 % against 97.5 / 95.0 / 92.6 / 90.7 / 83.6 %),
+for 3 s at 10 dB +5.0 to +12.8 (L = 1000: 75.0 against 62.2 %); at 5 s clean and L >= 300 it is not better (L = 1000: -3.3). **ru**
+(cohort of 197 people, 224 windows): -12.6 to +3.7 points, losing from L = 100 on (3 s clean: +0.8 / -0.1 / -2.6 / -4.7 at L = 20 / 50 /
+100 / 300). Conclusion: s-norm needs a large cohort; with one it is worth about +1 to +5 points (clean) and +5 to +13 (10 dB, 3 s) in
+en and costs a shipped cohort (905 x 192 floats = 0.7 MB) and two matrix products per probe (time **unmeasured**). A cohort size
+between or beyond the two tested, and a cohort from another language or device, are **unmeasured**. It is not worth building before
+the threshold rule and the longer enrolment.
+
+en
+
+| probe | cond | library | cos, clip 1 | asnorm |
+|---|---|---|---|---|
+| 2 s | clean | 20 | 94.4 / 0.97 | 96.6 / 1.08 |
+| 2 s | clean | 50 | 91.1 / 0.98 | 94.4 / 1.22 |
+| 2 s | clean | 100 | 88.1 / 1.05 | 92.2 / 1.18 |
+| 2 s | clean | 300 | 83.9 / 0.93 | 88.9 / 1.23 |
+| 2 s | clean | 1000 | 76.7 / 0.52 | 81.3 / 0.76 |
+| 2 s | snr10 | 20 | 84.9 / 1.01 | 89.6 / 1.09 |
+| 2 s | snr10 | 50 | 79.0 / 1.02 | 85.7 / 1.09 |
+| 2 s | snr10 | 100 | 73.5 / 1.06 | 80.8 / 1.04 |
+| 2 s | snr10 | 300 | 64.1 / 1.00 | 71.5 / 1.02 |
+| 2 s | snr10 | 1000 | 52.8 / 0.94 | 62.0 / 1.34 |
+| 3 s | clean | 20 | 97.5 / 0.99 | 98.3 / 1.11 |
+| 3 s | clean | 50 | 95.0 / 1.01 | 96.4 / 1.16 |
+| 3 s | clean | 100 | 92.6 / 0.85 | 95.3 / 1.15 |
+| 3 s | clean | 300 | 90.7 / 1.03 | 93.2 / 1.35 |
+| 3 s | clean | 1000 | 83.6 / 0.30 | 88.2 / 1.60 |
+| 3 s | snr10 | 20 | 90.0 / 0.98 | 95.0 / 1.11 |
+| 3 s | snr10 | 50 | 86.9 / 1.02 | 91.8 / 1.08 |
+| 3 s | snr10 | 100 | 83.2 / 0.96 | 88.8 / 1.19 |
+| 3 s | snr10 | 300 | 76.1 / 0.75 | 82.8 / 1.55 |
+| 3 s | snr10 | 1000 | 62.2 / 0.78 | 75.0 / 1.82 |
+| 5 s | clean | 20 | 96.6 / 1.06 | 97.4 / 1.10 |
+| 5 s | clean | 50 | 96.1 / 1.16 | 97.8 / 1.10 |
+| 5 s | clean | 100 | 95.2 / 0.98 | 95.5 / 1.09 |
+| 5 s | clean | 300 | 94.2 / 1.67 | 93.7 / 1.13 |
+| 5 s | clean | 1000 | 92.2 / 1.69 | 88.9 / 1.11 |
+| 5 s | snr10 | 20 | 94.0 / 1.07 | 95.3 / 1.00 |
+| 5 s | snr10 | 50 | 92.1 / 1.05 | 94.4 / 1.20 |
+| 5 s | snr10 | 100 | 88.3 / 1.21 | 91.2 / 1.01 |
+| 5 s | snr10 | 300 | 83.1 / 1.68 | 85.6 / 0.99 |
+| 5 s | snr10 | 1000 | 78.3 / 2.30 | 81.5 / 2.00 |
+
+ru
+
+| probe | cond | library | cos, clip 1 | asnorm | cent3 | max3 |
+|---|---|---|---|---|---|---|
+| 2 s | clean | 20 | 84.3 / 0.88 | 85.0 / 0.96 | 96.4 / 0.94 | 94.6 / 0.78 |
+| 2 s | clean | 50 | 78.8 / 0.92 | 78.2 / 1.01 | 94.6 / 1.04 | 91.5 / 0.96 |
+| 2 s | clean | 100 | 73.2 / 0.97 | 70.9 / 1.21 | 91.8 / 1.01 | 88.2 / 0.96 |
+| 2 s | clean | 300 | 65.2 / 1.19 | 58.1 / 1.55 | 88.2 / 1.40 | 82.3 / 1.35 |
+| 2 s | snr10 | 20 | 69.0 / 0.83 | 72.7 / 0.91 | 86.4 / 0.89 | 82.6 / 0.75 |
+| 2 s | snr10 | 50 | 61.1 / 0.93 | 63.2 / 0.89 | 81.2 / 0.95 | 76.6 / 0.92 |
+| 2 s | snr10 | 100 | 57.4 / 1.07 | 55.0 / 1.00 | 75.6 / 1.22 | 71.0 / 1.06 |
+| 2 s | snr10 | 300 | 49.3 / 1.39 | 40.9 / 1.09 | 68.5 / 1.22 | 61.4 / 0.99 |
+| 3 s | clean | 20 | 88.6 / 0.89 | 89.4 / 1.00 | 97.8 / 0.93 | 97.0 / 0.86 |
+| 3 s | clean | 50 | 85.7 / 0.85 | 85.6 / 1.29 | 97.2 / 0.79 | 96.0 / 0.83 |
+| 3 s | clean | 100 | 82.6 / 1.13 | 80.0 / 1.31 | 96.1 / 0.75 | 94.4 / 0.70 |
+| 3 s | clean | 300 | 76.2 / 1.13 | 71.6 / 1.84 | 94.2 / 0.85 | 92.1 / 0.89 |
+| 3 s | snr10 | 20 | 76.8 / 0.83 | 80.1 / 1.11 | 91.3 / 0.85 | 90.9 / 0.81 |
+| 3 s | snr10 | 50 | 72.9 / 0.90 | 73.3 / 1.26 | 88.6 / 0.84 | 87.5 / 0.90 |
+| 3 s | snr10 | 100 | 67.8 / 0.89 | 65.2 / 1.38 | 84.6 / 0.78 | 81.3 / 0.84 |
+| 3 s | snr10 | 300 | 59.2 / 0.92 | 54.2 / 1.72 | 74.3 / 0.40 | 72.0 / 0.81 |
+| 5 s | clean | 20 | 90.2 / 0.97 | 91.6 / 0.88 | 98.6 / 0.96 | 98.5 / 0.91 |
+| 5 s | clean | 50 | 88.6 / 0.93 | 87.1 / 1.13 | 98.9 / 0.91 | 98.3 / 0.94 |
+| 5 s | clean | 100 | 87.0 / 1.07 | 82.1 / 1.24 | 98.4 / 0.76 | 97.6 / 1.19 |
+| 5 s | clean | 300 | 84.4 / 1.73 | 71.8 / 1.71 | 96.9 / 1.28 | 93.3 / 1.08 |
+| 5 s | snr10 | 20 | 85.7 / 0.94 | 85.5 / 1.10 | 96.8 / 0.82 | 96.2 / 0.80 |
+| 5 s | snr10 | 50 | 81.3 / 0.69 | 79.6 / 1.19 | 96.2 / 0.72 | 94.1 / 0.74 |
+| 5 s | snr10 | 100 | 76.5 / 0.59 | 72.0 / 1.40 | 93.3 / 0.74 | 91.4 / 0.73 |
+| 5 s | snr10 | 300 | 68.8 / 0.57 | 63.7 / 1.67 | 90.1 / 1.25 | 87.1 / 0.92 |
+
+### 11.5 Recommended rule for the app
+
+1. **Accept threshold grows with the library**: `T(L) = 0.48 + 0.06 * log10(L)` on cosine (CAM++ zh-en), for probes of 3 s of
+   the channel's exclusive speech: 0.56 at 20 people, 0.60 at 100, 0.63 at 300, 0.66 at 1000. This is the intercept of the ru DEV fit
+   (0.48 + 0.057 log10 L); the en fit is 0.435 + 0.066 log10 L, so this rule is about 0.02 to 0.04 stricter than en needs, on purpose: ru
+   with a one-clip enrolment is the harder case, and Common Voice has one session per person (11.1), so a real deployment should not be more
+   lenient. Measured on TEST (T9): 3 s, clean, unknown-named 0.15 to 0.37 % (en) and 1.05 to 1.37 % (ru), at 10 dB 0.1 to 0.4 %; right-names (en) 95.1 / 92.3 / 90.4 / 86.9 / 80.0 % at
+   L = 20 / 50 / 100 / 300 / 1000, (ru, one enrolment clip) 89.4 / 87.4 / 83.9 / 78.0 % at L = 20 / 50 / 100 / 300; at 10 dB (en) 82.4 / 78.3 / 73.5 / 60.8 / 46.7 %. The rules
+   `0.46 + 0.06 log10 L` and `0.47 + 0.06 log10 L` were also measured (3 s clean ru unknown-named 2.1 to 2.6 % and 1.5 to 1.9 %). A 5 s probe
+   has a higher DEV intercept (en 0.476, ru 0.495 against 0.435 / 0.48 at 3 s); with this rule 5 s clean gives 0.8 to 1.2 % (en) and 1.8 to 2.6 % (ru) unknown-named, so add about 0.015 for 5 s or more (**not
+   evaluated**). Use 0.58 only for libraries up to about 20 people.
+2. **Suggest threshold** = `T(L) - 0.055` (2.7 to 4.5 % of strangers get a "Anna?" question, the suggestion is right in 91 to
+   100 % of the cases for known people); never the fixed 0.50 for libraries above about 20 people (36 % of strangers at 1000).
+3. **Enrol with at least 10 to 15 s of speech** and use the centroid of the clip vectors: +8 to +23 points of right-names (median +15) at the
+   same false-name rate (11.4d). This is the strongest lever measured.
+4. **Recent people first** is worth adding once the app knows recency (variant B: T(20) for the 10 most recently heard people, a second
+   threshold for the rest chosen so that the total unknown-named stays at the target): +4 to +25 points for recent people, -2 to -9 for the
+   rest, better overall when more than about 17 to 32 % of the speech is by the recent people (assumption, 11.4c).
+5. **Margin** (0.05 to 0.08) optional and small; **s-norm** not before a cohort of at least about a thousand windows exists.
+6. Libraries above about 300 people are an edge case for a personal app; at 1000 people with 3 s probes expect 20 % of clean and
+   more than half of 10 dB probes of known people not to be named (only suggested or unknown), so keep the correction one tap away and let
+   a confirmed segment improve the enrolment (**unmeasured**).
+
+| lang | probe | library | T | clean: right | wrong | maybe | unknown-named | unknown-maybe | 10 dB: right | maybe | unknown-named |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| en | 2 s | 20 | 0.558 | 88.8 | 0.05 | 6.4 | 0.21 | 1.0 | 67.0 | 16.5 | 0.10 |
+| en | 2 s | 50 | 0.582 | 84.5 | 0.01 | 8.1 | 0.19 | 1.2 | 59.5 | 18.3 | 0.11 |
+| en | 2 s | 100 | 0.600 | 81.6 | 0.02 | 9.2 | 0.19 | 1.5 | 50.8 | 22.1 | 0.12 |
+| en | 2 s | 300 | 0.629 | 74.0 | 0.02 | 12.3 | 0.14 | 1.4 | 40.0 | 22.6 | 0.12 |
+| en | 2 s | 1000 | 0.660 | 63.1 | 0.05 | 17.9 | 0.05 | 1.0 | 26.1 | 22.9 | 0.11 |
+| en | 3 s | 20 | 0.558 | 95.1 | 0.08 | 3.5 | 0.35 | 1.7 | 82.4 | 9.3 | 0.21 |
+| en | 3 s | 50 | 0.582 | 92.3 | 0.03 | 5.1 | 0.35 | 2.1 | 78.3 | 10.6 | 0.21 |
+| en | 3 s | 100 | 0.600 | 90.4 | 0.08 | 5.5 | 0.37 | 2.3 | 73.5 | 12.6 | 0.20 |
+| en | 3 s | 300 | 0.629 | 86.9 | 0.00 | 6.5 | 0.30 | 2.3 | 60.8 | 19.8 | 0.23 |
+| en | 3 s | 1000 | 0.660 | 80.0 | 0.00 | 10.4 | 0.15 | 2.2 | 46.7 | 24.3 | 0.13 |
+| en | 5 s | 20 | 0.558 | 96.2 | 0.00 | 1.2 | 0.79 | 2.7 | 92.3 | 3.8 | 0.46 |
+| en | 5 s | 50 | 0.582 | 96.1 | 0.00 | 2.0 | 0.94 | 3.6 | 88.9 | 4.5 | 0.64 |
+| en | 5 s | 100 | 0.600 | 95.2 | 0.00 | 1.5 | 0.84 | 4.4 | 85.8 | 6.6 | 0.70 |
+| en | 5 s | 300 | 0.629 | 93.3 | 0.00 | 2.3 | 1.13 | 5.3 | 78.0 | 11.0 | 0.75 |
+| en | 5 s | 1000 | 0.660 | 89.7 | 0.00 | 5.3 | 1.16 | 4.7 | 69.3 | 14.2 | 0.80 |
+| ru | 2 s | 20 | 0.558 | 82.0 | 0.11 | 8.2 | 0.65 | 2.8 | 56.5 | 16.8 | 0.19 |
+| ru | 2 s | 50 | 0.582 | 77.0 | 0.16 | 11.0 | 0.76 | 3.2 | 47.1 | 19.7 | 0.22 |
+| ru | 2 s | 100 | 0.600 | 72.4 | 0.22 | 13.1 | 0.93 | 3.5 | 40.2 | 20.0 | 0.23 |
+| ru | 2 s | 300 | 0.629 | 63.3 | 0.38 | 16.1 | 0.77 | 4.0 | 29.5 | 22.5 | 0.08 |
+| ru | 3 s | 20 | 0.558 | 89.4 | 0.12 | 3.8 | 1.05 | 4.5 | 72.3 | 11.3 | 0.37 |
+| ru | 3 s | 50 | 0.582 | 87.4 | 0.09 | 5.5 | 1.22 | 5.8 | 65.6 | 14.1 | 0.36 |
+| ru | 3 s | 100 | 0.600 | 83.9 | 0.17 | 7.1 | 1.37 | 6.4 | 59.5 | 16.3 | 0.41 |
+| ru | 3 s | 300 | 0.629 | 78.0 | 0.29 | 10.6 | 1.33 | 7.2 | 50.4 | 18.8 | 0.30 |
+| ru | 5 s | 20 | 0.558 | 92.0 | 0.14 | 4.0 | 1.75 | 6.6 | 83.9 | 6.7 | 0.78 |
+| ru | 5 s | 50 | 0.582 | 91.3 | 0.18 | 4.8 | 2.21 | 8.6 | 81.1 | 8.4 | 0.58 |
+| ru | 5 s | 100 | 0.600 | 88.6 | 0.21 | 6.7 | 2.62 | 9.3 | 76.5 | 10.7 | 0.59 |
+| ru | 5 s | 300 | 0.629 | 86.6 | 0.80 | 5.4 | 2.34 | 10.7 | 67.4 | 14.8 | 0.46 |
+
+### 11.6 What was not measured
+
+Cross-session and cross-device identification (Common Voice has one session per client), libraries of one language community
+with relatives, probes mixing speakers (the live diarizer channel's impurity, 5.4: use the rates of 3 s clean as the best
+case), speech of 10 s and longer as a probe, the margin, recent-first and s-norm rules combined with one another, the s-norm cohort size
+beyond 224 and 905 windows, any cost in milliseconds of the extra scoring, libraries above 1000 (en) or above 300 (ru),
+and ru libraries of 1000 (the ru pool has 500 enrollable people per side). The 5 s en cells rest on 238 TEST owners
+and 320 impostor probes.
+
+### 11.7 Reproduction
+
+```
+python tools/SpeakerIdBench/scan_cv_split.py --lang ru --split validation --out F:\...\big\meta
+python tools/SpeakerIdBench/download_cv_big.py                       # selected.json + the audio (sequential, backs off on 429)
+python tools/SpeakerIdBench/download_cv_big.py --extra-en-single 1500 ; --extra-ru-single 400   # more impostor-only people
+python tools/SpeakerIdBench/embed_big.py --shard 0 --shards 3        # 3 processes, 1 ORT thread each -> big\emb\*.npz
+python tools/SpeakerIdBench/large_library.py --out F:\...\big\results.json --langs en,ru     # all analyses (a few minutes)
+python tools/SpeakerIdBench/report_large.py F:\...\big\results.json   # every table of every cell
+python tools/SpeakerIdBench/doc_tables.py F:\...\big\results.json     # the tables of this section
+```
+
+All of it lives in `F:\nemotron-speech\speaker-id\big\` (1.3 GB audio, 47 MB embeddings, `results.json`). Code:
+`large_library_core.py` (pools, score variants, random libraries, metrics), `large_library.py` (analyses),
+`embed_big.py` (CAM++ windows with and without noise), `download_cv_big.py`.

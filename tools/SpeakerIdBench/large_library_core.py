@@ -26,6 +26,9 @@ KNORM = 100
 FIXED = dict(acc=0.58, sug=0.50)
 
 
+def l2n_f32(x): return S.l2n(x).astype(np.float32)
+
+
 def side_of(c): return "dev" if zlib.crc32(c.encode()) % 2 == 0 else "test"
 
 
@@ -38,6 +41,15 @@ class Pool:
         cl = [c for c in sorted(sel[lang]) if sel[lang][c]["side"] == side and f"{c}|enr" in emb and f"{c}|bad" not in emb]
         el = [c for c in cl if sel[lang][c]["kind"] == "elig" and len(emb[f"{c}|enr"]) >= 1]
         sg = [c for c in cl if sel[lang][c]["kind"] == "single"]
+        # s-norm cohort: a slice of the DEV single-clip people is taken out of the impostor pool (never evaluated, never
+        # in a library) and its 2 s windows are the cohort of BOTH sides; en 1/3 of the DEV singles, ru 1/2
+        self.cohort = np.zeros((0, 192), np.float32)
+        if side == "dev":
+            m = 3 if lang == "en" else 2
+            coh = [c for c in sg if (zlib.crc32(c.encode()) // 2) % m == 0]
+            sg = [c for c in sg if c not in set(coh)]
+            vs = [emb[f"{c}|w2|{k}|clean"] for c in coh for k in range(2) if f"{c}|w2|{k}|clean" in emb]
+            self.cohort = l2n_f32(np.stack(vs))
         self.elig, self.single = el, sg
         self.idx = {c: i for i, c in enumerate(el + sg)}
         self.E1 = S.l2n(np.stack([emb[f"{c}|enr"][0] for c in el]))                     # [ne, 192] first clip
@@ -69,16 +81,16 @@ def load(lang, big):
 
 
 # ----------------------------------------------------------------------------------------------------- scores
-def asnorm(Sm, P, pid, E, eid_pool_ids, cohP, cohPid, cohE, cohEid):
-    """Adaptive s-norm of the raw score matrix Sm [n_probe, n_enrol] against a cohort of DEV windows (enrolment side)
-    and DEV enrolment vectors (probe side); the cohort members of the same person are masked."""
-    def stats(M, own_a, own_b):
-        M = M.copy(); M[own_a[:, None] == own_b[None, :]] = -1.0
-        t = -np.partition(-M, KNORM - 1, axis=1)[:, :KNORM]
+def asnorm(Sm, P, E, coh, k):
+    """Adaptive s-norm of the raw score matrix Sm [n_probe, n_enrol]: each enrolment vector and each probe is scored against the
+    COHORT (2 s windows of DEV single-clip people that appear nowhere else), the mean/std of its top-k scores normalise it:
+    0.5 * ((s - mu_e) / sd_e + (s - mu_p) / sd_p)."""
+    def stats(M):
+        t = -np.partition(-M, k - 1, axis=1)[:, :k]
         return t.mean(1), t.std(1) + 1e-6
-    mu_e, sd_e = stats(E @ cohP.T, eid_pool_ids, cohPid)
-    mu_p, sd_p = stats(P @ cohE.T, pid, cohEid)
-    return 0.5 * ((Sm - mu_e[None, :]) / sd_e[None, :] + (Sm - mu_p[:, None]) / sd_p[:, None]).astype(np.float32)
+    mu_e, sd_e = stats(E @ coh.T)
+    mu_p, sd_p = stats(P @ coh.T)
+    return (0.5 * ((Sm - mu_e[None, :]) / sd_e[None, :] + (Sm - mu_p[:, None]) / sd_p[:, None])).astype(np.float32)
 
 
 def score_matrices(pools, n, cond, variants):
@@ -92,12 +104,8 @@ def score_matrices(pools, n, cond, variants):
         if "max3" in variants and pl.E3 is not None:
             out["max3"][side] = np.max(np.einsum("pd,ekd->pek", P, pl.E3), axis=2)
         if "asnorm" in variants:
-            d = pools["dev"]; cP, _, cpid = d.probes[(n, "clean")]
-            # person ids are per-side indices: compare the person ids of the DEV pool only for the DEV side
-            if side == "dev": a_e, a_p, c_e, c_p = pl.eid, pid, d.eid, cpid
-            else: a_e, a_p, c_e, c_p = np.full(len(pl.eid), -7), np.full(len(pid), -7), d.eid, cpid
-            # enrolment-side stats compare enrollee i with cohort windows by PERSON index (elig first, same numbering)
-            out["asnorm"][side] = asnorm(raw, P, a_p, pl.E1, a_e, cP, c_p, d.E1, c_e)
+            coh = pools["dev"].cohort
+            out["asnorm"][side] = asnorm(raw, P, pl.E1, coh, min(KNORM, len(coh) // 8))
     return out
 
 

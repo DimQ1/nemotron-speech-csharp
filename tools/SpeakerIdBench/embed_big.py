@@ -30,7 +30,11 @@ def main():
         out = big / "emb" / f"{lang}_s{a.shard}.npz"
         cache = dict(np.load(out)) if out.exists() else {}
         clients = [c for i, c in enumerate(sorted(sel[lang])) if i % a.shards == a.shard]
-        pending = [c for c in clients if f"{c}|enr" not in cache and f"{c}|bad" not in cache]
+        done = set()  # clients finished in ANY shard file (other shards may be writing: a half-written file is ignored)
+        for f in (big / "emb").glob(f"{lang}_s*.npz"):
+            try: done |= {k.split("|")[0] for k in np.load(f).files if k.endswith("|enr") or k.endswith("|bad")}
+            except Exception: pass
+        pending = [c for c in clients if c not in done and f"{c}|enr" not in cache and f"{c}|bad" not in cache]
         last_save = 0
         while pending:
             progressed = False

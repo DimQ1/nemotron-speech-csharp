@@ -94,6 +94,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(C.S.ROOT / "big" / "results.json")); ap.add_argument("--langs", default="en,ru")
     ap.add_argument("--libs", default=",".join(map(str, C.LIBS))); ap.add_argument("--lens", default="2,3,5")
+    ap.add_argument("--check-rules", default="0.46,0.06;0.47,0.06;0.48,0.06", help="candidate rules a,b;a,b evaluated on TEST as T(L)=a+b*log10(L), suggest = T-0.055")
     ap.add_argument("--draws-scale", type=float, default=1.0); ap.add_argument("--no-variants", action="store_true")
     a = ap.parse_args()
     big = C.S.ROOT / "big"
@@ -135,6 +136,11 @@ def main():
                     res["variants"].setdefault(v, {})[f"{n}|{L}"] = variant_cell(dv, ts)
         # phase B: thr(L) = a + b log10 L fitted on DEV per (len, condition / mixed), checked on TEST
         res["rule"] = rule_fit(res, libs, lens)
+        res["rule_check"] = {}
+        for spec in a.check_rules.split(";"):
+            ra, rb = (float(x) for x in spec.split(","))
+            res["rule_check"][spec] = {k: {c: dict(T=ra + rb * np.log10(int(k.split("|")[1])), **C.metrics(test[c], ra + rb * np.log10(int(k.split("|")[1])), ra + rb * np.log10(int(k.split("|")[1])) - 0.055)) for c in C.CONDS}
+                                         for k, test in res["_test_draws"].items()}
         res.pop("_test_draws"); res.pop("_dev_draws")
         results[lang] = res
         json.dump(results, open(a.out, "w"), indent=1)

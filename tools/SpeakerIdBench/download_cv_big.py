@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--en-elig", type=int, default=1100); ap.add_argument("--en-single", type=int, default=700)
     ap.add_argument("--ru-elig", type=int, default=500)
     ap.add_argument("--select-only", action="store_true")
+    ap.add_argument("--extra-ru-single", type=int, default=0, help="ADD this many ru impostors per side (clients with 1-4 clips, first clip only) to an existing selected.json (seed 2)")
     ap.add_argument("--extra-en-single", type=int, default=0, help="ADD this many more single-clip en impostors per side to an existing selected.json (seed 1)")
     a = ap.parse_args()
     root = Path(a.root); big = root / "big"; rng = random.Random(0)
@@ -55,12 +56,17 @@ def main():
         for c in [c for c, v in rows[lang].items() if len({s for s, _ in v}) > 1]:
             del rows[lang][c]
     sel = {"en": {}, "ru": {}}
-    if a.extra_en_single:
-        sel = json.load(open(big / "selected.json")); r2 = random.Random(1)
+    extra = a.extra_en_single or a.extra_ru_single
+    if extra:
+        sel = json.load(open(big / "selected.json")); r2 = random.Random(1); r3 = random.Random(2)
         for sd in ("dev", "test"):
-            pool = sorted(c for c, v in rows["en"].items() if len(v) == 1 and side(c) == sd and c not in sel["en"])
-            for c in r2.sample(pool, a.extra_en_single): sel["en"][c] = dict(side=sd, kind="single", rows=sorted(rows["en"][c]))
-    for sd in (() if a.extra_en_single else ("dev", "test")):
+            if a.extra_en_single:
+                pool = sorted(c for c, v in rows["en"].items() if len(v) == 1 and side(c) == sd and c not in sel["en"])
+                for c in r2.sample(pool, a.extra_en_single): sel["en"][c] = dict(side=sd, kind="single", rows=sorted(rows["en"][c]))
+            if a.extra_ru_single:
+                pool = sorted(c for c, v in rows["ru"].items() if len(v) < 5 and side(c) == sd and c not in sel["ru"])
+                for c in r3.sample(pool, a.extra_ru_single): sel["ru"][c] = dict(side=sd, kind="single", rows=sorted(rows["ru"][c])[:1])
+    for sd in (() if extra else ("dev", "test")):
         en_e = sorted(c for c, v in rows["en"].items() if 2 <= len(v) <= 3 and side(c) == sd)
         en_s = sorted(c for c, v in rows["en"].items() if len(v) == 1 and side(c) == sd)
         ru_e = sorted(c for c, v in rows["ru"].items() if len(v) >= 5 and side(c) == sd)
