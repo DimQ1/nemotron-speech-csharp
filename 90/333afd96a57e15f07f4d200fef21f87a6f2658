@@ -1,0 +1,43 @@
+.gitignore
+  s_94617e18fc90e6::t_6c9ba1638ac6ff 26
+libraries/SpeechLib/src/SpeechLib.Diarization/DiarizationModel.cs
+  s_94617e18fc90e6::t_6d8f6e0b286cb4 42,46
+libraries/SpeechLib/src/SpeechLib.Diarization/DiarizationModelOptions.cs
+  s_94617e18fc90e6::t_9fe888e8c88419 30-37
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/KaldiFbank.cs
+  s_94617e18fc90e6::t_a27c96a4104e3d 1-159
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerEmbedder.cs
+  s_94617e18fc90e6::t_7ff43077cc914a 1-193
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerEmbeddingModel.cs
+  s_94617e18fc90e6::t_fedd4442cb2fa8 1-104
+libraries/SpeechLib/src/SpeechLib.Diarization/OnnxEngine.cs
+  s_94617e18fc90e6::t_a019950e3cfe4d 35,38-39
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Data/campplus_ref_cv17_en_0001.json
+  s_94617e18fc90e6::t_55f33ff6f85524 1
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Data/campplus_ref_cv17_en_0002.json
+  s_94617e18fc90e6::t_3147598d0d11d8 1
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/E2E_SpeakerEmbedderTests.cs
+  s_94617e18fc90e6::t_f72bb8b428ff7a 1-146
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/SpeechLib.Diarization.Tests.csproj
+  s_94617e18fc90e6::t_b74534ca585486 21-24
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_SpeakerEmbedderTests.cs
+  s_94617e18fc90e6::t_520a42fbad1711 1-270
+tools/SpeakerIdBench/make_reference_embedding.py
+  s_94617e18fc90e6::t_06c24ac9f0098a 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90333afd96a57e15f07f4d200fef21f87a6f2658",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
