@@ -1,0 +1,15 @@
+# Export and quantisation of GigaAM-Multilingual-v2 (run with `python -I`, in its own venv).
+# The versions below are the ones the published folders were produced with.
+torch==2.11.0
+torchaudio==2.11.0
+numpy
+safetensors
+sentencepiece
+omegaconf
+soundfile
+onnx==1.23.2
+onnx-ir==1.1.0
+onnxruntime==1.32.0
+# imported by the upstream modeling_gigaam.py
+transformers==4.57.6
+tqdm
