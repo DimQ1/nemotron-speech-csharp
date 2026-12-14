@@ -134,7 +134,7 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
                 continue;
             var held = _library.FirstOrDefault(p => p.Id == state.Named);
             var own = held is null ? null : VoiceMatcher.Score(probe, held, _profile);
-            if (own is null || own < rule.SameNameThreshold)
+            if (own is null || own < rule.SameName(SpeakerThresholdRule.LongEnrolmentSeconds))
             {
                 if (++state.BelowRounds >= DropRounds)
                 {

@@ -219,7 +219,7 @@ public sealed class VoiceService
                 SpeechSeconds = seconds,
                 Space = profile.Space,
                 Existing = Library.FindByName(name),
-                Issues = VoiceDuplicates.Check(Library, profile, name, probe.Centroid),
+                Issues = VoiceDuplicates.Check(Library, profile, name, probe.Centroid, probe.Seconds),
             };
         }
         catch (OperationCanceledException)
