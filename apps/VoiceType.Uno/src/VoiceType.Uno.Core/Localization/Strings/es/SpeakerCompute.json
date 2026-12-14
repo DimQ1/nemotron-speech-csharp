@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Usa la tarjeta gráfica donde más ahorra (modelos de voz grandes) y el procesador en el resto de los casos.",
+  "SpeakerCompute.Auto.Title": "Automático",
+  "SpeakerCompute.Component.Diarizer": "detección de hablantes",
+  "SpeakerCompute.Component.Voice": "reconocimiento de voces",
+  "SpeakerCompute.Cpu.Detail": "Funciona en todas partes. Usa algo de tiempo de procesador durante la grabación.",
+  "SpeakerCompute.Cpu.Title": "Procesador (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Ejecuta la detección de hablantes y el reconocimiento de voces en la tarjeta gráfica para liberar el procesador. Necesita una tarjeta gráfica dedicada y recurre al procesador cuando no se puede usar.",
+  "SpeakerCompute.Gpu.Title": "Tarjeta gráfica (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "la tarjeta gráfica detuvo la aplicación la última vez",
+  "SpeakerCompute.Reason.Failed": "la tarjeta gráfica falló una vez en esta sesión",
+  "SpeakerCompute.Reason.GpuBusy": "el reconocimiento de voz está usando la tarjeta gráfica",
+  "SpeakerCompute.Reason.ModelMissing": "el modelo de hablantes más grande para la tarjeta gráfica (unos 399 MB) no está instalado",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "no se encontró ninguna tarjeta gráfica dedicada",
+  "SpeakerCompute.Reason.Unsupported": "los teléfonos siempre usan el procesador",
+  "SpeakerCompute.Row.Detail": "Dónde se ejecutan la detección de hablantes y el reconocimiento de voces.",
+  "SpeakerCompute.Row.Title": "Cómputo para hablantes y voces",
+  "SpeakerCompute.Status.Cpu": "Ejecutándose en el procesador.",
+  "SpeakerCompute.Status.CpuBecause": "Ejecutándose en el procesador: {0}.",
+  "SpeakerCompute.Status.Gpu": "Ejecutándose en la tarjeta gráfica: {0} ({1})."
+}

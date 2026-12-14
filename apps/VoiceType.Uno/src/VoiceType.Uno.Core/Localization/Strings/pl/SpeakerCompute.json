@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Używa karty graficznej tam, gdzie daje to największy zysk (duże modele głosu), a w pozostałych przypadkach procesora.",
+  "SpeakerCompute.Auto.Title": "Automatycznie",
+  "SpeakerCompute.Component.Diarizer": "wykrywanie rozmówców",
+  "SpeakerCompute.Component.Voice": "rozpoznawanie głosów",
+  "SpeakerCompute.Cpu.Detail": "Działa wszędzie. Podczas nagrywania zajmuje trochę czasu procesora.",
+  "SpeakerCompute.Cpu.Title": "Procesor (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Uruchamia wykrywanie rozmówców i rozpoznawanie głosów na karcie graficznej, aby odciążyć procesor. Wymaga osobnej karty graficznej, a gdy nie można jej użyć, wraca do procesora.",
+  "SpeakerCompute.Gpu.Title": "Karta graficzna (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "karta graficzna zatrzymała aplikację ostatnim razem",
+  "SpeakerCompute.Reason.Failed": "karta graficzna zawiodła raz w tej sesji",
+  "SpeakerCompute.Reason.GpuBusy": "kartę graficzną używa rozpoznawanie mowy",
+  "SpeakerCompute.Reason.ModelMissing": "większy model rozmówców dla karty graficznej (około 399 MB) nie jest zainstalowany",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "nie znaleziono osobnej karty graficznej",
+  "SpeakerCompute.Reason.Unsupported": "telefony zawsze używają procesora",
+  "SpeakerCompute.Row.Detail": "Gdzie działają wykrywanie rozmówców i rozpoznawanie głosów.",
+  "SpeakerCompute.Row.Title": "Obliczenia dla rozmówców i głosów",
+  "SpeakerCompute.Status.Cpu": "Działa na procesorze.",
+  "SpeakerCompute.Status.CpuBecause": "Działa na procesorze: {0}.",
+  "SpeakerCompute.Status.Gpu": "Działa na karcie graficznej: {0} ({1})."
+}

@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Использует видеокарту там, где это даёт наибольший выигрыш (крупные модели голоса), а в остальных случаях процессор.",
+  "SpeakerCompute.Auto.Title": "Автоматически",
+  "SpeakerCompute.Component.Diarizer": "определение дикторов",
+  "SpeakerCompute.Component.Voice": "распознавание голосов",
+  "SpeakerCompute.Cpu.Detail": "Работает везде. Во время записи занимает часть процессорного времени.",
+  "SpeakerCompute.Cpu.Title": "Процессор (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Выполняет определение дикторов и распознавание голосов на видеокарте, освобождая процессор. Нужна отдельная видеокарта; если её нельзя использовать, работает процессор.",
+  "SpeakerCompute.Gpu.Title": "Видеокарта (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "в прошлый раз видеокарта остановила приложение",
+  "SpeakerCompute.Reason.Failed": "в этом сеансе видеокарта уже один раз дала сбой",
+  "SpeakerCompute.Reason.GpuBusy": "видеокарту занимает распознавание речи",
+  "SpeakerCompute.Reason.ModelMissing": "не установлена более крупная модель дикторов для видеокарты (около 399 МБ)",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "отдельная видеокарта не найдена",
+  "SpeakerCompute.Reason.Unsupported": "телефоны всегда используют процессор",
+  "SpeakerCompute.Row.Detail": "Где выполняются определение дикторов и распознавание голосов.",
+  "SpeakerCompute.Row.Title": "Вычисления для дикторов и голосов",
+  "SpeakerCompute.Status.Cpu": "Работает на процессоре.",
+  "SpeakerCompute.Status.CpuBecause": "Работает на процессоре: {0}.",
+  "SpeakerCompute.Status.Gpu": "Работает на видеокарте: {0} ({1})."
+}

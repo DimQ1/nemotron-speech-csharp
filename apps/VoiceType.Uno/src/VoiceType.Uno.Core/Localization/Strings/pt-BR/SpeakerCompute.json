@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Usa a placa de vídeo onde ela mais economiza (modelos de voz grandes) e o processador nos demais casos.",
+  "SpeakerCompute.Auto.Title": "Automático",
+  "SpeakerCompute.Component.Diarizer": "identificação de locutores",
+  "SpeakerCompute.Component.Voice": "reconhecimento de voz",
+  "SpeakerCompute.Cpu.Detail": "Funciona em qualquer lugar. Usa um pouco de tempo do processador durante a gravação.",
+  "SpeakerCompute.Cpu.Title": "Processador (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Executa a identificação de locutores e o reconhecimento de voz na placa de vídeo para liberar o processador. Requer uma placa de vídeo dedicada e volta ao processador quando ela não pode ser usada.",
+  "SpeakerCompute.Gpu.Title": "Placa de vídeo (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "a placa de vídeo encerrou o app da última vez",
+  "SpeakerCompute.Reason.Failed": "a placa de vídeo falhou uma vez nesta sessão",
+  "SpeakerCompute.Reason.GpuBusy": "a placa de vídeo está em uso pelo reconhecimento de fala",
+  "SpeakerCompute.Reason.ModelMissing": "o modelo de locutores maior para a placa de vídeo (cerca de 399 MB) não está instalado",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "nenhuma placa de vídeo dedicada foi encontrada",
+  "SpeakerCompute.Reason.Unsupported": "celulares sempre usam o processador",
+  "SpeakerCompute.Row.Detail": "Onde a identificação de locutores e o reconhecimento de voz são executados.",
+  "SpeakerCompute.Row.Title": "Processamento de locutores e vozes",
+  "SpeakerCompute.Status.Cpu": "Em execução no processador.",
+  "SpeakerCompute.Status.CpuBecause": "Em execução no processador: {0}.",
+  "SpeakerCompute.Status.Gpu": "Em execução na placa de vídeo: {0} ({1})."
+}

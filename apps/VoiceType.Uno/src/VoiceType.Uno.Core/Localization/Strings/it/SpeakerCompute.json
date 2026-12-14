@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Usa la scheda grafica dove fa risparmiare di più (modelli vocali grandi) e il processore negli altri casi.",
+  "SpeakerCompute.Auto.Title": "Automatico",
+  "SpeakerCompute.Component.Diarizer": "rilevamento dei parlanti",
+  "SpeakerCompute.Component.Voice": "riconoscimento delle voci",
+  "SpeakerCompute.Cpu.Detail": "Funziona ovunque. Usa un po' di tempo del processore durante la registrazione.",
+  "SpeakerCompute.Cpu.Title": "Processore (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Esegue il rilevamento dei parlanti e il riconoscimento delle voci sulla scheda grafica per liberare il processore. Richiede una scheda grafica dedicata e passa al processore quando non può essere usata.",
+  "SpeakerCompute.Gpu.Title": "Scheda grafica (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "la scheda grafica ha arrestato l'app l'ultima volta",
+  "SpeakerCompute.Reason.Failed": "la scheda grafica ha avuto un errore una volta in questa sessione",
+  "SpeakerCompute.Reason.GpuBusy": "la scheda grafica è usata dal riconoscimento del parlato",
+  "SpeakerCompute.Reason.ModelMissing": "il modello dei parlanti più grande per la scheda grafica (circa 399 MB) non è installato",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "non è stata trovata nessuna scheda grafica dedicata",
+  "SpeakerCompute.Reason.Unsupported": "i telefoni usano sempre il processore",
+  "SpeakerCompute.Row.Detail": "Dove vengono eseguiti il rilevamento dei parlanti e il riconoscimento delle voci.",
+  "SpeakerCompute.Row.Title": "Calcolo per parlanti e voci",
+  "SpeakerCompute.Status.Cpu": "In esecuzione sul processore.",
+  "SpeakerCompute.Status.CpuBecause": "In esecuzione sul processore: {0}.",
+  "SpeakerCompute.Status.Gpu": "In esecuzione sulla scheda grafica: {0} ({1})."
+}

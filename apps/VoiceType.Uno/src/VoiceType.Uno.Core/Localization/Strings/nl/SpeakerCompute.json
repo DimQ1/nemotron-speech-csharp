@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Gebruikt de videokaart waar dat het meeste oplevert (grote stemmodellen) en anders de processor.",
+  "SpeakerCompute.Auto.Title": "Automatisch",
+  "SpeakerCompute.Component.Diarizer": "sprekerherkenning",
+  "SpeakerCompute.Component.Voice": "stemherkenning",
+  "SpeakerCompute.Cpu.Detail": "Werkt overal. Gebruikt tijdens het opnemen wat processortijd.",
+  "SpeakerCompute.Cpu.Title": "Processor (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Voert sprekerherkenning en stemherkenning uit op de videokaart om de processor te ontlasten. Vereist een losse videokaart en valt terug op de processor als die niet kan worden gebruikt.",
+  "SpeakerCompute.Gpu.Title": "Videokaart (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "de videokaart heeft de app de vorige keer gestopt",
+  "SpeakerCompute.Reason.Failed": "de videokaart is in deze sessie één keer uitgevallen",
+  "SpeakerCompute.Reason.GpuBusy": "de videokaart wordt gebruikt door spraakherkenning",
+  "SpeakerCompute.Reason.ModelMissing": "het grotere sprekermodel voor de videokaart (ongeveer 399 MB) is niet geïnstalleerd",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "er is geen losse videokaart gevonden",
+  "SpeakerCompute.Reason.Unsupported": "telefoons gebruiken altijd de processor",
+  "SpeakerCompute.Row.Detail": "Waar sprekerherkenning en stemherkenning draaien.",
+  "SpeakerCompute.Row.Title": "Rekenkracht voor sprekers en stemmen",
+  "SpeakerCompute.Status.Cpu": "Draait op de processor.",
+  "SpeakerCompute.Status.CpuBecause": "Draait op de processor: {0}.",
+  "SpeakerCompute.Status.Gpu": "Draait op de videokaart: {0} ({1})."
+}

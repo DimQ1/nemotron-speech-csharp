@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Nutzt die Grafikkarte dort, wo sie am meisten bringt (große Stimmmodelle), sonst den Prozessor.",
+  "SpeakerCompute.Auto.Title": "Automatisch",
+  "SpeakerCompute.Component.Diarizer": "Sprechererkennung",
+  "SpeakerCompute.Component.Voice": "Stimmerkennung",
+  "SpeakerCompute.Cpu.Detail": "Funktioniert überall. Beansprucht während der Aufnahme etwas Prozessorzeit.",
+  "SpeakerCompute.Cpu.Title": "Prozessor (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Führt Sprechererkennung und Stimmerkennung auf der Grafikkarte aus, um den Prozessor zu entlasten. Erfordert eine separate Grafikkarte und weicht auf den Prozessor aus, wenn sie nicht genutzt werden kann.",
+  "SpeakerCompute.Gpu.Title": "Grafikkarte (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "die Grafikkarte hat die App beim letzten Mal beendet",
+  "SpeakerCompute.Reason.Failed": "die Grafikkarte ist in dieser Sitzung einmal ausgefallen",
+  "SpeakerCompute.Reason.GpuBusy": "die Grafikkarte wird von der Spracherkennung verwendet",
+  "SpeakerCompute.Reason.ModelMissing": "das größere Sprechermodell für die Grafikkarte (etwa 399 MB) ist nicht installiert",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "keine separate Grafikkarte gefunden",
+  "SpeakerCompute.Reason.Unsupported": "Smartphones verwenden immer den Prozessor",
+  "SpeakerCompute.Row.Detail": "Wo Sprechererkennung und Stimmerkennung ausgeführt werden.",
+  "SpeakerCompute.Row.Title": "Berechnung für Sprecher und Stimmen",
+  "SpeakerCompute.Status.Cpu": "Läuft auf dem Prozessor.",
+  "SpeakerCompute.Status.CpuBecause": "Läuft auf dem Prozessor: {0}.",
+  "SpeakerCompute.Status.Gpu": "Läuft auf der Grafikkarte: {0} ({1})."
+}

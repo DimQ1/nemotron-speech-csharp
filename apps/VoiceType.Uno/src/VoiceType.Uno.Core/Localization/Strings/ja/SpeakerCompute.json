@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "効果が最も大きい場合（大きな声モデル）はグラフィックスカードを使い、それ以外はプロセッサを使います。",
+  "SpeakerCompute.Auto.Title": "自動",
+  "SpeakerCompute.Component.Diarizer": "話者検出",
+  "SpeakerCompute.Component.Voice": "声の認識",
+  "SpeakerCompute.Cpu.Detail": "どこでも動作します。録音中にプロセッサの時間を少し使います。",
+  "SpeakerCompute.Cpu.Title": "プロセッサ (CPU)",
+  "SpeakerCompute.Gpu.Detail": "話者検出と声の認識をグラフィックスカードで実行し、プロセッサの負荷を減らします。専用のグラフィックスカードが必要で、使えない場合はプロセッサに切り替わります。",
+  "SpeakerCompute.Gpu.Title": "グラフィックスカード (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "前回、グラフィックスカードが原因でアプリが停止したため",
+  "SpeakerCompute.Reason.Failed": "このセッションでグラフィックスカードが一度失敗したため",
+  "SpeakerCompute.Reason.GpuBusy": "グラフィックスカードが音声認識で使用中のため",
+  "SpeakerCompute.Reason.ModelMissing": "グラフィックスカード用の大きい話者モデル（約 399 MB）がインストールされていないため",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "専用のグラフィックスカードが見つからないため",
+  "SpeakerCompute.Reason.Unsupported": "スマートフォンでは常にプロセッサを使うため",
+  "SpeakerCompute.Row.Detail": "話者検出と声の認識を実行する場所です。",
+  "SpeakerCompute.Row.Title": "話者と声の演算",
+  "SpeakerCompute.Status.Cpu": "プロセッサで実行中です。",
+  "SpeakerCompute.Status.CpuBecause": "プロセッサで実行中：{0}。",
+  "SpeakerCompute.Status.Gpu": "グラフィックスカードで実行中：{0}（{1}）。"
+}

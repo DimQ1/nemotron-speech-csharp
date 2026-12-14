@@ -28,7 +28,8 @@ public enum SpeakerComputeReason
 }
 
 /// <summary>What one component (the diarizer or the voice model) is running on.</summary>
-public sealed record SpeakerComputeOutcome(string Component, bool OnGpu, SpeakerComputeReason Reason, string? Adapter = null);
+/// <param name="Detail">The library's own one-line reason (English, for logs and a tooltip), null when nothing was refused.</param>
+public sealed record SpeakerComputeOutcome(string Component, bool OnGpu, SpeakerComputeReason Reason, string? Adapter = null, string? Detail = null);
 
 /// <summary>
 /// The last compute each speaker component got, for the one-line status under the compute setting. Written by the factories that create the
@@ -44,6 +45,36 @@ public static class SpeakerComputeReport
 
     /// <summary>Raised after every report (any thread).</summary>
     public static event Action? Changed;
+
+    /// <summary>
+    /// The outcome of a library provider result (<c>DiarizationProvider</c> / <c>SpeakerEmbedderProvider</c>): the one-line reason the library gives
+    /// is mapped to a reason code, so the Settings line can be shown in the interface language. Unknown text counts as a failure.
+    /// </summary>
+    public static SpeakerComputeOutcome FromProvider(string component, bool onGpu, string? reason, string? adapter)
+    {
+        if (onGpu)
+            return new SpeakerComputeOutcome(component, true, SpeakerComputeReason.None, adapter, null);
+        return new SpeakerComputeOutcome(component, false, ReasonOf(reason), null, reason);
+    }
+
+    /// <summary>Maps a library reason line to a code (keywords of the refusals in <c>WebGpuGuard</c>, the gate and the diarizer).</summary>
+    public static SpeakerComputeReason ReasonOf(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return SpeakerComputeReason.None;
+        var r = reason.ToLowerInvariant();
+        if (r.Contains("not installed"))
+            return SpeakerComputeReason.ModelMissing;
+        if (r.Contains("stays off until") || r.Contains("marker") || r.Contains("stopped the process"))
+            return SpeakerComputeReason.CrashMarker;
+        if (r.Contains("failed"))
+            return SpeakerComputeReason.Failed;
+        if (r.Contains("discrete") || r.Contains("integrated") || r.Contains("not available") || r.Contains("no webgpu"))
+            return SpeakerComputeReason.NoDiscreteAdapter;
+        if (r.Contains("priority") || r.Contains("already uses") || r.Contains("currently uses") || r.Contains("another"))
+            return SpeakerComputeReason.GpuBusy;
+        return SpeakerComputeReason.Failed;
+    }
 
     public static void Report(SpeakerComputeOutcome outcome)
     {

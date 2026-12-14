@@ -41,7 +41,9 @@ public static class JobsServiceCollectionExtensions
         {
             var settings = sp.GetRequiredService<SettingsStore>();
             // <models root>/diarization first, then the flat root of older versions.
-            return new OnnxDiarizerFactory(() => DiarizationModels.Roots(settings.Current));
+            // The speaker compute setting (cpu / auto / webgpu; phones always cpu) decides the diarizer's provider; the library refuses what cannot run.
+            return new OnnxDiarizerFactory(() => DiarizationModels.Roots(settings.Current),
+                () => settings.Current.History.Speakers.EffectiveCompute(OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
         });
         // One instance for the offline jobs (IDiarizerFactory) and the live speaker labels (ILiveDiarizerFactory).
         services.AddSingleton<IDiarizerFactory>(sp => sp.GetRequiredService<OnnxDiarizerFactory>());
@@ -58,7 +60,8 @@ public static class JobsServiceCollectionExtensions
         {
             var settings = sp.GetRequiredService<SettingsStore>();
             return new VoiceType.Uno.Voices.VoiceEmbedderFactory(
-                () => DiarizationModels.Roots(settings.Current), () => settings.Current.History.Speakers.Voices);
+                () => DiarizationModels.Roots(settings.Current), () => settings.Current.History.Speakers.Voices,
+                () => settings.Current.History.Speakers.EffectiveCompute(OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
         });
         services.AddSingleton(sp =>
         {

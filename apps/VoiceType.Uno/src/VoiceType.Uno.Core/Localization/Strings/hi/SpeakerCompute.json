@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "जहाँ सबसे ज़्यादा फ़ायदा हो (बड़े आवाज़ मॉडल) वहाँ ग्राफ़िक्स कार्ड और बाकी जगह प्रोसेसर का उपयोग करता है।",
+  "SpeakerCompute.Auto.Title": "अपने-आप",
+  "SpeakerCompute.Component.Diarizer": "वक्ता पहचान",
+  "SpeakerCompute.Component.Voice": "आवाज़ पहचान",
+  "SpeakerCompute.Cpu.Detail": "हर जगह काम करता है। रिकॉर्डिंग के दौरान कुछ प्रोसेसर समय लेता है।",
+  "SpeakerCompute.Cpu.Title": "प्रोसेसर (CPU)",
+  "SpeakerCompute.Gpu.Detail": "प्रोसेसर को खाली रखने के लिए वक्ता पहचान और आवाज़ पहचान ग्राफ़िक्स कार्ड पर चलाता है। इसके लिए अलग ग्राफ़िक्स कार्ड चाहिए, और उपयोग न हो सके तो प्रोसेसर पर लौट आता है।",
+  "SpeakerCompute.Gpu.Title": "ग्राफ़िक्स कार्ड (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "पिछली बार ग्राफ़िक्स कार्ड ने ऐप को रोक दिया था",
+  "SpeakerCompute.Reason.Failed": "इस सत्र में ग्राफ़िक्स कार्ड एक बार विफल हुआ",
+  "SpeakerCompute.Reason.GpuBusy": "ग्राफ़िक्स कार्ड का उपयोग वाक् पहचान कर रही है",
+  "SpeakerCompute.Reason.ModelMissing": "ग्राफ़िक्स कार्ड के लिए बड़ा वक्ता मॉडल (लगभग 399 MB) इंस्टॉल नहीं है",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "कोई अलग ग्राफ़िक्स कार्ड नहीं मिला",
+  "SpeakerCompute.Reason.Unsupported": "फ़ोन हमेशा प्रोसेसर का उपयोग करते हैं",
+  "SpeakerCompute.Row.Detail": "वक्ता पहचान और आवाज़ पहचान कहाँ चलती हैं।",
+  "SpeakerCompute.Row.Title": "वक्ताओं और आवाज़ों के लिए कंप्यूट",
+  "SpeakerCompute.Status.Cpu": "प्रोसेसर पर चल रहा है।",
+  "SpeakerCompute.Status.CpuBecause": "प्रोसेसर पर चल रहा है: {0}।",
+  "SpeakerCompute.Status.Gpu": "ग्राफ़िक्स कार्ड पर चल रहा है: {0} ({1})।"
+}

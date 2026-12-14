@@ -116,4 +116,30 @@ public sealed class SpeakerComputeSettingsTests : IDisposable
         Assert.Contains("NVIDIA RTX", SpeakerComputeReport.Line());
         SpeakerComputeReport.Clear();
     }
+
+    [Theory]
+    [InlineData("integrated graphics are not used", SpeakerComputeReason.NoDiscreteAdapter)]
+    [InlineData("no discrete graphics card found", SpeakerComputeReason.NoDiscreteAdapter)]
+    [InlineData("the speech recognizer in this process uses WebGPU and keeps priority; the INT8 graph runs on the CPU", SpeakerComputeReason.GpuBusy)]
+    [InlineData("another speaker model in this process already uses WebGPU (one at a time)", SpeakerComputeReason.GpuBusy)]
+    [InlineData("WebGPU failed earlier in this process (EP_FAIL)", SpeakerComputeReason.Failed)]
+    [InlineData("a run failed: access violation; the INT8 graph runs on the CPU", SpeakerComputeReason.Failed)]
+    [InlineData("the previous run did not finish, so WebGPU stays off until it is re-enabled", SpeakerComputeReason.CrashMarker)]
+    [InlineData("the fp32 diarization graph for WebGPU is not installed (folder nemotron-3-diarization-onnx-fp32, 399 MB)", SpeakerComputeReason.ModelMissing)]
+    [InlineData("something unexpected", SpeakerComputeReason.Failed)]
+    [InlineData(null, SpeakerComputeReason.None)]
+    public void ReasonOf_ShouldMapTheLibraryLines(string? line, SpeakerComputeReason expected) =>
+        Assert.Equal(expected, SpeakerComputeReport.ReasonOf(line));
+
+    [Fact]
+    public void FromProvider_ShouldKeepTheAdapterOnGpuAndTheDetailOnCpu()
+    {
+        var gpu = SpeakerComputeReport.FromProvider(SpeakerComputeReport.Diarizer, true, null, "NVIDIA RTX");
+        Assert.True(gpu.OnGpu);
+        Assert.Equal("NVIDIA RTX", gpu.Adapter);
+        var cpu = SpeakerComputeReport.FromProvider(SpeakerComputeReport.VoiceModel, false, "no discrete graphics card found", null);
+        Assert.False(cpu.OnGpu);
+        Assert.Equal(SpeakerComputeReason.NoDiscreteAdapter, cpu.Reason);
+        Assert.Equal("no discrete graphics card found", cpu.Detail);
+    }
 }

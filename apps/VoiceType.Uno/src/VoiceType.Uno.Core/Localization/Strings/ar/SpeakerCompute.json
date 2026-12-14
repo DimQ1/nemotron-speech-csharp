@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "يستخدم بطاقة الرسومات حيث يوفّر أكبر فائدة (نماذج الصوت الكبيرة) ويستخدم المعالج في غير ذلك.",
+  "SpeakerCompute.Auto.Title": "تلقائي",
+  "SpeakerCompute.Component.Diarizer": "تمييز المتحدثين",
+  "SpeakerCompute.Component.Voice": "التعرّف على الأصوات",
+  "SpeakerCompute.Cpu.Detail": "يعمل في كل مكان. يستهلك بعض وقت المعالج أثناء التسجيل.",
+  "SpeakerCompute.Cpu.Title": "المعالج (CPU)",
+  "SpeakerCompute.Gpu.Detail": "يشغّل تمييز المتحدثين والتعرّف على الأصوات على بطاقة الرسومات لتخفيف الحمل عن المعالج. يتطلب بطاقة رسومات منفصلة ويعود إلى المعالج عند تعذّر استخدامها.",
+  "SpeakerCompute.Gpu.Title": "بطاقة الرسومات (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "أوقفت بطاقة الرسومات التطبيق في المرة السابقة",
+  "SpeakerCompute.Reason.Failed": "فشلت بطاقة الرسومات مرة واحدة في هذه الجلسة",
+  "SpeakerCompute.Reason.GpuBusy": "بطاقة الرسومات قيد الاستخدام من قبل التعرّف على الكلام",
+  "SpeakerCompute.Reason.ModelMissing": "نموذج المتحدثين الأكبر لبطاقة الرسومات (حوالي 399 ميغابايت) غير مثبّت",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "لم يُعثر على بطاقة رسومات منفصلة",
+  "SpeakerCompute.Reason.Unsupported": "الهواتف تستخدم المعالج دائمًا",
+  "SpeakerCompute.Row.Detail": "مكان تشغيل تمييز المتحدثين والتعرّف على الأصوات.",
+  "SpeakerCompute.Row.Title": "المعالجة للمتحدثين والأصوات",
+  "SpeakerCompute.Status.Cpu": "يعمل على المعالج.",
+  "SpeakerCompute.Status.CpuBecause": "يعمل على المعالج: {0}.",
+  "SpeakerCompute.Status.Gpu": "يعمل على بطاقة الرسومات: {0} ({1})."
+}

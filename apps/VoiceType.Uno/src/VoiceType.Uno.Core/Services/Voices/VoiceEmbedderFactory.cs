@@ -1,5 +1,6 @@
 using SpeechLib.Diarization;
 using VoiceType.Uno.History;
+using VoiceType.Uno.Services;
 
 namespace VoiceType.Uno.Voices;
 
@@ -8,8 +9,24 @@ namespace VoiceType.Uno.Voices;
 /// when its folder is there) and loads the one the settings select. CAM++ is the default; an unknown or missing choice falls back to it,
 /// then to any installed model.
 /// </summary>
-public sealed class VoiceEmbedderFactory(Func<IReadOnlyList<string>> modelRoots, Func<VoiceLibrarySettings> settings) : IVoiceEmbedderFactory
+public sealed class VoiceEmbedderFactory(
+    Func<IReadOnlyList<string>> modelRoots, Func<VoiceLibrarySettings> settings, Func<string>? compute = null) : IVoiceEmbedderFactory
 {
+    /// <summary>
+    /// The provider asked for: the speaker compute setting (<c>cpu</c>; <c>auto</c> = the model's own recommendation: the processor for CAM++ and
+    /// TitaNet-small, the graphics card for TitaNet-large; <c>webgpu</c> = always try). The library refuses what cannot run (no discrete card,
+    /// crash marker, failed run) and says why in <c>SpeakerEmbedder.Provider</c>.
+    /// </summary>
+    private string ProviderFor() => compute?.Invoke() is { Length: > 0 } c ? c : "cpu";
+
+    private static void Report(SpeakerEmbedder embedder, bool asked)
+    {
+        var p = embedder.Provider;
+        SpeakerComputeReport.Report(asked || p.Effective == "webgpu"
+            ? SpeakerComputeReport.FromProvider(SpeakerComputeReport.VoiceModel, p.Effective == "webgpu", p.Reason, p.Adapter)
+            : new SpeakerComputeOutcome(SpeakerComputeReport.VoiceModel, false, SpeakerComputeReason.None));
+    }
+
     /// <summary>Threads of an offline job (enrolment, recognition after Stop): one window batch at a time, nothing else is waiting for it.</summary>
     public const int JobThreads = 2;
 
@@ -33,14 +50,14 @@ public sealed class VoiceEmbedderFactory(Func<IReadOnlyList<string>> modelRoots,
     {
         if (Descriptor() is not { } descriptor)
             return null;
-        // The model's own recommendation (SpeakerModelProfile.RecommendedProvider): CPU for CAM++ and TitaNet-small, WebGPU through the
-        // guarded path (discrete adapter, process gate, crash marker, CPU fallback) for TitaNet-large.
+        var provider = ProviderFor();
         var embedder = SpeakerEmbedder.Load(new SpeakerEmbedderOptions
         {
             ModelFolder = descriptor.Folder,
             Threads = JobThreads,
-            ExecutionProvider = descriptor.Profile.RecommendedProvider,
+            ExecutionProvider = provider,
         });
+        Report(embedder, provider != "cpu");
         return new SpeakerVoiceEmbedder(embedder);
     }
 
@@ -48,11 +65,14 @@ public sealed class VoiceEmbedderFactory(Func<IReadOnlyList<string>> modelRoots,
     {
         if (Descriptor() is not { } descriptor)
             return null;
-        return new SpeakerEmbedderAdapter(SpeakerEmbedder.Load(new SpeakerEmbedderOptions
+        var provider = ProviderFor();
+        var embedder = SpeakerEmbedder.Load(new SpeakerEmbedderOptions
         {
             ModelFolder = descriptor.Folder,
             Threads = 1,
-            ExecutionProvider = "cpu",
-        }));
+            ExecutionProvider = provider,
+        });
+        Report(embedder, provider != "cpu");
+        return new SpeakerEmbedderAdapter(embedder);
     }
 }

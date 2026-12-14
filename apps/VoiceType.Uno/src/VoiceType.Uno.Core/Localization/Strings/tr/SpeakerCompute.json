@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "En çok kazanç sağladığı yerde (büyük ses modelleri) ekran kartını, diğer durumlarda işlemciyi kullanır.",
+  "SpeakerCompute.Auto.Title": "Otomatik",
+  "SpeakerCompute.Component.Diarizer": "konuşmacı algılama",
+  "SpeakerCompute.Component.Voice": "ses tanıma",
+  "SpeakerCompute.Cpu.Detail": "Her yerde çalışır. Kayıt sırasında biraz işlemci zamanı kullanır.",
+  "SpeakerCompute.Cpu.Title": "İşlemci (CPU)",
+  "SpeakerCompute.Gpu.Detail": "İşlemciyi rahatlatmak için konuşmacı algılamayı ve ses tanımayı ekran kartında çalıştırır. Ayrı bir ekran kartı gerekir; kullanılamıyorsa işlemciye döner.",
+  "SpeakerCompute.Gpu.Title": "Ekran kartı (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "ekran kartı geçen sefer uygulamayı durdurdu",
+  "SpeakerCompute.Reason.Failed": "ekran kartı bu oturumda bir kez başarısız oldu",
+  "SpeakerCompute.Reason.GpuBusy": "ekran kartı konuşma tanıma tarafından kullanılıyor",
+  "SpeakerCompute.Reason.ModelMissing": "ekran kartı için daha büyük konuşmacı modeli (yaklaşık 399 MB) yüklü değil",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "ayrı bir ekran kartı bulunamadı",
+  "SpeakerCompute.Reason.Unsupported": "telefonlar her zaman işlemciyi kullanır",
+  "SpeakerCompute.Row.Detail": "Konuşmacı algılama ve ses tanımanın çalıştığı yer.",
+  "SpeakerCompute.Row.Title": "Konuşmacılar ve sesler için hesaplama",
+  "SpeakerCompute.Status.Cpu": "İşlemcide çalışıyor.",
+  "SpeakerCompute.Status.CpuBecause": "İşlemcide çalışıyor: {0}.",
+  "SpeakerCompute.Status.Gpu": "Ekran kartında çalışıyor: {0} ({1})."
+}

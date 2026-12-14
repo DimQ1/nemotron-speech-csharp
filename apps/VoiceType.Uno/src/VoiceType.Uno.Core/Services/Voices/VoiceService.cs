@@ -17,7 +17,7 @@ public interface IVoiceEmbedderFactory
     IVoiceEmbedder? Create();
 
     /// <summary>
-    /// Loads <see cref="ActiveProfile"/> for the live recording: always on the CPU with one thread (the ASR keeps the GPU), one window per call.
+    /// Loads <see cref="ActiveProfile"/> for the live recording: one thread on the CPU, or the graphics card when the speaker compute setting asks for it and the serialised GPU scheduler grants it (the ASR encoder goes first).
     /// The live probe disposes it. Null when none is installed.
     /// </summary>
     VoiceType.Uno.History.IChannelEmbedder? CreateLive();
