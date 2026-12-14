@@ -1,0 +1,25 @@
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerEmbedder.cs
+  s_94617e18fc90e6::t_3672f83d4928df 121-122,131-133
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerEmbeddingModel.cs
+  s_94617e18fc90e6::t_dddcc6a75b1eb9 12-13,24-31,35,43-48,59-63,66,71,78-91,104-106,123
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerModelProfile.cs
+  s_94617e18fc90e6::t_9922f2a40068d4 1-134
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_SpeakerModelProfileTests.cs
+  s_94617e18fc90e6::t_70136b5fbf02e4 1-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "267955a80a80f22dc60b4d79d14ff460961dda02",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
