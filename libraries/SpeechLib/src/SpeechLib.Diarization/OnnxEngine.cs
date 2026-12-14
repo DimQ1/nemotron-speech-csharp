@@ -32,9 +32,11 @@ internal sealed class OnnxEngine : IDiarizationEngine
         _frontend = frontend;
     }
 
-    public static SessionOptions CreateOptions(int threads)
+    public static SessionOptions CreateOptions(int threads, bool disableSpinning = false)
     {
         var so = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL };
+        if (disableSpinning)
+            OrtCpuTuning.DisableThreadSpinning(so);
         if (threads > 0)
         {
             so.IntraOpNumThreads = threads;

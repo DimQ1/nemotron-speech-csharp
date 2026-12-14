@@ -27,6 +27,14 @@ public sealed class DiarizationModelOptions
     /// </summary>
     public string? ExecutionProvider { get; set; }
 
+    /// <summary>
+    /// Sets <c>session.intra_op.allow_spinning=0</c> (and inter-op) on both sessions: ONNX Runtime's workers park between
+    /// kernels instead of busy-waiting, which lowers CPU time per audio second next to a streaming ASR (spike: spinning
+    /// inflated the CPU time of the diarizer; <see cref="SpeechLib.OrtCpuTuning.DisableThreadSpinning"/>). Off by default
+    /// = the behaviour of earlier versions; the live stage of the Uno app turns it on.
+    /// </summary>
+    public bool DisableThreadSpinning { get; set; }
+
     /// <summary>Optional last-minute tweak of the step graph's <see cref="SessionOptions"/> (profiling, arena settings).</summary>
     public Action<SessionOptions>? ConfigureSessionOptions { get; set; }
 }
