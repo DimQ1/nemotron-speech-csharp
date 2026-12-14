@@ -93,21 +93,24 @@ public static class ModelCatalog
             QuantizationFolder: "int4-compact"),
 
         // ── Alloy (training-free hybrid, tools/converters/Alloy): Parakeet Ultra layers 0..19 as the shared trunk, then per language ──
-        // either the GigaAM-v4 stack (English, Russian) or Parakeet Ultra layers 20..23 (every other language), chosen by a language
-        // identifier inside the encoder graph. Weights: Parakeet (CC-BY-4.0) + GigaAM-v4 (MIT, Apache-2.0 parts); see the repo's NOTICE.md.
-        // Measured 2026-12-13/14 on an idle CPU, tools/WerEval --streaming (default right context of the folder: 0.96 s), CV17 TEST en + ru; RTF = the same run
-        // (the other languages run about 0.45). A run under CPU load is NOT comparable: the streaming step rate adapts to the step time.
+        // either the GigaAM-v4 stack with its e2e head (punctuation, capitals; Russian) or Parakeet Ultra layers 20..23 (English and every other
+        // language), chosen by a language identifier inside the encoder graph. The first build sent English through the raw GigaAM head too,
+        // which writes neither punctuation nor capitals: English now runs the Parakeet branch. Weights: Parakeet (CC-BY-4.0) + GigaAM-v4
+        // (MIT, Apache-2.0 parts); see the repo's NOTICE.md. Measured 2026-12-14 on an idle CPU, tools/WerEval --streaming (default right context of
+        // the folder: 0.96 s), CV17 TEST, 10 languages (en + ru re-run with this build, the other eight unchanged: same branch); RTF of the Russian
+        // run (English 0.37, the other languages about 0.45). Russian: the e2e head writes e for yo, which the strict WER counts (5.51 %; 3.19 % with
+        // yo folded into e; the raw head, which wrote no punctuation, had 2.66 %). A run under CPU load is NOT comparable: the streaming step rate adapts to the step time.
         new(
             CommercialName: "Alloy Multilingual",
             RepoId: "DimQ1/alloy-asr-multilingual-onnx",
             Tagline: "Best Russian, plus all Parakeet languages",
-            Description: "Parakeet Ultra joined with a GigaAM Russian and English stack in one download, chosen by the language you speak: Russian errors fall to less than half of Parakeet's, English matches it, the other European languages run as in Parakeet Ultra. Live text, compact 4-bit and 8-bit weights.",
-            SizeBytes: 727_002_299,
+            Description: "Alloy joins Parakeet Ultra with a GigaAM Russian stack in one download and picks the right one for the language you speak. Punctuation and capital letters in every language, Russian errors well below Parakeet's when e and yo are treated alike, English and the other European languages as in Parakeet Ultra. Live text, compact 4-bit and 8-bit weights.",
+            SizeBytes: 727_001_625,
             Precision: ModelPrecision.Int4,
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(7.08, 2.66, 11.14), new SpeedMetrics(0.56), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-20261213.md"),
+            Research: new ModelResearch(new WerMetrics(7.89, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md"),
             QuantizationFolder: "int4-int8"),
         // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, cache-aware streaming, plain ONNX Runtime) ─
         // No WER/RTF figures yet: the TEST table (250 clips per language) is still to be measured, see docs in the File Map row.

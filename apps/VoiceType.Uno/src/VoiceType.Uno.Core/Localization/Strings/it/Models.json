@@ -102,7 +102,7 @@
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Parakeet riaddestrato, download più piccolo",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Parakeet Ultra con un encoder ricompresso: download più piccolo di un terzo e meno memoria, e comunque meno errori del Parakeet originale nel nostro set di test. Ideale per telefoni e computer con poca RAM.",
   "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "Il miglior russo e tutte le lingue di Parakeet",
-  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy unisce Parakeet Ultra e uno stack GigaAM per russo e inglese in un solo download e sceglie quello giusto in base alla lingua parlata. Gli errori in russo scendono a meno della metà di Parakeet, l'inglese è alla pari e le altre lingue europee funzionano come in Parakeet Ultra. Testo in tempo reale, pesi compatti a 4 e 8 bit.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy unisce Parakeet Ultra e uno stack GigaAM per il russo in un solo download e sceglie quello giusto in base alla lingua parlata. Punteggiatura e maiuscole in tutte le lingue, molti meno errori in russo rispetto a Parakeet se е e ё sono trattate allo stesso modo, inglese e altre lingue europee funzionano come in Parakeet Ultra. Testo in tempo reale, pesi compatti a 4 e 8 bit.",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Tagline": "21 lingue, poca memoria",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Description": "GigaAM-Multilingual v2 di SberDevices: 21 lingue con punteggiatura e maiuscole. Testo in tempo reale a piccoli passi, download compatto a 4 bit.",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int8.Tagline": "21 lingue, precisione a 8 bit",

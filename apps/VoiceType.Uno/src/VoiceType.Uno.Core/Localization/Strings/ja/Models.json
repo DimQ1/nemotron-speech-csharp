@@ -99,7 +99,7 @@
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "追加学習した Parakeet、より小さいダウンロード",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "エンコーダーを再パックした Parakeet Ultra。ダウンロードは 3 分の 1 小さく、メモリも少なく、それでもテストセットでは元の Parakeet よりエラーが少なくなります。スマートフォンや RAM の少ないマシンに適しています。",
   "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "最高のロシア語認識と Parakeet の全言語",
-  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy は Parakeet Ultra とロシア語・英語向けの GigaAM スタックを 1 つのダウンロードにまとめ、話している言語に合わせて自動で切り替えます。ロシア語の誤りは Parakeet の半分未満、英語は同等、その他のヨーロッパ言語は Parakeet Ultra と同じように動作します。ライブ表示、コンパクトな 4 ビットと 8 ビットの重み。",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy は Parakeet Ultra とロシア語向けの GigaAM スタックを 1 つのダウンロードにまとめ、話している言語に合わせて自動で切り替えます。どの言語でも句読点と大文字に対応し、е と ё を同一視すればロシア語の誤りは Parakeet を大きく下回り、英語とその他のヨーロッパ言語は Parakeet Ultra と同じように動作します。ライブ表示、コンパクトな 4 ビットと 8 ビットの重み。",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Tagline": "21言語、省メモリ",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Description": "SberDevicesのGigaAM-Multilingual v2：句読点と大文字に対応した21言語。短い間隔でライブ表示、コンパクトな4ビット版のダウンロード。",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int8.Tagline": "21言語、8ビット精度",

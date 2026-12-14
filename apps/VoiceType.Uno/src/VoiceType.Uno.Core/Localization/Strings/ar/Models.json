@@ -114,7 +114,7 @@
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Parakeet بتدريب إضافي، تنزيل أصغر",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Parakeet Ultra مع مُرمِّز مُعاد تجميعه: تنزيل أصغر بمقدار الثلث وذاكرة أقل، مع أخطاء أقل من Parakeet الأصلي في مجموعة اختبارنا. مناسب للهواتف والأجهزة ذات الذاكرة المحدودة.",
   "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "أفضل أداء للروسية مع جميع لغات Parakeet",
-  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "يجمع Alloy بين Parakeet Ultra ومكدس GigaAM للروسية والإنجليزية في تنزيل واحد ويختار المناسب حسب اللغة التي تتحدثها. تنخفض أخطاء الروسية إلى أقل من نصف أخطاء Parakeet، والإنجليزية بالمستوى نفسه، وتعمل بقية اللغات الأوروبية كما في Parakeet Ultra. نص مباشر وأوزان مضغوطة بدقة 4 و8 بت.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "يجمع Alloy بين Parakeet Ultra ومكدس GigaAM للروسية في تنزيل واحد ويختار المناسب حسب اللغة التي تتحدثها. علامات ترقيم وأحرف كبيرة في كل اللغات، وأخطاء الروسية أقل بكثير من Parakeet إذا عوملت الحرفان е وё معاملة واحدة، وتعمل الإنجليزية وبقية اللغات الأوروبية كما في Parakeet Ultra. نص مباشر وأوزان مضغوطة بدقة 4 و8 بت.",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Tagline": "21 لغة، استهلاك ذاكرة منخفض",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Description": "GigaAM-Multilingual v2 من SberDevices: 21 لغة مع علامات الترقيم والأحرف الكبيرة. نص مباشر على خطوات قصيرة، وتنزيل مضغوط بدقة 4 بت.",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int8.Tagline": "21 لغة، دقة 8 بت",

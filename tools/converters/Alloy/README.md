@@ -91,3 +91,13 @@ and `--g-ffn-bits` (mixed precision). Evaluation helpers: `p2_score.py` (per-lan
 (RTF and peak memory, idle CPU). The delivered folder keeps `model_type: nemo-conformer-tdt` so every detector finds it, and `streaming_defaults.right_context_seconds` in `config.json` is applied by
 `ParakeetTdtRecognizer` when no right context is given. **Measure streaming WER only on an idle CPU, one WerEval at a time:** the recognizer never steps more often than the previous step took
 (`ParakeetTdtRecognizer.Step`), so a heavy model under load gets longer steps and different text (the same Russian clips gave 44 errors with three evaluations in parallel and 55 on an idle machine). Closed branches (Cohere windows, T + CTC, C/T trunks, GCCA hub, ROVER, weight matching) are in `work/alloy/reports/phase2.md`.
+
+## Punctuation and capitals (the e2e head), 2026-12-14
+
+The first delivered build used GigaAM-v4's RAW head for English and Russian: lower case, no punctuation, which an app that types or shows the text cannot use (only the Parakeet branch punctuated).
+GigaAM-v4 has a second head, `e2e` (punctuation, capitals, digits), on the SAME encoder: its own prediction net, joint, tokenizer and its own projection of the encoder output (`head_outputs[0]`; `[1]` is raw).
+`build_g_hybrid.py <fit.npz> <out> - - e2e` builds the phase-1 folder with it (the stitch, adapter and gate are unchanged: closed form, no training).
+Measured on DEV (100 clips per language): e2e for en and ru costs English 1.7 points (it writes digits, the CV references spell numbers out) and, in Russian, writes e for yo (strict WER 7.7 % against 5.3 % raw, 5.6 % with yo folded).
+So the delivered build sends English to the Parakeet branch and only Russian to GigaAM's e2e head: `p2_langid.py --langs ru --rest en,de,es,fr,it,nl,pt,pl,el` (ru | rest), put into the three-class file with the `en` class unreachable
+(bias -1e4; `work/fixes-2026-12-14/scripts/mk_lid3.py`), then `build_multi.py <pg-e2e fp32> <ultra fp32> <langid> <out> --compact --acc 0 --g-acc 4`.
+`scripts/punct_score.py` scores WER together with sentence-mark / comma / capital F1 against the Common Voice references.

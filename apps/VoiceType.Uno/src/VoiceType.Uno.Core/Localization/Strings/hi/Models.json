@@ -102,7 +102,7 @@
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "आगे प्रशिक्षित Parakeet, छोटा डाउनलोड",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "रीपैक किए गए एन्कोडर के साथ Parakeet Ultra: एक-तिहाई छोटा डाउनलोड और कम मेमोरी, फिर भी हमारे परीक्षण सेट पर मूल Parakeet से कम त्रुटियाँ। फ़ोन और कम RAM वाली मशीनों के लिए अच्छा।",
   "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "सबसे अच्छी रूसी और Parakeet की सभी भाषाएँ",
-  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy एक ही डाउनलोड में Parakeet Ultra और रूसी-अंग्रेज़ी GigaAM स्टैक को जोड़ता है और आपकी बोली गई भाषा के अनुसार सही स्टैक चुनता है। रूसी में त्रुटियाँ Parakeet की आधी से भी कम हैं, अंग्रेज़ी बराबर है, और अन्य यूरोपीय भाषाएँ Parakeet Ultra की तरह चलती हैं। लाइव टेक्स्ट, संक्षिप्त 4-बिट और 8-बिट वज़न।",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy एक ही डाउनलोड में Parakeet Ultra और रूसी GigaAM स्टैक को जोड़ता है और आपकी बोली गई भाषा के अनुसार सही स्टैक चुनता है। हर भाषा में विराम चिह्न और बड़े अक्षर; е और ё को एक समान गिनने पर रूसी में त्रुटियाँ Parakeet से काफ़ी कम हैं; अंग्रेज़ी और अन्य यूरोपीय भाषाएँ Parakeet Ultra की तरह चलती हैं। लाइव टेक्स्ट, संक्षिप्त 4-बिट और 8-बिट वज़न।",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Tagline": "21 भाषाएँ, कम मेमोरी",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Description": "SberDevices का GigaAM-Multilingual v2: विराम चिह्नों और बड़े अक्षरों के साथ 21 भाषाएँ। छोटे चरणों में लाइव टेक्स्ट, कॉम्पैक्ट 4-बिट डाउनलोड।",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int8.Tagline": "21 भाषाएँ, 8-बिट सटीकता",

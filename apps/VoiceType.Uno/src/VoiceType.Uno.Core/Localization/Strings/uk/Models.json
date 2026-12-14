@@ -108,7 +108,7 @@
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Tagline": "Донавчена Parakeet, менше завантаження",
   "Models.Catalog.parakeet_ultra_onnx_int4_compact.Description": "Parakeet Ultra з перепакованим енкодером: завантаження на третину менше й менше пам'яті, а помилок на нашому тестовому наборі все одно менше, ніж у вихідної Parakeet. Підходить для телефонів і комп'ютерів з невеликим обсягом RAM.",
   "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Tagline": "Найкраща російська та всі мови Parakeet",
-  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy поєднує Parakeet Ultra та російсько-англійський стек GigaAM в одному завантаженні й сам обирає потрібний за мовою мовлення. Помилок у російській менше ніж удвічі порівняно з Parakeet, англійська на тому самому рівні, інші європейські мови працюють як у Parakeet Ultra. Текст з'являється по ходу мовлення, ваги компактні, 4 і 8 біт.",
+  "Models.Catalog.alloy_asr_multilingual_onnx_int4_int8.Description": "Alloy поєднує Parakeet Ultra та російський стек GigaAM в одному завантаженні й сам обирає потрібний за мовою мовлення. Розділові знаки й великі літери всіма мовами, помилок у російській помітно менше, ніж у Parakeet, якщо не розрізняти е та ё, англійська й інші європейські мови працюють як у Parakeet Ultra. Текст з'являється по ходу мовлення, ваги компактні, 4 і 8 біт.",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Tagline": "21 мова, мало пам'яті",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int4.Description": "GigaAM-Multilingual v2 від SberDevices: 21 мова з розділовими знаками та великими літерами. Живий текст короткими кроками, компактне 4-бітне завантаження.",
   "Models.Catalog.gigaam_multilingual_v2_onnx_int8.Tagline": "21 мова, точність 8 біт",
