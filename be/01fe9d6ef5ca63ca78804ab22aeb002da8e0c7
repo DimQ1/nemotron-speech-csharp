@@ -1,0 +1,55 @@
+tools/SpeakerIdBench/bench_cost.py
+  s_94617e18fc90e6::t_49e8f72b10379d 10-11,20,22-23
+tools/SpeakerIdBench/conv_ident.py
+  s_94617e18fc90e6::t_83e5d631f0c2c2 68,82,84,98-104,117-122,143-144
+tools/SpeakerIdBench/dedupe_curve.py
+  s_94617e18fc90e6::t_87c701b2bb5806 16
+tools/SpeakerIdBench/embed_big.py
+  s_94617e18fc90e6::t_354e2038b31bc3 8,25,28-30,32,36
+tools/SpeakerIdBench/embed_clips.py
+  s_94617e18fc90e6::t_67fa1a7ade6a87 13,15
+tools/SpeakerIdBench/eval_ident.py
+  s_94617e18fc90e6::t_2d7fed526b889e 64-65
+tools/SpeakerIdBench/eval_verification.py
+  s_94617e18fc90e6::t_bb23e4281fd3aa 65
+tools/SpeakerIdBench/large_library.py
+  s_94617e18fc90e6::t_b0044c525cec77 98,107
+tools/SpeakerIdBench/large_library_core.py
+  s_94617e18fc90e6::t_c03af47ff282f6 46,75,78
+tools/SpeakerIdBench/make_fused_emb.py
+  s_94617e18fc90e6::t_1cb739030d53ca 1-36
+tools/SpeakerIdBench/op_curve.py
+  s_94617e18fc90e6::t_4bb3e276c5fb6b 20
+tools/SpeakerIdBench/spkid_common.py
+  s_94617e18fc90e6::t_ca1fd7f4bb7bce 18-19,65-67,135-136,138-139
+tools/SpeakerIdBench/titanet_parity.py
+  s_94617e18fc90e6::t_f4455256c824f5 1-93
+tools/SpeakerIdBench/titanet_reference.py
+  s_94617e18fc90e6::t_387cdae85a2f92 1-44
+tools/SpeakerIdBench/dedupe_big.py
+  s_978c3cf2d5a1d2::t_588f100624dd13 1-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be01fe9d6ef5ca63ca78804ab22aeb002da8e0c7",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_978c3cf2d5a1d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-af1d50d334ab18b28",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
