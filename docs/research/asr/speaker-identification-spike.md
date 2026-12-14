@@ -42,6 +42,7 @@ all voices".
    the process (0xC0000005) when the GC finalizes it during the run and other threads allocate. Keep one `RunOptions` per
    session. `SpeakerEmbedder` in the spike does.
 10. Not implemented, as asked: VBx. Design note in section 8.2.
+11. **Update 2026-12-15:** NVIDIA TitaNet-large and -small were evaluated against CAM++ (section 12): CAM++ stays the default, CAM++ + TitaNet-small as a score-level fusion is the best variant, and section 13 packs it into one ONNX model.
 
 ## 2. Candidates, licences, sizes, input features
 
@@ -450,7 +451,7 @@ New Core code under `Services/Speakers/Voices/` (no UI types):
   loudness-normalised, 15 % overlap turn changes.
 - Phone CPU/RAM, resident memory of embedder + diarizer + ASR, battery.
 - More than 8 speakers, channel swaps in an hour-long recording, VBx (8.2).
-- TitaNet-small in C# (no feature port; Python-side timing only), Parakeet Ultra INT4 weights themselves, the ONNX
+- TitaNet-small in C# (no feature port at the time; measured in section 12.7), Parakeet Ultra INT4 weights themselves, the ONNX
   conversion of the 3D-Speaker checkpoint by us (the file measured is the sherpa-onnx export).
 - Identical weights of the pyannote copy of WeSpeaker ResNet34-LM vs the official ONNX (stated by the card, not checked here:
   the `.bin` was not opened).
@@ -934,3 +935,312 @@ python tools/SpeakerIdBench/doc_tables.py F:\...\big\results.json     # the tabl
 All of it lives in `F:\nemotron-speech\speaker-id\big\` (1.3 GB audio, 47 MB embeddings, `results.json`). Code:
 `large_library_core.py` (pools, score variants, random libraries, metrics), `large_library.py` (analyses),
 `embed_big.py` (CAM++ windows with and without noise), `download_cv_big.py`.
+
+## 12. NVIDIA TitaNet (large / small) vs CAM++ zh-en
+
+Status: measured 2026-12-14/15 (branch `research/titanet-eval`, not merged), same machine and tools as the rest of this document
+(Intel Core Ultra 7 255HX, CPU only; ORT 1.27 in Python, 1.30 in C#). Scope decided by the maintainer: a voice library of **100
+people (ideal), 300 at most**, at most 8 speakers per recording; the tables therefore show L = 20, 50, 100, 300 (L = 1000 is shown
+where it was computed anyway and does not drive any conclusion). Everything uses **ONNX files only**; no `.nemo` / `.ckpt` was
+downloaded, opened or unpickled. Thresholds and rules are fitted on DEV people, every number in a results table is TEST.
+
+### 12.1 Recommendation
+
+1. **Do not replace CAM++ by TitaNet.** TitaNet-large is *worse* than CAM++ zh-en in nearly every cell that matters for a 100 to 300 person
+   library (it beats CAM++ in 1 of the 48 cells {2, 3, 5 s} x {en, ru} x {clean, 10 dB} x L {20, 50, 100, 300}; threshold picked on DEV for 1 %
+   strangers named). At 3 s and L = 100: en 89.6 % right-names against 92.6 % for CAM++ (10 dB: 77.6 against 83.2), ru with one enrolment
+   clip 78.2 against 82.6 (10 dB: 60.2 against 67.8). It is 3.6 times the size of CAM++ and about 3 times slower (section 12.7). TitaNet-small
+   alone is about equal to CAM++ on clean Russian (ru, 3 s, L = 20 / 50 / 100 / 300: +1.1 / +1.6 / -0.5 / +1.6 points) but worse in noise (ru 10 dB:
+   -2.6 / -5.4 / -4.0 / -1.2) and on English, and it is better than CAM++ in 9 of the 48 cells. "TitaNet for Russian only" is therefore not supported by
+   the numbers.
+2. **If one extra model is acceptable, use both as a score-level fusion: CAM++ + TitaNet-small** (average of the two cosines, one
+   threshold). It has more right-names than CAM++ alone, than TitaNet-small alone, and than TitaNet-large alone in **all 48 cells**
+   (gain over CAM++: +0.4 to +12.0 points, median +4.7; at 3 s +0.4 to +9.7, median +5.3), at a share of strangers named of 0.6 to 2.2 % (3 s: 0.8 to 1.4 %;
+   the 5 s probes run up to 2.2 %, the DEV estimate is thin there, as in section 11). Examples (3 s, L = 100): en 96.1 % right-names (CAM++
+   92.6), 10 dB 89.1 (83.2); ru one clip 88.5 (82.6), 10 dB 73.4 (67.8); at L = 300: en 94.7 (90.7) and 85.7 (76.1), ru 83.9 (76.2) and 67.3 (59.2); ru
+   with a 3-clip enrolment centroid at L = 300: 96.4 (94.2) and 79.4 (74.3). Cost: +40 MB, about +30 to 40 ms per 3 s probe on one core (section 13.4),
+   a NeMo mel front end in C# (small, section 12.7) and a CC-BY-4.0 attribution. CAM++ + TitaNet-**large** is slightly worse than CAM++ + TitaNet-small
+   (47 of 48 cells better than either alone, but small + CAM++ is at least as good in 45 of 48) and costs 2.5 times as much: no reason to take it.
+3. **TitaNet is an optional second model, not the default.** CAM++ stays the default (Apache-2.0 on a primary source, 28 MB, Chinese + English
+   training data); the hybrid CAM++ + TitaNet-small (one ONNX file, section 13) is the "better, bigger" choice.
+4. Everything here is Common Voice, one session per person: it cannot say whether the +3 to +8 points of the fusion survive a change
+   of room and microphone (section 12.9).
+
+
+### 12.2 Models, sourcing, licences (primary sources read 2026-12-14)
+
+| | CAM++ zh-en advanced | TitaNet-small | TitaNet-large |
+|---|---|---|---|
+| ONNX file used | `3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx` (sherpa-onnx release `speaker-recongition-models`) | `nemo_en_titanet_small.onnx` (same release) | `nemo_en_titanet_large.onnx` (same release) |
+| SHA-256 | `53cab20b...a4574b` (release checksum) | `ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e` | `d51abcf31717ef28162f26acb9d44dd4127c3d44c9b8624f699f3425daca8e77` |
+| Checked against | release `checksum.txt` | release `checksum.txt` (equal) | release `checksum.txt` (equal) |
+| Size, embedding | 28.3 MB, 192, 6.9 M parameters | 40.3 MB, 192, 10.0 M parameters in the file (6.8 M network + a 192 x 16681 classifier head the app never needs; without it 27.5 MB) | 101.4 MB, 192, 25.3 M in the file (22.1 M network + the same head; the card says 23 M) |
+| Licence (primary source) | ModelScope model field `License: Apache License 2.0` (API); code repo modelscope/3D-Speaker `LICENSE` = Apache 2.0 | **No Hugging Face repo.** NGC card: the licence is that of the NeMo toolkit; NeMo `LICENSE` (read) = Apache 2.0. Not an explicit weights licence | Hugging Face `nvidia/speakerverification_en_titanet_large`: card metadata `license: cc-by-4.0`, `gated: false` (API read). CC-BY-4.0 = commercial use and redistribution with attribution (name NVIDIA, link the licence, state changes: the ONNX is a conversion) |
+| Training data | "large-scale Chinese and English speaker datasets", not enumerated | VoxCeleb1 + 2, Fisher, Switchboard, LibriSpeech, RIR/noise (card text partly copied from the large model); **English** | same list, 16681 training speakers (the classifier head), **English** |
+| Front end | Kaldi fbank 80, Povey, per-utterance mean removal (C#: `KaldiFbank`) | NeMo log-mel 80 (below) | same |
+| Reported (card) | 1.16 % EER VoxCeleb1-O | not on a card with numbers | 0.66 % EER VoxCeleb1-O (cleaned trials) |
+
+The ONNX files are third-party conversions (k2-fsa/sherpa-onnx, PyTorch 2.1 export of the NGC checkpoints, opset 17; the metadata names the NGC
+pages). Publishing them on our Hugging Face needs attribution to NVIDIA (CC-BY-4.0 for large; for small the NeMo Apache-2.0 NOTICE and the NGC card) and a
+statement that the file is a conversion; converting ourselves would need the pickled checkpoint (a reviewed conversion script), which this study did not
+do. **TitaNet-small's licence is the weaker one** (no explicit weights licence); this is one more reason to prefer a CAM++-only default.
+
+**Newer NVIDIA speaker-embedding models?** Searched the `nvidia` organisation on Hugging Face (API, terms speaker, titanet, ecapa, embedding, diar, sortformer,
+nest, speakernet, verification) and the NVIDIA/NeMo-Speech.cpp README on 2026-12-14. Result: `speakerverification_en_titanet_large` (created 2022-07) is still the only
+speaker-verification model; NVIDIA's 2024 to 2026 releases are diarizers (`diar_sortformer_4spk-v1`, `diar_streaming_sortformer_4spk-v2` / `v2.1`,
+`Nemotron-3-Diarization`, 2026-09, licence OpenMDW-1.1: already used by the app, its frame embeddings are comparison point B of section 5.4, which did not work)
+and the self-supervised NEST encoders (`ssl_en_nest_large_v1.0` / `xlarge`, 2024: pre-trained encoders that need a fine-tuned speaker head, not an embedding
+model). NGC also has `speakerverification_speakernet` (an older model; a sherpa-onnx export `nemo_en_speakerverification_speakernet.onnx`, 23 MB, exists): **not
+measured**. A web search found no TitaNet successor.
+
+**Verification of the exports and of the front end** (`titanet_parity.py`, no pickle). The ONNX metadata (`feature_normalize_type = per_feature`, 80 features,
+25 / 10 ms, Hann) matches NVIDIA's `titanet-large.yaml` / `titanet-small.yaml` preprocessor block (n_fft 512, window 400 / hop 160 samples, Hann, 80 mel,
+`per_feature`, dither 1e-5 = training only, `frame_splicing` 1; the two yaml files differ only in the network and augmentation). The numpy port of the NeMo front end
+(`spkid_common._titanet_features`) was compared with NVIDIA's own `FilterbankFeatures` (current NeMo `main`, `features.py` as text, run with torch and stubbed imports): on 26
+real inputs of 1.5 s to a whole clip the largest difference of a normalised feature is 3.1e-4 (median 3.7e-5) and the embedding cosine between the numpy features and the NeMo
+features, through the same ONNX file, is 0.99999988 or better, for both models. What could not be verified: the PyTorch weights against the ONNX graph (would need the pickle;
+the published VoxCeleb1-O EER of 0.66 % was not reproduced, there is no VoxCeleb on this machine) and the sherpa-onnx wheel as a second reference (its bundled ONNX Runtime
+1.17 loses to `C:\Windows\System32\onnxruntime.dll` and the process dies with 0xC0000005). The exports are therefore verified as "the weights that run through the NeMo front end
+give working speaker embeddings" (sections 12.3 and 12.4), not as "bit-identical to the checkpoint". The front-end recipe, the graph interface and a parity reference
+(wavs + vectors) are in `F:\nemotron-speech\speaker-id\titanet\models\README.md` and `...\titanet\reference\`.
+
+One behaviour to know: the embedding depends slightly on the input level (the log guard 2^-24 and the pre-emphasis): the same 3 s clip scaled by 0.1 (-20 dB)
+has cosine 0.965 (large) / 0.978 (small) to the original. The app's AGC / gain handling therefore matters a little more than for CAM++ (not measured for CAM++).
+
+
+### 12.3 The spike benchmarks again, with TitaNet-large (same scripts, same data, TEST clients)
+
+`eval_verification.py`, `eval_ident.py [--snr 10]`, `op_curve.py`, `dedupe_curve.py`, `conv_ident.py --no-b`; the CAM++ and TitaNet-small rows reproduce
+sections 4 to 5.5 exactly (checked: EER, closed-set, op curve and live-channel numbers are identical to those tables), TitaNet-large is new. Features of TitaNet: the numpy NeMo front end
+(12.2); embeddings in `F:\nemotron-speech\speaker-id\titanet\emb_spike`.
+
+**Verification, raw cosine (EER % / minDCF 0.01)**
+
+| model | ru | en | cross en-ru |
+|---|---|---|---|
+| CAM++ zh-en advanced | 3.75 / 0.222 | 1.13 / 0.075 | 2.81 / 0.225 |
+| TitaNet-small | 2.84 / 0.200 | 1.41 / 0.088 | 2.25 / 0.208 |
+| TitaNet-large | 3.66 / 0.247 | 1.13 / 0.092 | 2.81 / 0.257 |
+
+(Counts as in section 4: 2184 / 355 / 178 target trials; the differences between the three are within what these trials can resolve, except that large has the worst minDCF everywhere.
+With DEV-mean centring TitaNet-large gets worse, ru 4.67 / 0.280, while the other two improve.) TitaNet-small has the best ru EER, as in section 4, and nothing here makes the 2.5 times larger model better.
+
+**Closed set, library of all TEST speakers / of 8 random people (top-1 %)**
+
+| model | ru 1 s | ru 3 s | en 1 s | en 3 s | en 5 s | ru 1 s, 10 dB | en 1 s, 10 dB | en 3 s, 10 dB |
+|---|---|---|---|---|---|---|---|---|
+| CAM++ | 97.0 / 99.3 | 100 / 100 | 92.2 / 98.4 | 98.0 / 99.6 | 98.7 / 99.0 | 91.5 / 98.1 | 83.0 / 96.6 | 96.9 / 99.4 |
+| TitaNet-small | 98.1 / 99.5 | 100 / 100 | 89.9 / 97.6 | 98.8 / 99.3 | 98.7 / 99.7 | 92.5 / 98.1 | 76.4 / 95.1 | 96.5 / 98.9 |
+| TitaNet-large | 97.4 / 99.2 | 100 / 100 | 89.3 / 97.3 | 97.6 / 99.7 | 98.7 / 99.4 | 91.2 / 97.5 | 76.9 / 95.5 | 97.2 / 99.4 |
+
+(2 s, 5 s and the ru / en 10 dB cells not shown are in `report_tables.py` output; ru 2 s, 3 s and 5 s are 100 % for TitaNet-small and TitaNet-large and 99.5 / 100 / 100 for CAM++ clean; at 10 dB ru 3 s is 99.7 / 99.2 / 99.7.) Closed-set top-1 is saturated from 3 s and says little about strangers.
+
+**Open set, operating curve of section 7 (TEST-tuned, ru + en pooled, random half-enrolled libraries, 3 s probe): right-name % / unknown-named %, clean | 10 dB**
+
+| threshold | CAM++ | TitaNet-small | TitaNet-large |
+|---|---|---|---|
+| 0.54 | 98.3 / 3.5 \| 92.7 / 1.6 | 97.7 / 4.5 \| 83.8 / 1.5 | 94.6 / 1.2 \| 81.1 / 0.6 |
+| 0.58 | 97.1 / 0.8 \| 85.3 / 0.1 | 94.0 / 1.6 \| 71.6 / 0.2 | 90.7 / 0.1 \| 72.6 / 0.1 |
+| 0.60 | 96.1 / 0.3 \| 79.7 / 0.1 | 92.9 / 0.5 \| 65.3 / 0.1 | 88.1 / 0.1 \| 67.8 / 0.1 |
+
+At roughly 1 % strangers named, clean: CAM++ 97.1 % right-names (threshold 0.58, 0.8 % strangers), TitaNet-small 94.0 % (0.58, 1.6 %), TitaNet-large 94.6 % (0.54, 1.2 %).
+The score scales differ (TitaNet-large's impostor scores are lower, its same-person scores too), which is why every model needs its own threshold rule (12.8).
+
+**Live diarizer channels (48 channels clean, 47 with 10 dB noise), top-1 among the 4 people / among 20 enrolled**: purity 0.997 / 0.998; ru 100 / 100 at every length for all three models;
+en 1 s: CAM++ 100 / 94, TitaNet-small 100 / 100, TitaNet-large 100 / 94, all 100 / 100 from 2 s. With 10 dB noise: ru 1 s 100 / 100 (CAM++), 100 / 97 (small), 97 / 97 (large), all 100 / 100 at 10 s; en 1 s 93 / 87, 93 / 93, 93 / 80.
+At the section 5.3 thresholds (accept = 1 %) a channel is named correctly after 3 s in 100 % (CAM++), 98 % (small), 96 % (large) of the channels, after 5 s in 100 / 98 / 98 %; a not-enrolled speaker is given a name in 0 to 8 % of the channels (n = 44 to 48: 1 to 3 channels), no wrong names. Four-person channels are too easy to separate the models.
+
+**Duplicate voice (section 5.5, small TEST set: ru centroid of 3 clips against centroid of 3 other clips, en one clip against one clip)**: at cosine 0.60 CAM++ catches 100 % (ru) / 91.1 % (en) with 0.00 % different people flagged;
+TitaNet-small 100 % / 89.1 % with 0.07 % / 0.00 %; TitaNet-large 100 % / 81.6 % with 0.00 % / 0.00 % (its same-person scores are lower, so 0.60 is too high for it; thresholds per model: 12.8).
+
+
+### 12.4 The large-library study (section 11) for TitaNet-large, TitaNet-small and the fusions
+
+Same data, pools, DEV / TEST split, draws, probes (2, 3, 5 s of speech, clean and 10 dB pink noise) and code as section 11 (`large_library.py` with
+`--emb-dir`; the CAM++ run was repeated with the current code and reproduces section 11 to the last digit). New embeddings: 47,448 windows per model with
+`embed_big.py --model titanet_large|titanet_small` (47,448 keys, identical to the CAM++ set) in `F:\nemotron-speech\speaker-id\titanet\emb\<model>`; fusions
+= concatenation of the two L2-normalised vectors / sqrt(2) (`make_fused_emb.py`: the dot product of two such vectors is exactly the average of the two cosines; for the ru
+3-clip centroid the concatenated centroid is used). Threshold per cell = smallest T that names at most 1 % of DEV strangers (clean and 10 dB each their own); cell = TEST right-name % / unknown-named % (threshold).
+Model columns: CAM++ | TitaNet-S | TitaNet-L | the fusions CAM++ + TitaNet-L and CAM++ + TitaNet-S. The English L = 1000 rows are for completeness only.
+
+**3 s probe, clean** (DEV 1 % threshold; cell = right-name % / unknown-named % (T))
+
+| lang | L | CAM++ | TitaNet-S | TitaNet-L | CAM++ + TitaNet-L | CAM++ + TitaNet-S |
+|---|---|---|---|---|---|---|
+| en | 20 | 97.5 / 0.99 (0.528) | 95.2 / 1.15 (0.525) | 94.3 / 0.97 (0.479) | 97.6 / 0.99 (0.477) | 97.8 / 1.07 (0.494) |
+| en | 50 | 95.0 / 1.01 (0.555) | 92.4 / 1.01 (0.559) | 92.9 / 1.02 (0.511) | 96.4 / 0.99 (0.505) | 97.0 / 0.94 (0.525) |
+| en | 100 | 92.6 / 0.85 (0.577) | 90.5 / 1.06 (0.577) | 89.6 / 1.09 (0.531) | 95.5 / 0.97 (0.525) | 96.1 / 0.98 (0.543) |
+| en | 300 | 90.7 / 1.03 (0.600) | 87.2 / 1.03 (0.609) | 84.8 / 1.10 (0.564) | 93.2 / 0.86 (0.554) | 94.7 / 1.05 (0.565) |
+| en | 1000 | 83.6 / 0.30 (0.644) | 77.0 / 0.44 (0.658) | 78.5 / 1.28 (0.591) | 89.5 / 0.75 (0.583) | 91.3 / 0.92 (0.596) |
+| ru | 20 | 88.6 / 0.89 (0.563) | 89.6 / 1.07 (0.557) | 86.2 / 0.97 (0.537) | 89.9 / 0.94 (0.525) | 91.7 / 1.01 (0.537) |
+| ru | 50 | 85.7 / 0.85 (0.591) | 87.3 / 0.89 (0.590) | 82.3 / 0.81 (0.570) | 87.7 / 0.88 (0.552) | 90.4 / 0.92 (0.563) |
+| ru | 100 | 82.6 / 1.13 (0.606) | 82.1 / 0.95 (0.614) | 78.2 / 0.86 (0.593) | 86.4 / 0.92 (0.569) | 88.5 / 1.11 (0.583) |
+| ru | 300 | 76.2 / 1.13 (0.635) | 77.8 / 0.89 (0.636) | 71.5 / 0.86 (0.619) | 80.8 / 1.04 (0.602) | 83.9 / 1.40 (0.606) |
+
+**3 s probe, 10 dB pink noise** (DEV 1 % threshold; cell = right-name % / unknown-named % (T))
+
+| lang | L | CAM++ | TitaNet-S | TitaNet-L | CAM++ + TitaNet-L | CAM++ + TitaNet-S |
+|---|---|---|---|---|---|---|
+| en | 20 | 90.0 / 0.98 (0.513) | 88.1 / 1.15 (0.488) | 86.3 / 1.02 (0.461) | 93.8 / 0.96 (0.460) | 94.3 / 1.01 (0.469) |
+| en | 50 | 86.9 / 1.02 (0.538) | 82.8 / 0.99 (0.518) | 83.1 / 1.03 (0.491) | 90.8 / 1.03 (0.488) | 92.2 / 1.04 (0.499) |
+| en | 100 | 83.2 / 0.96 (0.560) | 78.6 / 0.96 (0.539) | 77.6 / 1.12 (0.514) | 87.3 / 0.98 (0.508) | 89.1 / 0.92 (0.518) |
+| en | 300 | 76.1 / 0.75 (0.591) | 68.1 / 0.69 (0.572) | 68.9 / 1.17 (0.543) | 84.0 / 1.18 (0.534) | 85.7 / 1.10 (0.542) |
+| en | 1000 | 62.2 / 0.78 (0.621) | 57.0 / 0.71 (0.598) | 57.6 / 0.78 (0.581) | 77.4 / 1.31 (0.560) | 80.1 / 1.03 (0.563) |
+| ru | 20 | 76.8 / 0.83 (0.537) | 74.2 / 1.18 (0.517) | 71.0 / 0.92 (0.526) | 80.9 / 0.75 (0.509) | 82.2 / 0.96 (0.504) |
+| ru | 50 | 72.9 / 0.90 (0.559) | 67.5 / 0.85 (0.549) | 64.9 / 0.77 (0.558) | 76.3 / 0.76 (0.534) | 77.6 / 0.84 (0.530) |
+| ru | 100 | 67.8 / 0.89 (0.576) | 63.9 / 1.03 (0.564) | 60.2 / 0.66 (0.577) | 73.4 / 1.01 (0.547) | 73.4 / 0.76 (0.549) |
+| ru | 300 | 59.2 / 0.92 (0.601) | 58.0 / 1.80 (0.581) | 55.0 / 1.11 (0.593) | 66.0 / 0.99 (0.570) | 67.3 / 0.79 (0.568) |
+
+Reading (3 s, L = 20 / 50 / 100 / 300, right-name points against CAM++ at the same DEV-1 % rule): **TitaNet-large** en clean -3.1 / -2.1 / -3.0 / -5.9, en 10 dB -3.7 / -3.9 / -5.5 / -7.1,
+ru clean -2.4 / -3.4 / -4.4 / -4.7, ru 10 dB -5.8 / -8.0 / -7.7 / -4.2. **TitaNet-small** en clean -2.2 / -2.6 / -2.0 / -3.5, en 10 dB -1.9 / -4.1 / -4.6 / -8.0, ru clean +1.1 / +1.6 / -0.5 / +1.6,
+ru 10 dB -2.6 / -5.4 / -4.0 / -1.2. **CAM++ + TitaNet-small** en clean +0.4 / +2.0 / +3.6 / +4.1, en 10 dB +4.3 / +5.3 / +6.0 / +9.7, ru clean +3.1 / +4.7 / +5.9 / +7.7, ru 10 dB +5.4 / +4.6 / +5.6 / +8.1.
+The share of strangers named is 0.8 to 1.4 % in all 3 s cells. The gain of the fusion grows with the library size and with noise; the two networks make different mistakes (different training data, loss and front end), which is what a score average needs.
+
+**2 s and 5 s probes.** Same picture. Fusion with TitaNet-small over CAM++, all of en and ru at L = 20 to 300: 2 s +1.9 to +12.0 points clean and +4.7 to +11.8 at 10 dB; 5 s +0.6 to +4.3 clean and +0.7 to +7.7 at 10 dB. The 5 s cells overshoot the 1 % target (up to 2.2 %, the DEV impostor set is thin there, as in section 11).
+All three lengths, every model: `F:\nemotron-speech\speaker-id\titanet\results\titanet_tables.md`.
+
+**ru, enrolment from 3 clips (centroid, about 12 to 15 s) against one clip, 3 s probe, DEV-1 % threshold** (right-name % / unknown-named %; clean; 10 dB):
+
+| variant | L | CAM++ | TitaNet-S | TitaNet-L | CAM++ + TitaNet-L | CAM++ + TitaNet-S |
+|---|---|---|---|---|---|---|
+| 1 clip | 20 | 88.6 / 0.89; 10 dB 76.8 / 0.83 | 89.6 / 1.07; 10 dB 74.2 / 1.18 | 86.2 / 0.97; 10 dB 71.0 / 0.92 | 89.9 / 0.94; 10 dB 80.9 / 0.75 | 91.7 / 1.01; 10 dB 82.2 / 0.96 |
+| 1 clip | 50 | 85.7 / 0.85; 10 dB 72.9 / 0.90 | 87.3 / 0.89; 10 dB 67.5 / 0.85 | 82.3 / 0.81; 10 dB 64.9 / 0.77 | 87.7 / 0.88; 10 dB 76.3 / 0.76 | 90.4 / 0.92; 10 dB 77.6 / 0.84 |
+| 1 clip | 100 | 82.6 / 1.13; 10 dB 67.8 / 0.89 | 82.1 / 0.95; 10 dB 63.9 / 1.03 | 78.2 / 0.86; 10 dB 60.2 / 0.66 | 86.4 / 0.92; 10 dB 73.4 / 1.01 | 88.5 / 1.11; 10 dB 73.4 / 0.76 |
+| 1 clip | 300 | 76.2 / 1.13; 10 dB 59.2 / 0.92 | 77.8 / 0.89; 10 dB 58.0 / 1.80 | 71.5 / 0.86; 10 dB 55.0 / 1.11 | 80.8 / 1.04; 10 dB 66.0 / 0.99 | 83.9 / 1.40; 10 dB 67.3 / 0.79 |
+| 3-clip centroid | 20 | 97.8 / 0.93; 10 dB 91.3 / 0.85 | 97.4 / 0.98; 10 dB 86.7 / 1.06 | 97.4 / 0.88; 10 dB 89.0 / 0.86 | 98.3 / 0.88; 10 dB 94.4 / 0.81 | 98.1 / 0.95; 10 dB 94.4 / 1.00 |
+| 3-clip centroid | 50 | 97.2 / 0.79; 10 dB 88.6 / 0.84 | 96.5 / 0.93; 10 dB 83.4 / 1.15 | 94.8 / 0.70; 10 dB 83.5 / 0.61 | 97.5 / 0.77; 10 dB 91.2 / 0.52 | 98.0 / 0.82; 10 dB 90.2 / 0.80 |
+| 3-clip centroid | 100 | 96.1 / 0.75; 10 dB 84.6 / 0.78 | 95.3 / 1.00; 10 dB 81.5 / 1.62 | 93.6 / 0.86; 10 dB 78.1 / 0.52 | 96.9 / 0.89; 10 dB 88.7 / 0.61 | 97.7 / 0.76; 10 dB 87.3 / 0.79 |
+| 3-clip centroid | 300 | 94.2 / 0.85; 10 dB 74.3 / 0.40 | 93.4 / 1.34; 10 dB 72.0 / 1.18 | 88.2 / 0.82; 10 dB 71.2 / 1.01 | 95.2 / 0.91; 10 dB 77.9 / 0.57 | 96.4 / 0.95; 10 dB 79.4 / 0.78 |
+
+The strongest lever of section 11 (enrol with 10 to 15 s) works for all of them. With a 3-clip centroid TitaNet-small is slightly below CAM++ clean (-0.4 / -0.7 / -0.9 / -0.7 points at L = 20 / 50 / 100 / 300; 10 dB -4.6 / -5.2 / -3.2 / -2.3), TitaNet-large further below (clean -0.4 / -2.5 / -2.5 / -6.0), and the fusion with TitaNet-small is above CAM++ by +0.3 / +0.7 / +1.6 / +2.2 (clean) and +3.1 / +1.6 / +2.6 / +5.2 (10 dB): with a long enrolment CAM++ is already at 94 to 98 % and the fusion has less to add in clean speech, but it still adds in noise.
+
+
+### 12.5 Russian (neither model was trained for it): what was measured
+
+Training data: CAM++ zh-en "advanced" names no data but says Chinese + English; both TitaNet models are English-only (VoxCeleb, Fisher, Switchboard, LibriSpeech). Nothing here is trained on Russian speech. What the Russian Common Voice people give (TEST):
+
+- Verification, ru, raw cosine: EER 3.75 % (CAM++), 2.84 % (TitaNet-small), 3.66 % (TitaNet-large); English 1.13 / 1.41 / 1.13 %. Russian is about 2.5 to 3 times worse than English for every model, and the cross-language trials (same person, en clip against ru clip) are as good as same-language ones (2.8 / 2.25 / 2.8 %): voice identity carries over languages.
+- Closed set: ru 3 s and longer 100 % for all three; at 1 s 97.0 / 98.1 / 97.4 %.
+- Open set (12.4, 3 s, DEV-1 % rule, one enrolment clip, L = 100): CAM++ 82.6 % right-names, TitaNet-small 82.1 %, TitaNet-large 78.2 %; 10 dB 67.8 / 63.9 / 60.2 %. With a 3-clip centroid L = 100: 96.1 / 95.3 / 93.6 %.
+- Russian scores sit higher than English ones, and the shift is model dependent (DEV intercept of the 3 s rule, ru minus en): CAM++ +0.045, TitaNet-small +0.036, **TitaNet-large +0.072**, fusion with TitaNet-small +0.033. A single threshold across languages is therefore least safe for TitaNet-large, which is why section 11.5 (and 12.8) take the Russian fit.
+- Caveat: the ru pool enrols with one clip in these comparisons, the en pool with one clip too, but the ru clients' clips are longer and the 2 to 3 clip structure differs, so ru-against-en is not a clean language effect; the comparison between models within a language is.
+
+### 12.6 Fusion
+
+The score is the mean of the two cosines (equal weights, nothing tuned: a weight fitted on DEV and a per-model score normalisation before averaging are **unmeasured**). It is exactly the cosine of `concat(a, b) / sqrt(2)`, so the fusion needs no
+change in the matching code, only a 384-d vector (section 13 puts that into one ONNX model). The fusion helps because the two networks make different errors: of the 48 cells it wins all (12.1). It helps most where the single models are weakest: small enrolment, noise, large libraries. CAM++ + TitaNet-large is slightly
+below CAM++ + TitaNet-small in 45 of 48 cells, i.e. the bigger TitaNet adds nothing. Thresholds of the fusion: 12.8.
+
+
+### 12.7 Cost: CPU time per probe, size, and a C# port
+
+Measured 2026-12-15 on the same laptop (Core Ultra 7 255HX, ORT 1.30 C# / ORT 1.27 Python, CPU only, `session.intra_op.allow_spinning = 0` in C#). **How loaded the machine was**: the CPU lock of the other agent was absent and the total CPU load was 10 to 19 % before and 9 to 13 % after each run (`quiet_run.sh` discards a run when the lock appears or the load is above 20 %), so these are *not* idle-machine numbers: the same
+CAM++ graph that section 6.1 measured at 13.7 / 32.2 / 52.6 ms (idle, 1 thread) measures 15.6 / 34.0 / 59.0 ms here (graph + C# fbank). Medians of 20 to 30 runs; compare models with each other, not with section 6.1.
+
+| model (embedding dim) | file | 1 s, 1 thread | 3 s, 1 thread | 5 s, 1 thread | 1 s, 4 threads | 3 s, 4 threads | 5 s, 4 threads |
+|---|---|---|---|---|---|---|---|
+| CAM++ zh-en (192): C# fbank + graph | 28.3 MB | 15.6 ms | 34.0 | 59.0 | 12.4 | 23.6 | 33.7 |
+| TitaNet-small (192): C# NeMo mel + graph | 40.3 MB (27.5 without the classifier head) | 13.7 | 31.4 | 55.6 | 7.5 | 16.9 | 30.1 |
+| TitaNet-large (192): numpy mel + graph, Python ORT (wall) | 101.4 MB | 56.6 | 166.6 | 212.8 | 20.2 | 51.1 | 82.7 |
+| (same harness, TitaNet-small, for the ratio) | | 19.0 | 50.0 | 83.0 | 11.4 | 29.1 | 40.0 |
+
+TitaNet-large takes **3.0 / 3.3 / 2.6 times** the time of TitaNet-small at 1 / 3 / 5 s on one thread (1.8 / 1.8 / 2.1 times on 4 threads) in the same harness; with the C# numbers of TitaNet-small that is an estimate of about 90 to 100 ms per 3 s probe on one core in C#. It has 2.5 times the file size and 3.2
+times the parameters of TitaNet-small (22.1 M against 6.8 M without the classifier) and is the worse model (12.4): there is no cost argument for it either. Process CPU time at 4 threads is 2 to 3 times the one-thread time (ORT intra-op threads, in the Python harness with spinning on), so one thread is the right setting for a background embedding stage, as in section 6.
+Embedding a 3 s window once per second of audio costs about 0.034 CPU seconds per audio second (CAM++) and 0.07 with both networks (hybrid, 13.4), against 4.6 CPU seconds per audio second for the streaming ASR alone (section 6.2).
+
+**What a C# port of TitaNet needs (read from the code, then checked).** Today `SpeechLib.Diarization/Embedding` has `KaldiFbank` (159 lines: Complex radix-2 FFT, Kaldi mel, per-utterance mean),
+`SpeakerEmbeddingModel.cs` (`SpeakerFeatureKind { ThreeDSpeaker, WeSpeaker }`, `speaker_model.json` with `id`, `dim`, `features`) and `SpeakerEmbedder` (one input `[1, T, 80]`, first output; `OnnxSpeakerEmbeddingEngine` picks `OutputMetadata.Keys.First()`).
+TitaNet differs in four things:
+
+1. **Front end.** The NeMo log-mel (pre-emphasis without DC removal, *symmetric* Hann 400 in a 512 FFT, centre padding, Slaney mel, `ln(x + 2^-24)`, per-feature mean / unbiased std normalisation over the valid frames) is **not** the Kaldi fbank, but the repo already has
+   almost all of it: `SpeechLib.Providers/Nemotron/NemotronStreamingMel.cs` (287 lines, internal) is the same NeMo mel without the normalisation (its header says: pre-emphasis with a carried sample, 256-sample overlap, symmetric Hann, 512-point power spectrum, Slaney filterbank, `ln(x + 2^-24)`),
+   with a float32 KISS FFT (`DlibKissRealFft`, 216 lines) and `CreateMelFilterbank` = librosa's `htk=False, norm='slaney'`. One call of `Process` over a whole probe (zero overlap and the 56-zero tail of "faithful mode" are exactly NeMo's constant zero padding; it returns `(N - 144) / 160 + 1 >= N / 160` frames, TitaNet wants the first `N / 160`) followed by
+   about 15 lines of per-feature normalisation and a transpose to `[80, T]` is the NeMo front end. Checked two ways: a numpy emulation of that framing against the numpy port gives a maximum feature difference of 1.3e-6, and the C# code itself (the two source files linked into `tools/SpeakerIdBench`, `HybridBench.NemoMel`) runs inside the benchmark below
+   (0.3 to 2.0 ms per probe on one core, about as much as `KaldiFbank`). So the reusable part is made visible to `SpeechLib.Diarization` with `InternalsVisibleTo` (or a public wrapper): **no new FFT, no new mel code**. A standalone `NemoMel` class modelled on `KaldiFbank` would be about 110 lines instead.
+2. **Graph interface.** Two inputs, `audio_signal` float `[1, 80, T]` (channels first) and `length` int64 `[1]`; two outputs, `logits` (the classifier, 16681 floats) and `embs` (the embedding). The engine must take the output by name (`embs`), not `Keys.First()` (that would silently return the classifier: 16681 floats, which `Finish` would
+   reject only because of the length check), and run only `embs` (ORT then skips the classifier). About 40 lines: a `SpeakerFeatureKind.NeMo` value, the `speaker_model.json` value `"nemo"`, an engine variant.
+3. **Dimension and id**: 192, id from the folder / json; the DB already stores `ModelId` with every vector (vectors of different ids are never compared), so a second model needs no migration.
+4. **Tests**: parity of features and vectors against the reference files of `F:\nemotron-speech\speaker-id\titanet\reference` (cosine >= 0.999 asked; the Python numbers agree with NeMo's own featurizer to 0.99999988).
+
+Total new code for TitaNet alone: roughly 60 to 80 lines plus tests, **half a day**, because the mel exists. For the hybrid of section 13 the front ends can even live inside the ONNX graph (no C# front end at all), at the price of a graph that is only valid for batch 1.
+
+
+### 12.8 Thresholds per model (same form as section 11.5, 3 s probes of the channel's exclusive speech)
+
+Scores are not comparable between models (TitaNet-large's same-person and impostor cosines are both lower than CAM++'s), so each model gets its own rule. The rule is the
+DEV fit T(L) = a + b log10(L) of 12.4 (`a` and `b` for 3 s, 1 % target, clean + 10 dB impostors pooled), moved up a little on purpose, as in section 11.5, so that the
+harder case (ru, one enrolment clip) is not above about 1.4 % strangers named. Candidate rules were evaluated on TEST (`rule_*.json`); the chosen one is in bold.
+
+| model | DEV fit en (1 % / 0.5 %) | DEV fit ru (1 % / 0.5 %) | **recommended accept rule** | T at L = 20 / 50 / 100 / 300 | suggest rule | TEST, ru clean: strangers named | TEST, en clean: strangers named |
+|---|---|---|---|---|---|---|---|
+| CAM++ (section 11.5) | 0.435 + 0.066 log10 L / 0.461 + 0.063 | 0.480 + 0.057 / 0.500 + 0.057 | **0.48 + 0.06 log10 L** | 0.558 / 0.582 / 0.600 / 0.629 | T - 0.055 | 1.05 to 1.37 % | 0.30 to 0.37 % |
+| TitaNet-small | 0.423 + 0.069 / 0.442 + 0.071 | 0.459 + 0.066 / 0.485 + 0.063 | **0.47 + 0.066 log10 L** | 0.556 / 0.582 / 0.602 / 0.633 | T - 0.055 | 1.08 to 1.35 % | 0.39 to 0.48 % |
+| TitaNet-large | 0.382 + 0.070 / 0.406 + 0.069 | 0.454 + 0.063 / 0.486 + 0.056 | **0.45 + 0.065 log10 L** | 0.535 / 0.560 / 0.580 / 0.611 | T - 0.055 | 1.03 to 1.34 % | 0.18 to 0.23 % |
+| CAM++ + TitaNet-small (fusion = the hybrid of section 13) | 0.411 + 0.059 / 0.430 + 0.059 | 0.444 + 0.062 / 0.475 + 0.055 | **0.455 + 0.062 log10 L** | 0.536 / 0.560 / 0.579 / 0.609 | T - 0.05 | 1.02 to 1.20 % | 0.21 to 0.30 % |
+
+Suggest offsets measured on DEV (T_accept minus the threshold that 5 % of strangers reach, 3 s, clean, mean over L = 20 to 300 / range): CAM++ 0.051 (0.042 to 0.060 en, 0.046 to 0.058 ru), TitaNet-small 0.055 to 0.059, TitaNet-large 0.056 to 0.057,
+fusion 0.048 to 0.049; with it 3.8 to 4.2 % of strangers get a "Maybe Anna?" question (as for CAM++, 3.9 to 4.0 %). The DEV fits for 2 s and 5 s probes are in the rule table of 12.4 (`titanet_tables.md`); 5 s and 2 s rules were not evaluated on TEST.
+
+**What the recommended rules give on TEST (3 s; right-name % / strangers named %; clean | 10 dB)**
+
+| model | lang | L = 20 | L = 50 | L = 100 | L = 300 |
+|---|---|---|---|---|---|
+| CAM++ | en | 95.1 / 0.35 \| 82.4 / 0.21 | 92.3 / 0.35 \| 78.3 / 0.21 | 90.4 / 0.37 \| 73.5 / 0.20 | 86.9 / 0.30 \| 60.8 / 0.23 |
+| CAM++ | ru | 89.4 / 1.05 \| 72.3 / 0.37 | 87.4 / 1.22 \| 65.6 / 0.36 | 83.9 / 1.37 \| 59.5 / 0.41 | 78.0 / 1.33 \| 50.4 / 0.30 |
+| TitaNet-small | en | 92.4 / 0.48 \| 73.6 / 0.10 | 89.3 / 0.44 \| 63.1 / 0.10 | 87.4 / 0.46 \| 56.1 / 0.12 | 83.2 / 0.39 \| 41.9 / 0.14 |
+| TitaNet-small | ru | 90.0 / 1.14 \| 64.7 / 0.27 | 88.0 / 1.16 \| 58.1 / 0.26 | 85.2 / 1.35 \| 52.4 / 0.24 | 78.2 / 1.08 \| 39.8 / 0.16 |
+| TitaNet-large | en | 89.2 / 0.19 \| 70.5 / 0.11 | 85.6 / 0.23 \| 65.4 / 0.11 | 81.1 / 0.19 \| 58.7 / 0.09 | 73.7 / 0.18 \| 48.0 / 0.12 |
+| TitaNet-large | ru | 86.3 / 1.03 \| 69.7 / 0.73 | 83.9 / 1.17 \| 64.1 / 0.66 | 80.7 / 1.34 \| 59.6 / 0.61 | 74.8 / 1.06 \| 50.1 / 0.69 |
+| CAM++ + TitaNet-small | en | 96.1 / 0.28 \| 86.4 / 0.10 | 94.8 / 0.25 \| 81.4 / 0.10 | 93.7 / 0.21 \| 73.4 / 0.12 | 89.7 / 0.30 \| 61.1 / 0.10 |
+| CAM++ + TitaNet-small | ru | 91.7 / 1.05 \| 74.9 / 0.30 | 90.6 / 1.02 \| 70.0 / 0.23 | 88.9 / 1.20 \| 65.2 / 0.13 | 83.0 / 1.18 \| 51.6 / 0.11 |
+
+(The fusion rule above is the 0.455 one; with its own DEV fit (a = 0.444) the ru right-names are 0.8 to 2.3 points higher at 1.5 to 1.9 % strangers named; the recommended rules are deliberately
+stricter, like section 11.5, because Common Voice has one session per person and real same-person scores will be lower.)
+
+**Duplicate voice and "same name, different voice"** (`dedupe_big.py`, the people of the large-library study, thresholds picked on DEV, TEST numbers). Duplicate: the same person enrolled twice from DISJOINT speech (A = the enrolment vector, ru the centroid of 3 clips (12 to 15 s), en one clip (3 to 5 s); B = the mean of the person's 5 s windows from other clips, 5 to 10 s);
+T_dup = smallest 0.01 step that flags at most 0.1 % of different-person pairs on DEV. Question: a 3 s probe assigned by the user to an existing person; T_q = 1st percentile of the DEV same-person scores (1 % of correct assignments raise a needless question).
+
+| model | enrolment | T_dup | duplicates caught (TEST) | different people flagged (TEST) | T_q | correct assignment raises the question | a random other person raises it |
+|---|---|---|---|---|---|---|---|
+| CAM++ | ru, centroid of 3 clips | 0.59 | 99.0 % | 0.11 % | 0.582 | 1.8 % | 100.0 % |
+| CAM++ | en, one clip | 0.54 | 96.6 % | 0.12 % | 0.335 | 0.6 % | 96.4 % |
+| TitaNet-small | ru | 0.58 | 98.7 % | 0.10 % | 0.521 | 1.8 % | 99.1 % |
+| TitaNet-small | en | 0.51 | 96.6 % | 0.22 % | 0.388 | 1.0 % | 98.8 % |
+| TitaNet-large | ru | 0.56 | 99.0 % | 0.08 % | 0.498 | 1.4 % | 100.0 % |
+| TitaNet-large | en | 0.48 | 96.2 % | 0.15 % | 0.293 | 0.6 % | 97.7 % |
+| **CAM++ + TitaNet-small** | ru | **0.57** | 99.0 % | 0.10 % | **0.575** | 1.8 % | 100.0 % |
+| **CAM++ + TitaNet-small** | en | **0.50** | 97.9 % | 0.15 % | **0.379** | 0.7 % | 98.4 % |
+
+Use the ru row (vectors of at least 10 s of speech: the enrolment length section 11 recommends); the en row is for one-clip vectors, and a one-clip vector is a weaker duplicate test. These measured values replace the
+"derived, not measured" 0.45 of section 7 for CAM++ (it was far below the measured 0.58 for a long enrolment) and 0.60 for the duplicate threshold (0.59 measured on DEV for 15 s centroids; the old value stays valid). Because
+Common Voice is one session per person, real same-person scores are lower: a margin of 0.10 below T_q still lets a wrong person raise the question in 95 to 99 % (ru, TitaNet-small / -large / CAM++ / fusion: 95.4 / 97.0 / 98.5 / 99.0 %)
+while a correct assignment raises it 0.8 to 1.1 % (measured, same-session data: the real rate across sessions is **unmeasured**).
+
+
+### 12.9 What was not measured
+
+- Cross-session / cross-device identification (Common Voice has one session per person): every right-name rate here is an upper bound, and whether the +3 to +8 points of the fusion survive a change of room and microphone is **unknown**; the TitaNet models were trained with
+  noise and RIR augmentation (their configs, especially small: impulse responses), CAM++ with its own, which could favour either.
+- Real meetings (overlap, far field), phones (CPU, RAM, battery, ORT mobile builds: the in-graph STFT variant needs the STFT op, the Conv variant does not), resident memory of two networks.
+- The sherpa-onnx exports against the NVIDIA checkpoints (needs the pickle: refused); VoxCeleb1-O EER of the exports; `nemo_en_speakerverification_speakernet.onnx`; INT8 / fp16 versions of any of the three networks.
+- A fusion weight other than 0.5, score normalisation before averaging, s-norm with a TitaNet cohort, margin rules for the fusion (section 11's other mitigations were not repeated for TitaNet).
+- Libraries of 1000 for ru, and the 5 s / 2 s threshold rules of the TitaNet models on TEST.
+- Live-diarizer conversations with the fusion (conv_ident ran for the three single models: their 4-person channels are too easy to separate them, so a fusion run would not have shown anything).
+- TitaNet-large and TitaNet-small in C# end to end (the cost numbers use the Python numpy front end for TitaNet-large; the C# mel exists in the repo and was measured for TitaNet-small).
+- Legal read of the training-data provenance (VoxCeleb research-only audio, LDC corpora) of any model; whether CC-BY-4.0 / Apache-2.0 attribution is satisfied by the about screen text proposed in `NOTICE.md`.
+
+### 12.10 Reproduction (everything heavy in `F:\nemotron-speech\speaker-id\titanet\`)
+
+```
+# models: sherpa-onnx release speaker-recongition-models -> titanet\models (sha256 in 12.2); reference parity wavs: titanet\reference
+python -I tools/SpeakerIdBench/titanet_parity.py --features F:/.../titanet/ref/features.py    # front end vs NVIDIA's FilterbankFeatures (features.py from GitHub, text only)
+python -I tools/SpeakerIdBench/titanet_reference.py                                          # wavs + expected vectors for a C# parity test
+SPKID_EMB=F:/.../titanet/emb_spike python -I tools/SpeakerIdBench/embed_clips.py --models titanet_large
+SPKID_EMB=... python -I eval_verification.py|eval_ident.py [--snr 10]|op_curve.py [--snr 10]|dedupe_curve.py|conv_ident.py --no-b --models campplus_zh_en_adv,titanet_small,titanet_large
+tools/SpeakerIdBench/run_when_free.sh <lock> <done> -- tools/SpeakerIdBench/embed_shards.sh titanet_large F:/.../titanet/emb/titanet_large 4   # embed_big.py in 4 shards, pauses while the CPU lock exists
+python -I make_fused_emb.py --a F:/.../big/emb --b F:/.../titanet/emb/titanet_small --out F:/.../titanet/emb/fuse_campplus_titanet_small
+python -I large_library.py --emb-dir <dir> --out <results.json> [--check-rules 'a,b;a,b']   # section 11 analyses for one embedding set
+python -I dedupe_big.py --emb-dir <dir> --label <name> --out <json>                          # duplicate / "same name, different voice" thresholds
+python -I titanet_tables.py F:/.../titanet/results > titanet_tables.md                       # every table of this section
+python -I bench_cost.py --wav ... --models campplus_zh_en_adv,titanet_small,titanet_large      # ms per probe, Python ORT
+```

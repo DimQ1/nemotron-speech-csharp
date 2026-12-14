@@ -72,7 +72,9 @@ def main():
             T_q=round(t_q, 3),
             question={s: dict(same_question=round(100 * float(np.mean(sq < t_q)), 1), other_best_question=round(100 * float(np.mean(dq < t_q)), 1),
                               other_random_question=round(100 * float(np.mean(rq < t_q)), 1))
-                      for s, sq, dq, rq in (("dev", sq_d, dq_d, rq_d), ("test", sq_t, dq_t, rq_t))})
+                      for s, sq, dq, rq in (("dev", sq_d, dq_d, rq_d), ("test", sq_t, dq_t, rq_t))},
+            question_margin=dict(T=round(t_q - 0.10, 3), same_question=round(100 * float(np.mean(sq_t < t_q - 0.10)), 1), other_random_question=round(100 * float(np.mean(rq_t < t_q - 0.10)), 1),
+                                 other_best_question=round(100 * float(np.mean(dq_t < t_q - 0.10)), 1)))
         print(a.label, lang, json.dumps(res[lang]), flush=True)
     if a.out: json.dump(res, open(a.out, "w"), indent=1)
 
