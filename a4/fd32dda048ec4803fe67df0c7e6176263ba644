@@ -1,0 +1,31 @@
+tools/SpeakerIdBench/build_hybrid.py
+  s_94617e18fc90e6::t_8a78be26985238 1-292
+tools/SpeakerIdBench/embed_big.py
+  s_94617e18fc90e6::t_130a128fd4d0fd 68
+tools/SpeakerIdBench/embed_shards.sh
+  s_94617e18fc90e6::t_d1248dd749f8d4 1-11
+tools/SpeakerIdBench/run_when_free.sh
+  s_94617e18fc90e6::t_2e726f95dbd421 1-14
+tools/SpeakerIdBench/spkid_common.py
+  s_94617e18fc90e6::t_b925ca95ac229d 75-76
+tools/SpeakerIdBench/titanet_tables.py
+  s_94617e18fc90e6::t_458ee3873fd7bf 1-99
+tools/SpeakerIdBench/verify_hybrid.py
+  s_94617e18fc90e6::t_8b1c5d16fc4b0d 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a4fd32dda048ec4803fe67df0c7e6176263ba644",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
