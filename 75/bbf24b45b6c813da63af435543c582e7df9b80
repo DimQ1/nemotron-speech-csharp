@@ -1,0 +1,61 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/SpeakerCompute.json
+  s_94617e18fc90e6::t_75985e806f8958 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/SpeakerCompute.json
+  s_94617e18fc90e6::t_dd9233b9d25948 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/SpeakerCompute.json
+  s_94617e18fc90e6::t_47a45d7879dff2 12-13,21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/SpeakerCompute.json
+  s_94617e18fc90e6::t_01b376d323d446 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/SpeakerCompute.json
+  s_94617e18fc90e6::t_9e22a0270a4381 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/SpeakerCompute.json
+  s_94617e18fc90e6::t_97ea96a4de36cf 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/SpeakerCompute.json
+  s_94617e18fc90e6::t_a9e743904b9f7e 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/SpeakerCompute.json
+  s_94617e18fc90e6::t_9b6f9705997b91 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/SpeakerCompute.json
+  s_94617e18fc90e6::t_c3684f1fde0bbe 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/SpeakerCompute.json
+  s_94617e18fc90e6::t_d000394f61e931 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/SpeakerCompute.json
+  s_94617e18fc90e6::t_404e115da4795f 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/SpeakerCompute.json
+  s_94617e18fc90e6::t_b88d497e6f4e61 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/SpeakerCompute.json
+  s_94617e18fc90e6::t_1f915e49131bff 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/SpeakerCompute.json
+  s_94617e18fc90e6::t_e4486935507a15 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/SpeakerCompute.json
+  s_94617e18fc90e6::t_0703fe62c2d437 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/SpeakerCompute.json
+  s_94617e18fc90e6::t_1bd20aa6f01e28 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/DiarizeJobWorker.cs
+  s_94617e18fc90e6::t_f89d34cca28f0a 64,66-99,126-128,147-148
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Settings/SpeakerComputeReport.cs
+  s_94617e18fc90e6::t_40c88d7eff4d59 31-32,49-78
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceEmbedderFactory.cs
+  s_94617e18fc90e6::t_2e74622f9e0637 3,12-13,15-29,53,58,60,68-69,73-76
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceService.cs
+  s_94617e18fc90e6::t_32f1c687dccbdc 20
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/JobsServiceCollectionExtensions.cs
+  s_94617e18fc90e6::t_e96e770bd055b4 44-46,63-64
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Voices/SpeakerComputeSettingsTests.cs
+  s_94617e18fc90e6::t_1b75cc4fd3d84e 119-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75bbf24b45b6c813da63af435543c582e7df9b80",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
