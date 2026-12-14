@@ -280,6 +280,23 @@
                 <ComboBox x:Name="ThreadsCombo" Grid.Column="2" MinHeight="44" MinWidth="112" VerticalAlignment="Center"
                           AutomationProperties.Name="{l:Tr Key=History.Settings.ThreadsName}" SelectionChanged="Threads_SelectionChanged" />
               </Grid>
+              <Border x:Name="SpeakerComputeDivider" Style="{StaticResource RowDividerStyle}" Visibility="Collapsed" />
+              <Grid x:Name="SpeakerComputeRow" Style="{StaticResource RowGridStyle}" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE9F5;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:Tr Key=SpeakerCompute.Row.Title}" TextWrapping="Wrap" />
+                  <TextBlock Text="{l:Tr Key=SpeakerCompute.Row.Detail}" Style="{StaticResource HistorySecondaryStyle}" />
+                  <TextBlock x:Name="SpeakerComputeStatus" Style="{StaticResource HistorySecondaryStyle}" />
+                  <TextBlock x:Name="SpeakerComputeWaiting" Style="{StaticResource HistorySecondaryStyle}" Visibility="Collapsed" />
+                </StackPanel>
+                <ComboBox x:Name="SpeakerComputeCombo" Grid.Column="2" MinHeight="44" MinWidth="170" VerticalAlignment="Center"
+                          AutomationProperties.Name="{l:Tr Key=SpeakerCompute.Row.Title}" SelectionChanged="SpeakerCompute_SelectionChanged" />
+              </Grid>
             </StackPanel>
           </Border>
         </StackPanel>

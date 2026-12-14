@@ -2,6 +2,8 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Localization;
+using VoiceType.Uno.Presentation.SettingsUi;
+using VoiceType.Uno.Services;
 using VoiceType.Uno.Voices;
 using VirtualKey = Windows.System.VirtualKey;
 
@@ -99,11 +101,64 @@ public sealed partial class HistorySettingsPage : Page
                 : modelInstalled ? Loc.T("History.Settings.LiveLabelsDetail") : Loc.T("History.Settings.LiveLabelsNeedsModel");
             RediarizeSwitch.IsOn = h.Speakers.RediarizeAfterLive;
             LoadVoices(h);
+            _ = LoadSpeakerComputeAsync();
         }
         finally
         {
             _loading = false;
         }
+    }
+
+    // ── Compute of speaker detection and voices (cpu / auto / webgpu) ─────────────
+
+    private static readonly IReadOnlyList<SettingsOption> SpeakerComputeChoices = SettingsText.SpeakerComputeOptions;
+
+    private async Task LoadSpeakerComputeAsync()
+    {
+        // Offered only where the graphics card can work: a desktop with a discrete adapter (never Android / iOS).
+        var available = SettingsText.SpeakerComputeAvailable(OperatingSystem.IsAndroid() || OperatingSystem.IsIOS(), await SpeakerComputeSupport.AvailableAsync());
+        SpeakerComputeRow.Visibility = SpeakerComputeDivider.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        if (!available)
+            return;
+        var applier = SettingsApplier.Instance;
+        var current = applier.PendingSpeakerCompute ?? SettingsText.NormalizeSpeakerCompute(HistoryServices.HistorySettings.Speakers.Compute);
+        var wasLoading = _loading;
+        _loading = true;
+        try
+        {
+            Fill(SpeakerComputeCombo, SpeakerComputeChoices.Select(o => o.Title), Math.Max(0, SpeakerComputeChoices.ToList().FindIndex(o => o.Value == current)));
+        }
+        finally
+        {
+            _loading = wasLoading;
+        }
+        SpeakerComputeWaiting.Text = SettingsText.WaitingForStopCaption;
+        SpeakerComputeWaiting.Visibility = applier.HasPending ? Visibility.Visible : Visibility.Collapsed;
+        ShowSpeakerComputeStatus();
+        SpeakerComputeReport.Changed -= OnSpeakerComputeReport;
+        SpeakerComputeReport.Changed += OnSpeakerComputeReport;
+        Unloaded -= OnSpeakerComputeUnloaded;
+        Unloaded += OnSpeakerComputeUnloaded;
+    }
+
+    private void OnSpeakerComputeReport() => DispatcherQueue?.TryEnqueue(ShowSpeakerComputeStatus);
+
+    private void OnSpeakerComputeUnloaded(object sender, RoutedEventArgs e) => SpeakerComputeReport.Changed -= OnSpeakerComputeReport;
+
+    private void ShowSpeakerComputeStatus()
+    {
+        SpeakerComputeStatus.Text = SpeakerComputeReport.Line();
+        SpeakerComputeStatus.Visibility = SpeakerComputeStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void SpeakerCompute_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || SpeakerComputeCombo.SelectedIndex < 0)
+            return;
+        var value = SpeakerComputeChoices[SpeakerComputeCombo.SelectedIndex].Value;
+        // Same path as the speech compute: applied at once, or held until Stop while a recording runs.
+        await SettingsApplier.Instance.ChangeAsync(s => s.History.Speakers.Compute = value);
+        SpeakerComputeWaiting.Visibility = SettingsApplier.Instance.HasPending ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ── Voices (opt-in voice library) ───────────────────────────────────────
