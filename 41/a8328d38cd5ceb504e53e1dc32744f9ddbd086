@@ -1,0 +1,61 @@
+libraries/SpeechLib/src/SpeechLib.Diarization/DiarizationModel.cs
+  s_94617e18fc90e6::t_3e98a5954a0f00 1-2,14-15,17-22,33,36-49,55-58,67-77,79-80,84-149,156-196,203,240-243
+libraries/SpeechLib/src/SpeechLib.Diarization/DiarizationModelLocator.cs
+  s_94617e18fc90e6::t_0b5ddcfaad89e1 113-148
+libraries/SpeechLib/src/SpeechLib.Diarization/DiarizationModelOptions.cs
+  s_94617e18fc90e6::t_1ba59bfbe69447 25-30,34-39
+libraries/SpeechLib/src/SpeechLib.Diarization/DiarizationProvider.cs
+  s_94617e18fc90e6::t_81ab8063b22df7 1-40
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerEmbedder.cs
+  s_94617e18fc90e6::t_ca77a046ad4e53 53,58,60,70,75,78-81,84-85,118,160-161,173-174,225-226
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerEmbedderProvider.cs
+  s_94617e18fc90e6::t_0311b90987a79b 1-12
+libraries/SpeechLib/src/SpeechLib.Diarization/OnnxEngine.cs
+  s_94617e18fc90e6::t_0f3f0223fbc9e3 48-49,54
+libraries/SpeechLib/src/SpeechLib.Diarization/WebGpuGuard.cs
+  s_94617e18fc90e6::t_b2d190a9ba4682 7-9,11,31,40-42,50-51,53,55,76-79,87-89,91,94-98,103,105,108-109,114-115,126-187
+libraries/SpeechLib/src/SpeechLib.Providers/InternalsVisibleTo.cs
+  s_94617e18fc90e6::t_38433b417c590d 7
+libraries/SpeechLib/src/SpeechLib.Providers/Nemotron/NemotronRnntEngine.cs
+  s_94617e18fc90e6::t_452dcce1c78ede 338-342,354,416
+libraries/SpeechLib/src/SpeechLib.Providers/Nemotron/NemotronSessions.cs
+  s_94617e18fc90e6::t_9e90f3822715c7 143
+libraries/SpeechLib/src/SpeechLib.Providers/Nemotron/WebGpuCrashMarker.cs
+  s_94617e18fc90e6::t_6251f4a9edf602 54,105,114,116-117
+libraries/SpeechLib/src/SpeechLib.Providers/Nemotron/WebGpuProcessGate.cs
+  s_94617e18fc90e6::t_c6caaa4f6dd313 20,23-25,29-33,37,64-69,74-83,99-106,108,112-113,115,126,129-134,137,141,143-147,149,152,156
+libraries/SpeechLib/src/SpeechLib.Providers/Nemotron/WebGpuScheduler.cs
+  s_94617e18fc90e6::t_794833cf8a9141 1-135
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Support/FakeGpu.cs
+  s_94617e18fc90e6::t_e020b6a4081b40 1-65
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_DiarizationWebGpuTests.cs
+  s_94617e18fc90e6::t_e1619215ea373d 1-363
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_SpeakerEmbedderEngineTests.cs
+  s_94617e18fc90e6::t_ed3d72163bc7a2 23,105
+libraries/SpeechLib/tests/SpeechLib.Nemotron.Tests/Unit_WebGpuSchedulerTests.cs
+  s_94617e18fc90e6::t_cd3366aa4b4384 1-188
+tools/WebGpuShare/Program.cs
+  s_94617e18fc90e6::t_9f3caa404d240b 1-195
+tools/WebGpuShare/WebGpuShare.csproj
+  s_94617e18fc90e6::t_e909d62baefea1 1-21
+tools/WebGpuShare/Worker.cs
+  s_94617e18fc90e6::t_d2ee0a04d16102 1-221
+tools/WebGpuShare/run-share.ps1
+  s_94617e18fc90e6::t_169b0e3096cbe5 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "41a8328d38cd5ceb504e53e1dc32744f9ddbd086",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
