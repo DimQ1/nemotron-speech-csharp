@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace SpeechLib.Diarization;
 
 /// <summary>Window of <see cref="KaldiFbank"/>: 3D-Speaker uses Povey, WeSpeaker Hamming.</summary>
@@ -29,17 +27,16 @@ public sealed class KaldiFbank
     /// <summary>Samples between frame starts (10 ms).</summary>
     public const int ShiftSamples = 160;
 
-    private const int Fft = 512;
+    private const int Fft = Fft512.Size;
     private const float Eps = 1.1920929e-07f;
 
     private readonly float[] _window = new float[FrameSamples];
     private readonly float[][] _mel = new float[Bins][];   // sparse: [bin] -> weights over FFT bins starting at _melStart[bin]
     private readonly int[] _melStart = new int[Bins];
     private readonly float _scale;
-    private readonly Complex[] _twiddle = new Complex[Fft / 2];
-    private readonly Complex[] _buffer = new Complex[Fft];
-    private readonly float[] _frame = new float[FrameSamples];
-    private readonly float[] _power = new float[Fft / 2];
+    private readonly Fft512 _fft = new();
+    private readonly float[] _frame = new float[Fft];   // 400 samples, then zeros up to the FFT size
+    private readonly float[] _power = new float[Fft512.Bins];
 
     /// <param name="window">Window function.</param>
     /// <param name="sampleScale">Multiplier of the input samples: 1 for [-1, 1] floats (3D-Speaker), 32768 for WeSpeaker's int16 range.</param>
@@ -53,9 +50,6 @@ public sealed class KaldiFbank
                 ? (float)(0.54 - 0.46 * Math.Cos(a))
                 : (float)Math.Pow(0.5 - 0.5 * Math.Cos(a), 0.85);
         }
-        for (int k = 0; k < Fft / 2; k++)
-            _twiddle[k] = Complex.FromPolarCoordinates(1, -2 * Math.PI * k / Fft);
-
         static double MelOf(double f) => 1127.0 * Math.Log(1.0 + f / 700.0);
         double melLow = MelOf(20.0), melHigh = MelOf(8000.0), delta = (melHigh - melLow) / (Bins + 1), binWidth = 16000.0 / Fft;
         for (int b = 0; b < Bins; b++)
@@ -97,15 +91,12 @@ public sealed class KaldiFbank
                 frame[i] = src[i] * _scale;
                 mean += frame[i];
             }
-            mean /= FrameSamples;
-            for (int i = 0; i < FrameSamples; i++) frame[i] -= (float)mean;
+            float meanF = (float)(mean / FrameSamples);
+            for (int i = 0; i < FrameSamples; i++) frame[i] -= meanF;
             for (int i = FrameSamples - 1; i > 0; i--) frame[i] -= 0.97f * frame[i - 1];
             frame[0] -= 0.97f * frame[0];
-
-            for (int i = 0; i < Fft; i++) _buffer[i] = i < FrameSamples ? frame[i] * _window[i] : Complex.Zero;
-            FftInPlace(_buffer);
-            for (int i = 0; i < Fft / 2; i++)
-                _power[i] = (float)(_buffer[i].Real * _buffer[i].Real + _buffer[i].Imaginary * _buffer[i].Imaginary);
+            for (int i = 0; i < FrameSamples; i++) frame[i] *= _window[i];   // frame[400..511] stay zero
+            _fft.Power(frame, _power);
 
             int row = t * Bins;
             for (int b = 0; b < Bins; b++)
@@ -129,31 +120,5 @@ public sealed class KaldiFbank
             }
         }
         return feats;
-    }
-
-    private void FftInPlace(Complex[] a)
-    {
-        int n = a.Length;
-        for (int i = 1, j = 0; i < n; i++)
-        {
-            int bit = n >> 1;
-            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
-            j ^= bit;
-            if (i < j) (a[i], a[j]) = (a[j], a[i]);
-        }
-        for (int len = 2; len <= n; len <<= 1)
-        {
-            int half = len / 2, step = n / len;
-            for (int i = 0; i < n; i += len)
-            {
-                for (int k = 0; k < half; k++)
-                {
-                    var u = a[i + k];
-                    var v = a[i + k + half] * _twiddle[k * step];
-                    a[i + k] = u + v;
-                    a[i + k + half] = u - v;
-                }
-            }
-        }
     }
 }

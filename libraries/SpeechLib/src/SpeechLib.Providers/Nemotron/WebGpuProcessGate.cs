@@ -22,11 +22,45 @@ internal sealed class WebGpuProcessGate
     private readonly object _sync = new();
     private bool _held;
     private string? _failure;
+    private bool _primaryInterest;
 
     /// <summary>True while a <see cref="Lease"/> is out.</summary>
     public bool IsHeld
     {
         get { lock (_sync) return _held; }
+    }
+
+    /// <summary>True once the ASR encoder asked for WebGPU in this process (<see cref="DeclarePrimaryInterest"/>).</summary>
+    public bool HasPrimaryInterest
+    {
+        get { lock (_sync) return _primaryInterest; }
+    }
+
+    /// <summary>
+    /// The ASR encoder (the primary user) asked for WebGPU: from now on a <b>secondary</b> user (the speaker-embedding model) is
+    /// refused, whether or not the encoder got the gate, so that the ASR can never lose its GPU to a helper that started first.
+    /// </summary>
+    public void DeclarePrimaryInterest()
+    {
+        lock (_sync)
+            _primaryInterest = true;
+    }
+
+    /// <summary>
+    /// Takes the gate for a secondary user (speaker embeddings): refused while the gate is held or closed, and for the rest of the
+    /// process once the ASR asked for WebGPU. A secondary lease is held only as long as its owner uses the GPU.
+    /// </summary>
+    public Lease? TryAcquireSecondary(out string? refusal)
+    {
+        lock (_sync)
+        {
+            if (_primaryInterest)
+            {
+                refusal = "the speech recognizer asked for WebGPU in this process and keeps priority";
+                return null;
+            }
+        }
+        return TryAcquire(out refusal);
     }
 
     /// <summary>Takes the gate, or says why it is closed.</summary>

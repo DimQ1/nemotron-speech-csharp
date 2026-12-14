@@ -97,4 +97,48 @@ public sealed class Unit_WebGpuProcessGateTests
     {
         Assert.Same(WebGpuProcessGate.Shared, WebGpuProcessGate.Shared);
     }
+
+    // ── secondary users (speaker embeddings): the ASR encoder keeps priority ───────────────────
+
+    [Fact]
+    public void TryAcquireSecondary_ShouldGiveTheGateWhenNobodyAskedFor_ItAndRefuseWhileHeld()
+    {
+        var gate = new WebGpuProcessGate();
+
+        var first = gate.TryAcquireSecondary(out var refusal);
+        var second = gate.TryAcquireSecondary(out var refusalOfSecond);
+
+        Assert.NotNull(first);
+        Assert.Null(refusal);
+        Assert.Null(second);
+        Assert.Contains("already uses WebGPU", refusalOfSecond);
+        first!.Dispose();
+        Assert.NotNull(gate.TryAcquireSecondary(out _));
+    }
+
+    [Fact]
+    public void DeclarePrimaryInterest_ShouldRefuseSecondaryUsersForTheRestOfTheProcess_ButNotThePrimaryOne()
+    {
+        var gate = new WebGpuProcessGate();
+        gate.DeclarePrimaryInterest();
+
+        Assert.True(gate.HasPrimaryInterest);
+        Assert.Null(gate.TryAcquireSecondary(out var refusal));
+        Assert.Contains("keeps priority", refusal);
+        Assert.NotNull(gate.TryAcquire(out _));   // the ASR encoder itself still gets it
+    }
+
+    [Fact]
+    public void Decide_ForAWebGpuRequest_ShouldDeclarePrimaryInterest_AndLowPowerAndCpuShouldNot()
+    {
+        var cpu = new WebGpuRig();
+        NemotronProviderPolicy.Decide("cpu", cpu.Services);
+        NemotronProviderPolicy.Decide("webgpu:lp", cpu.Services);
+        Assert.False(cpu.Gate.HasPrimaryInterest);
+
+        var gpu = new WebGpuRig();
+        NemotronProviderPolicy.Decide("webgpu", gpu.Services);
+        Assert.True(gpu.Gate.HasPrimaryInterest);
+        Assert.Null(gpu.Gate.TryAcquireSecondary(out _));
+    }
 }
