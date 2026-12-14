@@ -1,0 +1,45 @@
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/RecognitionService.cs
+  s_94617e18fc90e6::t_014c229939f033 160-161,165
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/E2E_GigaAmPauseTests.cs
+  s_94617e18fc90e6::t_c5a4b60aa13b9f 1-118
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/NemotronAssets.cs
+  s_94617e18fc90e6::t_cb2b3a5345da45 18-23,75-91,147-158
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/RecognitionPipelinesTests.cs
+  s_94617e18fc90e6::t_93dafa9986f23c 2,374-456
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmPauseGate.cs
+  s_94617e18fc90e6::t_3f5572038259a2 11-12,55-56
+libraries/SpeechLib/src/SpeechLib/Audio/VadSpeechRecognizer.cs
+  s_94617e18fc90e6::t_d52724ae438b03 26,54,57-66,86,103-108,130,143,158
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_GatedUtteranceRecognizerTests.cs
+  s_94617e18fc90e6::t_785aab08501b42 1-154
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_VadSpeechRecognizerTests.cs
+  s_94617e18fc90e6::t_21dda4bd0c1e3b 236-275
+tools/WerEval/Program.cs
+  s_94617e18fc90e6::t_433c6e822eef60 190-191
+libraries/SpeechLib/src/SpeechLib/Audio/GatedUtteranceRecognizer.cs
+  s_5613b8c8e85a14::t_795b39a249f755 1-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "40a9a3c49a247985dc65892dda5b9b0e40c9951f",
+  "prompts": {},
+  "sessions": {
+    "s_5613b8c8e85a14": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a16e3e3502d52da72",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
