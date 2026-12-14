@@ -41,7 +41,9 @@ public static class JobsServiceCollectionExtensions
         {
             var settings = sp.GetRequiredService<SettingsStore>();
             // <models root>/diarization first, then the flat root of older versions.
-            return new OnnxDiarizerFactory(() => DiarizationModels.Roots(settings.Current));
+            // The speaker compute setting (cpu / auto / webgpu; phones always cpu) decides the diarizer's provider; the library refuses what cannot run.
+            return new OnnxDiarizerFactory(() => DiarizationModels.Roots(settings.Current),
+                () => settings.Current.History.Speakers.EffectiveCompute(OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
         });
         // One instance for the offline jobs (IDiarizerFactory) and the live speaker labels (ILiveDiarizerFactory).
         services.AddSingleton<IDiarizerFactory>(sp => sp.GetRequiredService<OnnxDiarizerFactory>());
@@ -49,7 +51,24 @@ public static class JobsServiceCollectionExtensions
         services.AddSingleton<IJobExecutor>(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
-            return new DiarizeJob(sp.GetRequiredService<RecordingStore>(), sp.GetRequiredService<IDiarizerFactory>(), () => settings.Current.History);
+            return new DiarizeJob(sp.GetRequiredService<RecordingStore>(), sp.GetRequiredService<IDiarizerFactory>(), () => settings.Current.History,
+                () => sp.GetService<VoiceType.Uno.Voices.VoiceService>());
+        });
+        // Voice library (opt-in): one library file in the data root, the embedder factory over the same model roots, the service.
+        services.AddSingleton(_ => new VoiceType.Uno.Voices.VoiceLibrary(VoiceType.Uno.Voices.VoiceLibrary.FileIn(AppPaths.DataRoot)));
+        services.AddSingleton<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new VoiceType.Uno.Voices.VoiceEmbedderFactory(
+                () => DiarizationModels.Roots(settings.Current), () => settings.Current.History.Speakers.Voices,
+                () => settings.Current.History.Speakers.EffectiveCompute(OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
+        });
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new VoiceType.Uno.Voices.VoiceService(
+                sp.GetRequiredService<VoiceType.Uno.Voices.VoiceLibrary>(), sp.GetRequiredService<RecordingStore>(),
+                sp.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(), () => settings.Current.History.Speakers.Voices);
         });
         services.AddSingleton<IJobExecutor>(sp =>
             new AnalyzeJob(sp.GetRequiredService<RecordingStore>(), () => sp.GetService<SpeechLib.Llm.ILlmHost>()));

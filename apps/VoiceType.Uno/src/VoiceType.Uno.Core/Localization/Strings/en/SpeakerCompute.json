@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Uses the graphics card where it saves the most (large voice models) and the processor otherwise.",
+  "SpeakerCompute.Auto.Title": "Automatic",
+  "SpeakerCompute.Component.Diarizer": "speaker detection",
+  "SpeakerCompute.Component.Voice": "voice recognition",
+  "SpeakerCompute.Cpu.Detail": "Works everywhere. Uses some processor time while recording.",
+  "SpeakerCompute.Cpu.Title": "Processor (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Runs speaker detection and voice recognition on the graphics card to free the processor. Needs a separate graphics card and falls back to the processor when it cannot be used.",
+  "SpeakerCompute.Gpu.Title": "Graphics card (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "the graphics card stopped the app last time",
+  "SpeakerCompute.Reason.Failed": "the graphics card failed once in this session",
+  "SpeakerCompute.Reason.GpuBusy": "the graphics card is in use by speech recognition",
+  "SpeakerCompute.Reason.ModelMissing": "the larger speaker model for the graphics card (about 399 MB) is not installed",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "no separate graphics card was found",
+  "SpeakerCompute.Reason.Unsupported": "phones always use the processor",
+  "SpeakerCompute.Row.Detail": "Where speaker detection and voice recognition run.",
+  "SpeakerCompute.Row.Title": "Compute for speakers and voices",
+  "SpeakerCompute.Status.Cpu": "Running on the processor.",
+  "SpeakerCompute.Status.CpuBecause": "Running on the processor: {0}.",
+  "SpeakerCompute.Status.Gpu": "Running on the graphics card: {0} ({1})."
+}

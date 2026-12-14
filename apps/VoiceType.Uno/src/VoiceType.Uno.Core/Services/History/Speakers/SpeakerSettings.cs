@@ -43,6 +43,34 @@ public sealed class SpeakerSettings
     /// <summary>Live labels are in effect: on, available on this platform, and the model is installed.</summary>
     public bool LiveLabelsActive(bool isPhone, bool modelInstalled) => LiveLabels && LiveLabelsAvailable(isPhone) && modelInstalled;
 
+    /// <summary>The voice library (spike phase 2): remembering voices across recordings. Off by default, local only.</summary>
+    public VoiceLibrarySettings Voices
+    {
+        get => _voices;
+        set => _voices = value ?? new VoiceLibrarySettings();
+    }
+
+    private VoiceLibrarySettings _voices = new();
+
+    /// <summary>The compute used when none is stored: the processor (the graphics card is opt-in, see <see cref="Compute"/>).</summary>
+    public const string DefaultCompute = "cpu";
+
+    /// <summary>
+    /// Where the diarizer and the voice model run: <c>cpu</c>, <c>auto</c> (the graphics card where the measurements say it pays off) or
+    /// <c>webgpu</c> (always try it). Null = <see cref="DefaultCompute"/>. Only a desktop with a discrete adapter honours the graphics card;
+    /// everything else runs on the processor and says why. A change while recording waits for Stop (DeferredSettingsApplier).
+    /// </summary>
+    public string? Compute { get; set; }
+
+    /// <summary>The stored compute as one of <c>cpu</c> / <c>auto</c> / <c>webgpu</c>; phones always get <c>cpu</c>.</summary>
+    public string EffectiveCompute(bool isPhone)
+    {
+        if (isPhone)
+            return "cpu";
+        var value = Compute?.Trim().ToLowerInvariant();
+        return value is "cpu" or "auto" or "webgpu" ? value : DefaultCompute;
+    }
+
     /// <summary>Model threads; 0 = the platform default (<see cref="DesktopThreads"/> / <see cref="PhoneThreads"/>).</summary>
     public int Threads { get; set; }
 
@@ -56,7 +84,30 @@ public sealed class SpeakerSettings
     public int EffectiveThreads(bool isPhone) =>
         Threads > 0 ? Threads : isPhone ? PhoneThreads : DesktopThreads;
 
-    public SpeakerSettings Clone() => (SpeakerSettings)MemberwiseClone();
+    public SpeakerSettings Clone()
+    {
+        var copy = (SpeakerSettings)MemberwiseClone();
+        copy._voices = _voices.Clone();
+        return copy;
+    }
+}
+
+/// <summary>
+/// <c>History.Speakers.Voices</c>: the opt-in voice library. Nothing is computed, stored or matched while <see cref="Enabled"/> is false;
+/// the vectors live only in <c>voices/library.json</c> in the app data folder and never leave the machine.
+/// </summary>
+public sealed class VoiceLibrarySettings
+{
+    /// <summary>The user agreed to remember voices (Settings > History > Speakers > Voices). Off by default.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Show recognised names on the live screen (needs live speaker labels). On once the library is enabled.</summary>
+    public bool LiveNames { get; set; } = true;
+
+    /// <summary>Speaker-embedding model: a <c>SpeakerModelProfile.Id</c>; null = CAM++ (the default), else the first installed one.</summary>
+    public string? ModelId { get; set; }
+
+    public VoiceLibrarySettings Clone() => (VoiceLibrarySettings)MemberwiseClone();
 }
 
 /// <summary>What automatic reprocessing does (<c>Reprocess.Profile</c>).</summary>

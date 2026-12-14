@@ -16,22 +16,26 @@ sys.path.insert(0, str(Path(__file__).parent))
 import spkid_common as S
 from eval_ident import pink_noise
 
-NS = (2, 3, 5); MAXW = 2; SNR = 10.0
+NS = (2, 3, 5); MAXW = 2; SNR = 10.0   # --ns overrides
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--shard", type=int, default=0); ap.add_argument("--shards", type=int, default=1)
     ap.add_argument("--root", default=str(S.ROOT)); ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--model", default="campplus_zh_en_adv", help="a key of spkid_common.MODELS (phase 2: an INT8 file)")
+    ap.add_argument("--emb-dir", default="emb", help="folder under <root>/big that receives the embeddings (default: the fp32 reference set)")
+    ap.add_argument("--ns", default="2,3,5", help="probe lengths in seconds")
     a = ap.parse_args()
+    NS = tuple(int(x) for x in a.ns.split(","))
     big = Path(a.root) / "big"; sel = json.load(open(big / "selected.json"))
-    mod = S.SpeakerModel("campplus_zh_en_adv", a.threads)
-    (big / "emb").mkdir(exist_ok=True)
+    mod = S.SpeakerModel(a.model, a.threads)
+    (big / a.emb_dir).mkdir(exist_ok=True)
     for lang in ("en", "ru"):
-        out = big / "emb" / f"{lang}_s{a.shard}.npz"
+        out = big / a.emb_dir / f"{lang}_s{a.shard}.npz"
         cache = dict(np.load(out)) if out.exists() else {}
         clients = [c for i, c in enumerate(sorted(sel[lang])) if i % a.shards == a.shard]
         done = set()  # clients finished in ANY shard file (other shards may be writing: a half-written file is ignored)
-        for f in (big / "emb").glob(f"{lang}_s*.npz"):
+        for f in (big / a.emb_dir).glob(f"{lang}_s*.npz"):
             try: done |= {k.split("|")[0] for k in np.load(f).files if k.endswith("|enr") or k.endswith("|bad")}
             except Exception: pass
         pending = [c for c in clients if c not in done and f"{c}|enr" not in cache and f"{c}|bad" not in cache]

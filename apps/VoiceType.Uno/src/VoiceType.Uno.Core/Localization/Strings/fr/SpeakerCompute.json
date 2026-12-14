@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "Utilise la carte graphique là où le gain est le plus grand (grands modèles de voix) et le processeur dans les autres cas.",
+  "SpeakerCompute.Auto.Title": "Automatique",
+  "SpeakerCompute.Component.Diarizer": "détection des intervenants",
+  "SpeakerCompute.Component.Voice": "reconnaissance des voix",
+  "SpeakerCompute.Cpu.Detail": "Fonctionne partout. Utilise un peu de temps processeur pendant l'enregistrement.",
+  "SpeakerCompute.Cpu.Title": "Processeur (CPU)",
+  "SpeakerCompute.Gpu.Detail": "Exécute la détection des intervenants et la reconnaissance des voix sur la carte graphique pour libérer le processeur. Nécessite une carte graphique dédiée et revient au processeur si elle est inutilisable.",
+  "SpeakerCompute.Gpu.Title": "Carte graphique (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "la carte graphique a arrêté l'application la dernière fois",
+  "SpeakerCompute.Reason.Failed": "la carte graphique a échoué une fois pendant cette session",
+  "SpeakerCompute.Reason.GpuBusy": "la carte graphique est utilisée par la reconnaissance vocale",
+  "SpeakerCompute.Reason.ModelMissing": "le modèle d'intervenants plus grand pour la carte graphique (environ 399 Mo) n'est pas installé",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "aucune carte graphique dédiée n'a été trouvée",
+  "SpeakerCompute.Reason.Unsupported": "les téléphones utilisent toujours le processeur",
+  "SpeakerCompute.Row.Detail": "Où s'exécutent la détection des intervenants et la reconnaissance des voix.",
+  "SpeakerCompute.Row.Title": "Calcul pour les intervenants et les voix",
+  "SpeakerCompute.Status.Cpu": "Exécution sur le processeur.",
+  "SpeakerCompute.Status.CpuBecause": "Exécution sur le processeur : {0}.",
+  "SpeakerCompute.Status.Gpu": "Exécution sur la carte graphique : {0} ({1})."
+}

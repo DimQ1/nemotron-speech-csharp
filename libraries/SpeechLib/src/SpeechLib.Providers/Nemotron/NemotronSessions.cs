@@ -140,7 +140,7 @@ internal sealed class NemotronSessions : IDisposable
                 _armed = true;
                 try
                 {
-                    Encoder = _services.CreateSession(path, _encoderOptions, true);
+                    Encoder = WebGpuScheduler.Shared.Run(WebGpuPriority.Primary, true, () => _services.CreateSession(path, _encoderOptions, true));
                     _services.Log($"  Nemotron: encoder on WebGPU ({Provider.Adapter}), prediction network and joint on CPU.");
                     if (Provider.Reason is { } ignored)
                         _services.Log($"  Warning: WebGPU request {ignored}.");

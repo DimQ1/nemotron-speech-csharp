@@ -28,6 +28,7 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
     private readonly float[] _ring;
     private readonly Lock _gate = new();
     private readonly Dictionary<int, double> _lastSeconds = [];
+    private readonly long[] _collectedUpTo = new long[SpeakerActivityTimeline.Speakers];
     private long _written;
     private double _lastTick;
     private int _running;
@@ -52,6 +53,12 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
                     _embeddings, new TimeSpan(Interlocked.Read(ref _busyTicks)).TotalSeconds, _skipped, new Dictionary<int, double>(_lastSeconds));
         }
     }
+
+    /// <summary>
+    /// A channel's window was embedded (worker task): the channel, the vector, and the seconds of NEW exclusive speech of that channel
+    /// since the previous round. The voice namer (phase 3) listens; nothing else does.
+    /// </summary>
+    public event Action<int, SpeakerEmbedding, double>? Embedded;
 
     /// <summary>Remembers the last <see cref="RingSeconds"/> of audio (decode thread).</summary>
     public void OnAudio(ReadOnlySpan<float> batch)
@@ -83,7 +90,7 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
         {
             try
             {
-                foreach (var (channel, audio) in jobs)
+                foreach (var (channel, audio, fresh) in jobs)
                 {
                     var sw = Stopwatch.StartNew();
                     var e = _embedder.Embed(audio);
@@ -95,6 +102,7 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
                         _embeddings++;
                         _lastSeconds[channel] = e.Seconds;
                     }
+                    Embedded?.Invoke(channel, e, fresh);
                 }
             }
             catch (Exception)
@@ -108,13 +116,13 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
         });
     }
 
-    private List<(int Channel, float[] Audio)> CollectJobs(SpeakerActivityTimeline timeline)
+    private List<(int Channel, float[] Audio, double Fresh)> CollectJobs(SpeakerActivityTimeline timeline)
     {
         const double lookbackSeconds = RingSeconds - 1;
         long frames = timeline.FrameCount;
         long from = Math.Max(timeline.FirstFrame, frames - (long)(lookbackSeconds / SpeakerActivityTimeline.FrameSeconds));
         var rows = timeline.CopyRange(from, frames);
-        var jobs = new List<(int, float[])>();
+        var jobs = new List<(int, float[], double)>();
         int frameSamples = (int)(_rate * SpeakerActivityTimeline.FrameSeconds);
         for (int k = 0; k < N; k++)
         {
@@ -131,6 +139,19 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
                     if (j != k && rows[o + j] >= Active) { alone = false; break; }
                 if (alone)
                     picked.Add(f);
+            }
+            // New exclusive speech of this channel since the last round (the probe length of the voice namer counts distinct speech).
+            var fresh = 0.0;
+            for (long f = Math.Max(from, _collectedUpTo[k]); f < frames; f++)
+            {
+                int o = (int)((f - from) * N);
+                if (rows[o + k] < Active)
+                    continue;
+                var aloneNow = true;
+                for (int j = 0; j < N; j++)
+                    if (j != k && rows[o + j] >= Active) { aloneNow = false; break; }
+                if (aloneNow)
+                    fresh += SpeakerActivityTimeline.FrameSeconds;
             }
             if (picked.Count * SpeakerActivityTimeline.FrameSeconds < MinSpeechSeconds)
                 continue;
@@ -151,7 +172,8 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
                     }
                 }
             }
-            jobs.Add((k, audio));
+            _collectedUpTo[k] = frames;
+            jobs.Add((k, audio, fresh));
         }
         return jobs;
     }

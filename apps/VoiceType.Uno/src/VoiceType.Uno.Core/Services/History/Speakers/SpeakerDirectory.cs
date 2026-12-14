@@ -235,6 +235,9 @@ public static class SpeakerDirectory
         if (person is null)
             return false;
         person.Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        // A name the user types is theirs: it is no longer "recognised by voice" and an open suggestion for it is answered.
+        person.VoiceAuto = null;
+        manifest.Speakers!.VoiceSuggestions?.RemoveAll(v => v.Person == personId);
         return true;
     }
 

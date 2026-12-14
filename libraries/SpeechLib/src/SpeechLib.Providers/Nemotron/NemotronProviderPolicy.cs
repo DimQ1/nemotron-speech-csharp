@@ -68,6 +68,8 @@ internal static class NemotronProviderPolicy
         if (request.PowerPreference == "low-power")
             return Refuse(requested!, "integrated graphics run Nemotron about 2x slower than the CPU", services);
 
+        services.Gate.DeclarePrimaryInterest(); // the ASR encoder has priority over secondary users of WebGPU (speaker embeddings)
+
         var adapters = services.Adapters;
         if (adapters.UnavailableReason is { } unavailable)
             return Refuse(requested!, unavailable, services);

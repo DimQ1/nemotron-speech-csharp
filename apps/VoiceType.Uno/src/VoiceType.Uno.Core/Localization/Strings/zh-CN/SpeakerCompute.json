@@ -1,0 +1,21 @@
+{
+  "SpeakerCompute.Auto.Detail": "在收益最大时使用显卡（大型声音模型），其他情况使用处理器。",
+  "SpeakerCompute.Auto.Title": "自动",
+  "SpeakerCompute.Component.Diarizer": "说话人检测",
+  "SpeakerCompute.Component.Voice": "声音识别",
+  "SpeakerCompute.Cpu.Detail": "适用于所有设备。录音时会占用一部分处理器时间。",
+  "SpeakerCompute.Cpu.Title": "处理器 (CPU)",
+  "SpeakerCompute.Gpu.Detail": "在显卡上运行说话人检测和声音识别，以释放处理器。需要独立显卡，无法使用时会回退到处理器。",
+  "SpeakerCompute.Gpu.Title": "显卡 (WebGPU)",
+  "SpeakerCompute.Reason.CrashMarker": "上次显卡导致应用停止",
+  "SpeakerCompute.Reason.Failed": "本次会话中显卡已失败过一次",
+  "SpeakerCompute.Reason.GpuBusy": "显卡正被语音识别占用",
+  "SpeakerCompute.Reason.ModelMissing": "未安装适用于显卡的较大说话人模型（约 399 MB）",
+  "SpeakerCompute.Reason.NoDiscreteAdapter": "未找到独立显卡",
+  "SpeakerCompute.Reason.Unsupported": "手机始终使用处理器",
+  "SpeakerCompute.Row.Detail": "说话人检测和声音识别的运行位置。",
+  "SpeakerCompute.Row.Title": "说话人和声音的计算",
+  "SpeakerCompute.Status.Cpu": "正在处理器上运行。",
+  "SpeakerCompute.Status.CpuBecause": "正在处理器上运行：{0}。",
+  "SpeakerCompute.Status.Gpu": "正在显卡上运行：{0}（{1}）。"
+}

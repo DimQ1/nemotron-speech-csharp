@@ -6,6 +6,7 @@
 //            ms per embedding (features and graph separately) on an idle CPU, sequential.
 //   combined --wav conv.wav --asr <parakeet dir> --diar <diarization dir> --model m.onnx --kind ...
 //            [--only asr,diar,embed (any subset)] [--paced] [--diar-threads 4] [--embed-threads 1] [--embed-win 3]
+//            [--embed-folder <model folder> [--embed-ep webgpu]] (the production embedder instead of the spike class)
 //            [--diar-preset low_latency|ncpp_v3_streaming|eco_2s|...] [--diar-nospin] (session.intra_op.allow_spinning=0 on the diarizer)
 //            streaming Parakeet + StreamingDiarizer + one embedding of the last --embed-win seconds per second of audio,
 //            alone (--only) or concurrently; unpaced (throughput) or paced at real time (CPU load, lag).
@@ -120,10 +121,16 @@ static class Combined
                 new DiarizationModelOptions { ModelFolder = a.Req("diar"), Threads = diarThreads, DisableThreadSpinning = a.Has("diar-nospin") },
                 new StreamingDiarizerOptions { Preset = preset })
             : null;
-        SpeakerEmbedder? emb = useEmb ? new SpeakerEmbedder(a.Req("model"), a.Req("kind"), embThreads) : null;
+        // --embed-folder <model folder> runs the PRODUCTION embedder (SpeechLib.Diarization.SpeakerEmbedder: real-FFT fbank, optional
+        // --embed-ep webgpu) instead of the spike class of --model/--kind (phase 1 numbers).
+        SpeakerEmbedder? emb = useEmb && a.Get("embed-folder") is null ? new SpeakerEmbedder(a.Req("model"), a.Req("kind"), embThreads) : null;
+        SpeechLib.Diarization.SpeakerEmbedder? prod = useEmb && a.Get("embed-folder") is { } ef
+            ? SpeechLib.Diarization.SpeakerEmbedder.Load(new SpeechLib.Diarization.SpeakerEmbedderOptions { ModelFolder = ef, Threads = embThreads, ExecutionProvider = a.Get("embed-ep") })
+            : null;
+        if (prod is not null) Console.WriteLine($"embedder: production, provider effective={prod.Provider.Effective} reason={prod.Provider.Reason}");
         // warm-up (not measured)
         asr?.ProcessAudio(new float[asr.ChunkSamples]); asr?.ResetStreamingState();
-        emb?.Embed(wav.AsSpan(0, 48000));
+        emb?.Embed(wav.AsSpan(0, 48000)); prod?.Embed(wav.AsSpan(0, 48000));
 
         const int Block = 1600; // 0.1 s, the capture batch size
         var qs = new[] { new BlockingCollection<(int, int)>(), new BlockingCollection<(int, int)>(), new BlockingCollection<(int, int)>() };
@@ -153,12 +160,12 @@ static class Combined
         });
         if (diar is not null) Consumer(1, (s, e) => diar.Feed(wav.AsSpan(s, e - s)));
         int embCount = 0; int nextEmb = 16000;
-        if (emb is not null) Consumer(2, (s, e) =>
+        if (emb is not null || prod is not null) Consumer(2, (s, e) =>
         {
             while (nextEmb <= e)
             {
                 int n = (int)(embWin * 16000), st = Math.Max(0, nextEmb - n);
-                emb.Embed(wav.AsSpan(st, nextEmb - st)); embCount++; nextEmb += 16000;
+                if (prod is not null) prod.Embed(wav.AsSpan(st, nextEmb - st)); else emb!.Embed(wav.AsSpan(st, nextEmb - st)); embCount++; nextEmb += 16000;
             }
         });
 
@@ -179,8 +186,8 @@ static class Combined
         string[] names = ["asr", "diar", "embed"];
         for (int i = 0; i < 3; i++)
             if (done[i] > 0) Console.WriteLine($"  {names[i],-6} finished at {done[i]:F1}s (lag after audio end {Math.Max(0, done[i] - (paced ? audioSec : done[i])):F1}s), busy {busy[i]:F1}s = {busy[i] / audioSec:F3} s per audio s");
-        if (emb is not null) Console.WriteLine($"  embeddings: {embCount} x {embWin:F0}s window, {busy[2] / Math.Max(1, embCount) * 1000:F1} ms each (in this run)");
-        asr?.Dispose(); diar?.Dispose(); emb?.Dispose();
+        if (emb is not null || prod is not null) Console.WriteLine($"  embeddings: {embCount} x {embWin:F0}s window, {busy[2] / Math.Max(1, embCount) * 1000:F1} ms each (in this run)");
+        asr?.Dispose(); diar?.Dispose(); emb?.Dispose(); prod?.Dispose();
         return 0;
     }
 }

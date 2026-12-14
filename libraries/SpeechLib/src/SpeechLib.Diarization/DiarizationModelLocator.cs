@@ -110,6 +110,42 @@ public static class DiarizationModelLocator
         return null;
     }
 
+    /// <summary>
+    /// Pure function over the model roots: which folder a CPU diarizer and which folder a WebGPU diarizer would use, and whether the fp32 graph
+    /// that WebGPU needs is installed. The CPU graph is the first folder that validates (<paramref name="preferredFolder"/>, then INT8 before
+    /// fp32 as in <see cref="Find"/>); the WebGPU graph is the first folder (<paramref name="preferredFolder"/>, <see cref="Fp32FolderName"/>,
+    /// <see cref="FolderName"/>) that holds a complete <c>diar_step.onnx</c>.
+    /// </summary>
+    /// <param name="modelRoots">The roots to look in (<c>&lt;models root&gt;/diarization</c> first).</param>
+    /// <param name="preferredFolder">A folder name the user chose (<c>SpeakerSettings.ModelFolder</c>); null = the defaults.</param>
+    public static DiarizationModelChoice Choose(IEnumerable<string> modelRoots, string? preferredFolder = null)
+    {
+        ArgumentNullException.ThrowIfNull(modelRoots);
+        var roots = modelRoots.Where(r => !string.IsNullOrWhiteSpace(r)).ToList();
+
+        DiarizationModelDescriptor? FirstValid(DiarizationPrecision precision, IEnumerable<string> names)
+        {
+            foreach (var root in roots)
+            {
+                foreach (var name in names)
+                {
+                    string dir = Path.Combine(root, name);
+                    if (Directory.Exists(dir) && TryValidate(dir, precision, out var d, out _))
+                        return d;
+                }
+            }
+            return null;
+        }
+
+        var preferred = string.IsNullOrWhiteSpace(preferredFolder) ? [] : new[] { preferredFolder };
+        var cpu = FirstValid(DiarizationPrecision.Auto, preferred) ?? Find(roots);
+        var gpu = FirstValid(DiarizationPrecision.Fp32, preferred.Concat([Fp32FolderName, FolderName]));
+        string? reason = gpu is null
+            ? $"the fp32 diarization graph for WebGPU is not installed (folder {Fp32FolderName}, {Fp32DownloadBytes / 1_000_000} MB)"
+            : null;
+        return new DiarizationModelChoice(cpu, gpu, reason);
+    }
+
     /// <summary>Validates a folder and returns its descriptor, throwing <see cref="DiarizationModelException"/> with a clear message.</summary>
     public static DiarizationModelDescriptor Validate(string folder, DiarizationPrecision precision = DiarizationPrecision.Auto)
     {

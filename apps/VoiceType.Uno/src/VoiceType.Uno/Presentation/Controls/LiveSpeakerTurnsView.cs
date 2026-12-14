@@ -18,6 +18,8 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
     private readonly StackPanel _panel = new() { Spacing = 10, Padding = new Thickness(12, 8, 12, 12) };
     private readonly List<TurnElement> _turns = [];
     private readonly TurnElement _preview;
+    private LiveSpeakerSnapshot? _last;
+    private long _namesVersion;
 
     public LiveSpeakerTurnsView()
     {
@@ -25,11 +27,38 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
         Content = _panel;
         _preview = new TurnElement(this, preview: true);
         ActualThemeChanged += (_, _) => _turns.ForEach(t => t.Recolor());
+        // Voice library names (opt-in) arrive while a recording runs: Show() follows the namer and redraws the headers when they change.
+        Unloaded += (_, _) =>
+        {
+            if (_subscribed is not null)
+                _subscribed.Changed -= OnNamesChanged;
+            _subscribed = null;
+        };
     }
+
+    private void OnNamesChanged() => DispatcherQueue?.TryEnqueue(() =>
+    {
+        if (_last is { } snapshot)
+            Show(snapshot);
+    });
 
     /// <summary>Draws <paramref name="snapshot"/>: reuses the elements of turns that are still there.</summary>
     public void Show(LiveSpeakerSnapshot snapshot)
     {
+        _last = snapshot;
+        // A new recording has a new namer: follow it, and force a redraw when the names moved.
+        var names = VoiceType.Uno.Voices.LiveSpeakerNames.Current;
+        if (!ReferenceEquals(_subscribed, names))
+        {
+            if (_subscribed is not null)
+                _subscribed.Changed -= OnNamesChanged;
+            _subscribed = names;
+            if (names is not null)
+                names.Changed += OnNamesChanged;
+        }
+        var version = names?.Version ?? 0;
+        var force = version != _namesVersion;
+        _namesVersion = version;
         var turns = snapshot.Turns;
         for (var i = 0; i < turns.Count; i++)
         {
@@ -39,7 +68,7 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
                 _turns.Add(element);
                 _panel.Children.Insert(i, element.Root);
             }
-            _turns[i].Update(turns[i]);
+            _turns[i].Update(turns[i], force);
         }
         while (_turns.Count > turns.Count)
         {
@@ -58,6 +87,8 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
     }
 
     /// <summary>One turn: the header line and the text.</summary>
+    private VoiceType.Uno.Voices.ILiveSpeakerNames? _subscribed;
+
     private sealed class TurnElement
     {
         private readonly SpeakerSwatch _dot = new() { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center };
@@ -93,9 +124,9 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
 
         public StackPanel Root { get; }
 
-        public void Update(LiveSpeakerTurn turn)
+        public void Update(LiveSpeakerTurn turn, bool force = false)
         {
-            if (_shown == turn)
+            if (_shown == turn && !force)
                 return;
             _shown = turn;
             var labelled = turn.IsLabelled;
@@ -107,9 +138,18 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
             _dot2.Visibility = turn.HasOverlap ? Visibility.Visible : Visibility.Collapsed;
             if (turn.HasOverlap)
                 _dot2.ColorIndex = turn.OtherColor;
-            static string SpeakerName(int number) => Loc.F("Speakers.Directory.DefaultName", number.ToString(Loc.Culture));
+            static string DefaultName(int number) => Loc.F("Speakers.Directory.DefaultName", number.ToString(Loc.Culture));
+            // The voice library's name when the channel is recognised ("Anna", or "Speaker 2 · Anna?" while it is only a suggestion).
+            static string SpeakerName(int channel, int number) => VoiceType.Uno.Voices.LiveSpeakerNames.Label(channel) switch
+            {
+                { IsSuggestion: false } label => label.Name,
+                { } label => Loc.F("Voices.Live.MaybeName", DefaultName(number), label.Name),
+                _ => DefaultName(number),
+            };
             var name = labelled
-                ? (turn.HasOverlap ? Loc.F("Main.Speakers.Overlap", SpeakerName(turn.Number), SpeakerName(turn.OtherNumber)) : SpeakerName(turn.Number))
+                ? (turn.HasOverlap
+                    ? Loc.F("Main.Speakers.Overlap", SpeakerName(turn.Channel, turn.Number), SpeakerName(turn.OtherChannel, turn.OtherNumber))
+                    : SpeakerName(turn.Channel, turn.Number))
                 : turn.IsPending ? Loc.T("Main.Speakers.Pending") : "";
             _title.Text = name.Length == 0 ? turn.Stamp : $"{name} · {turn.Stamp}";
             _body.Text = turn.Text;

@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Data\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="Data" />
+    <None Include="Data\**\*.json;Data\**\*.wav" CopyToOutputDirectory="PreserveNewest" LinkBase="Data" />
   </ItemGroup>
 
   <ItemGroup>

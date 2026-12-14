@@ -61,8 +61,42 @@ public interface IDiarizerFactory
 /// The app passes <see cref="ModelStorageLayout.DiarizationScanRoots"/> (<c>&lt;models root&gt;/diarization</c> first, then the flat
 /// root of older versions); Models › Speakers downloads the catalog models (<see cref="DiarizationModelCatalog"/>) into the first.
 /// </remarks>
-public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots) : IDiarizerFactory, ILiveDiarizerFactory
+public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots, Func<string>? compute = null) : IDiarizerFactory, ILiveDiarizerFactory
 {
+    /// <summary>
+    /// The provider the diarizer is asked for: the explicit request of the job, else the speaker compute setting (<c>cpu</c> / <c>auto</c> /
+    /// <c>webgpu</c>; <paramref name="compute"/> gives phones <c>cpu</c>). The library decides whether WebGPU is possible (discrete card, the
+    /// fp32 graph installed, the serialised GPU scheduler, crash marker) and says why not in <c>DiarizationModel.Provider</c>.
+    /// </summary>
+    private string? Provider(string? requested) =>
+        !string.IsNullOrWhiteSpace(requested) ? requested : compute?.Invoke() is { } c && c != "cpu" ? c : null;
+
+    /// <summary>The CPU graph of <paramref name="model"/> plus the fp32 folder WebGPU needs; the outcome goes to <see cref="SpeakerComputeReport"/>.</summary>
+    private DiarizationModelOptions Configure(DiarizerModelRef model, int threads, string? requested, bool? spinning)
+    {
+        var options = new DiarizationModelOptions
+        {
+            ModelFolder = model.Folder,
+            Precision = model.Precision == nameof(DiarizationPrecision.Fp32) ? DiarizationPrecision.Fp32 : DiarizationPrecision.Int8,
+            Threads = threads,
+            ExecutionProvider = Provider(requested),
+        };
+        if (spinning is { } disable)
+            options.DisableThreadSpinning = disable;
+        if (options.ExecutionProvider is not null)
+            options.WebGpuModelFolder = DiarizationModelLocator.Choose(modelRoots()).WebGpu?.Folder;
+        return options;
+    }
+
+    private static void Report(DiarizationModel loaded, bool asked)
+    {
+        var p = loaded.Provider;
+        if (asked || p.IsWebGpu)
+            SpeakerComputeReport.Report(SpeakerComputeReport.FromProvider(SpeakerComputeReport.Diarizer, p.IsWebGpu, p.Reason, p.Adapter));
+        else
+            SpeakerComputeReport.Report(new SpeakerComputeOutcome(SpeakerComputeReport.Diarizer, false, SpeakerComputeReason.None));
+    }
+
     public DiarizerModelRef? Find(string? preferredFolder = null)
     {
         var roots = modelRoots();
@@ -89,14 +123,9 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots) 
     public IJobDiarizer Create(DiarizerModelRef model, DiarizerRunOptions options)
     {
         var preset = ParsePreset(options.Preset);
-        var precision = model.Precision == nameof(DiarizationPrecision.Fp32) ? DiarizationPrecision.Fp32 : DiarizationPrecision.Int8;
-        var loaded = DiarizationModel.Load(new DiarizationModelOptions
-        {
-            ModelFolder = model.Folder,
-            Precision = precision,
-            Threads = options.Threads,
-            ExecutionProvider = options.ExecutionProvider,
-        });
+        var requested = Provider(options.ExecutionProvider);
+        var loaded = DiarizationModel.Load(Configure(model, options.Threads, options.ExecutionProvider, spinning: null));
+        Report(loaded, requested is not null);
         try
         {
             var diarizer = new OfflineDiarizer(loaded, new OfflineDiarizerOptions { Preset = preset, PostProcessing = options.Post, KeepProbabilities = true });
@@ -115,14 +144,8 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots) 
         var preset = ParsePreset(options.Preset);
         if (preset == DiarizationPreset.Offline)
             preset = DiarizationPreset.NcppV3Streaming; // "offline" is not a streaming geometry
-        var precision = model.Precision == nameof(DiarizationPrecision.Fp32) ? DiarizationPrecision.Fp32 : DiarizationPrecision.Int8;
-        var loaded = DiarizationModel.Load(new DiarizationModelOptions
-        {
-            ModelFolder = model.Folder,
-            Precision = precision,
-            Threads = options.Threads,
-            DisableThreadSpinning = options.DisableThreadSpinning,
-        });
+        var loaded = DiarizationModel.Load(Configure(model, options.Threads, requested: null, spinning: options.DisableThreadSpinning));
+        Report(loaded, Provider(null) is not null);
         try
         {
             // The full timeline is kept: it becomes the stored run (about 23 MB per two hours).
