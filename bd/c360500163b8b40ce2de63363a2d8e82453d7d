@@ -1,0 +1,35 @@
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/RecognitionService.cs
+  s_94617e18fc90e6::t_a3e59948dc69c3 160-166
+libraries/SpeechLib/src/SpeechLib/Audio/VadSpeechRecognizer.cs
+  s_94617e18fc90e6::t_dee8e09485de16 21,35-38,44-45,48,75-77,139-141
+tools/WerEval/Program.cs
+  s_94617e18fc90e6::t_94d2de1c263fc0 90-92,119-122,173,418,436
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmPauseGate.cs
+  s_ed25ada7a8ae8e::t_712d0a818d6719 10,14-22,44-45,53-54
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_VadSpeechRecognizerTests.cs
+  s_ed25ada7a8ae8e::t_35d0e1152216cd 142-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bdc360500163b8b40ce2de63363a2d8e82453d7d",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_ed25ada7a8ae8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a55485a417dfa56b4",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
