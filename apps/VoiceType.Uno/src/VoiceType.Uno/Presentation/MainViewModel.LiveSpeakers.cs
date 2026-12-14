@@ -20,6 +20,7 @@ public sealed partial class MainViewModel
     private LiveSpeakerSession? _viewedSpeakers; // the session whose snapshots the page shows (it outlives Stop until its labels are final)
     private LiveDiarizerOptions _liveOptions = new();
     private DiarizerModelRef? _liveModel;
+    private VoiceType.Uno.Voices.LiveVoiceSession? _liveVoices; // voice library names of the running recording (opt-in), null otherwise
 
     /// <summary>What the transcript draws (UI thread). <see cref="LiveSpeakerSnapshot.Empty"/> when labels are off.</summary>
     [ObservableProperty]
@@ -185,10 +186,15 @@ public sealed partial class MainViewModel
             _liveModel = model;
             _liveOptions = new LiveDiarizerOptions { Threads = speakers.EffectiveThreads(isPhone: false) };
             var embedder = LiveEmbeddingProbeSwitch.TryCreate(settings);
+            // Voice library names (opt-in): its probe replaces the internal measurement probe, and the live view reads the names.
+            VoiceType.Uno.Voices.LiveSpeakerNames.Current = null;
+            _liveVoices = VoiceType.Uno.Voices.LiveVoiceSession.TryStart(
+                App.Services.GetService<VoiceType.Uno.Voices.VoiceService>(),
+                App.Services.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(), speakers.Voices);
             var stage = new LiveDiarizationStage(model, live, new LiveDiarizationOptions { Diarizer = _liveOptions });
             var session = new LiveSpeakerSession(
                 new LiveSpeakerSessionSettings(recognizer.SampleRate, recognizer.UtteranceCommits, recognizer.CommitLagSeconds),
-                stage, embedder is null ? null : new LiveChannelEmbeddingProbe(embedder));
+                stage, _liveVoices?.Probe ?? (embedder is null ? null : new LiveChannelEmbeddingProbe(embedder)));
             _viewedSpeakers = session;
             session.Changed += snapshot => _scheduler.Post(() =>
             {
@@ -263,7 +269,10 @@ public sealed partial class MainViewModel
                 {
                     try
                     {
-                        return LiveRunSaver.Save(_recordings, recordingId, outcome, model, _liveOptions, DiarizeJobWorker.CurrentApp());
+                        var saved = LiveRunSaver.Save(_recordings, recordingId, outcome, model, _liveOptions, DiarizeJobWorker.CurrentApp());
+                        if (saved is not null)
+                            _liveVoices?.SaveInto(recordingId, saved.RunId); // the names the screen showed (voice library, opt-in)
+                        return saved;
                     }
                     catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or KeyNotFoundException or UnauthorizedAccessException)
                     {

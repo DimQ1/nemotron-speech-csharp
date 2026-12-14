@@ -284,6 +284,74 @@
           </Border>
         </StackPanel>
 
+        <!-- Voices (opt-in voice library): remember people by voice, names on the live screen, model, manage -->
+        <StackPanel x:Name="VoicesGroup" Visibility="Collapsed">
+          <TextBlock Text="{l:Tr Key=Voices.Settings.Section}" Style="{StaticResource HistorySectionHeaderStyle}" />
+          <Border Style="{StaticResource HistoryCardStyle}">
+            <StackPanel>
+              <Grid Style="{StaticResource RowGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE77B;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:Tr Key=Voices.Settings.Enable}" TextWrapping="Wrap" />
+                  <TextBlock Text="{l:Tr Key=Voices.Settings.EnableDetail}" Style="{StaticResource HistorySecondaryStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="VoicesSwitch" Grid.Column="2" Style="{StaticResource HistorySwitchStyle}"
+                              AutomationProperties.Name="{l:Tr Key=Voices.Settings.Enable}" Toggled="Voices_Toggled" />
+              </Grid>
+              <Border Style="{StaticResource RowDividerStyle}" />
+              <Grid Style="{StaticResource RowGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE9D9;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:Tr Key=Voices.Settings.Live}" TextWrapping="Wrap" />
+                  <TextBlock Text="{l:Tr Key=Voices.Settings.LiveDetail}" Style="{StaticResource HistorySecondaryStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="VoicesLiveSwitch" Grid.Column="2" Style="{StaticResource HistorySwitchStyle}"
+                              AutomationProperties.Name="{l:Tr Key=Voices.Settings.Live}" Toggled="VoicesLive_Toggled" />
+              </Grid>
+              <Border Style="{StaticResource RowDividerStyle}" x:Name="VoicesModelDivider" />
+              <Grid x:Name="VoicesModelRow" Style="{StaticResource RowGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE950;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:Tr Key=Voices.Settings.Model}" TextWrapping="Wrap" />
+                  <TextBlock x:Name="VoicesModelDetail" Style="{StaticResource HistorySecondaryStyle}" />
+                </StackPanel>
+                <ComboBox x:Name="VoicesModelCombo" Grid.Column="2" MinHeight="44" MinWidth="160" VerticalAlignment="Center"
+                          AutomationProperties.Name="{l:Tr Key=Voices.Settings.Model}" SelectionChanged="VoicesModel_SelectionChanged" />
+              </Grid>
+              <Border Style="{StaticResource RowDividerStyle}" />
+              <Grid Style="{StaticResource RowGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE716;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock x:Name="VoicesStatus" TextWrapping="Wrap" />
+                  <TextBlock x:Name="VoicesNote" Style="{StaticResource HistorySecondaryStyle}" />
+                </StackPanel>
+                <Button x:Name="VoicesManageButton" Grid.Column="2" MinHeight="44" Click="VoicesManage_Click"
+                        Content="{l:Tr Key=Voices.Settings.Manage}" AutomationProperties.Name="{l:Tr Key=Voices.Settings.Manage}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
         <Border Style="{StaticResource HistoryCardStyle}" Margin="0,24,0,0">
           <Button Style="{StaticResource HistoryRowButtonStyle}" MinHeight="56" Click="DeleteAll_Click"
                   AutomationProperties.Name="{l:Tr Key=History.Settings.DeleteAll}">

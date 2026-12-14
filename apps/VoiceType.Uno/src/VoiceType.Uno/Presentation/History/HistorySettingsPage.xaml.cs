@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Localization;
+using VoiceType.Uno.Voices;
 using VirtualKey = Windows.System.VirtualKey;
 
 namespace VoiceType.Uno.Presentation.History;
@@ -97,6 +98,85 @@ public sealed partial class HistorySettingsPage : Page
                 ? Loc.T("History.Settings.LiveLabelsPhone")
                 : modelInstalled ? Loc.T("History.Settings.LiveLabelsDetail") : Loc.T("History.Settings.LiveLabelsNeedsModel");
             RediarizeSwitch.IsOn = h.Speakers.RediarizeAfterLive;
+            LoadVoices(h);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // ── Voices (opt-in voice library) ───────────────────────────────────────
+
+    private IReadOnlyList<SpeechLib.Diarization.SpeakerModelProfile> _voiceModels = [];
+
+    private void LoadVoices(HistorySettings h)
+    {
+        var service = VoiceServices.Current;
+        VoicesGroup.Visibility = service is null || SpeakerServices.Current is null ? Visibility.Collapsed : Visibility.Visible;
+        if (service is null)
+            return;
+        var voices = h.Speakers.Voices;
+        VoicesSwitch.IsOn = voices.Enabled;
+        VoicesLiveSwitch.IsOn = voices.LiveNames;
+        VoicesLiveSwitch.IsEnabled = voices.Enabled && SpeakerSettings.LiveLabelsAvailable(OperatingSystem.IsAndroid());
+
+        var factory = App.Services.GetService<IVoiceEmbedderFactory>();
+        _voiceModels = factory?.Installed ?? [];
+        var active = service.ActiveModel;
+        // The model choice appears only when a model is there (CAM++ is the default; TitaNet shows up when its folder is installed).
+        var hasModel = _voiceModels.Count > 0;
+        VoicesModelRow.Visibility = VoicesModelDivider.Visibility = hasModel ? Visibility.Visible : Visibility.Collapsed;
+        Fill(VoicesModelCombo, _voiceModels.Select(m => m.Title), Math.Max(0, _voiceModels.ToList().FindIndex(m => m.Id == active?.Id)));
+        VoicesModelCombo.IsEnabled = voices.Enabled && _voiceModels.Count > 1;
+        VoicesModelDetail.Text = active is null ? "" : active.Thresholds.IsMeasured ? "" : Loc.T("Voices.Settings.Unverified");
+        VoicesModelDetail.Visibility = VoicesModelDetail.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var status = service.Status;
+        VoicesStatus.Text = VoiceUi.StatusLine(status);
+        VoicesNote.Text = status.NeedReenrol > 0 ? Loc.T("Voices.Settings.NeedReenrolHint") : "";
+        VoicesNote.Visibility = VoicesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        VoicesManageButton.IsEnabled = voices.Enabled && !status.ModelMissing;
+    }
+
+    private void Voices_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        var on = VoicesSwitch.IsOn;
+        HistoryServices.UpdateHistorySettings(h => h.Speakers.Voices.Enabled = on);
+        LoadVoicesLater();
+    }
+
+    private void VoicesLive_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        var on = VoicesLiveSwitch.IsOn;
+        HistoryServices.UpdateHistorySettings(h => h.Speakers.Voices.LiveNames = on);
+    }
+
+    private void VoicesModel_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || VoicesModelCombo.SelectedIndex < 0 || VoicesModelCombo.SelectedIndex >= _voiceModels.Count)
+            return;
+        var id = _voiceModels[VoicesModelCombo.SelectedIndex].Id;
+        HistoryServices.UpdateHistorySettings(h => h.Speakers.Voices.ModelId = id);
+        LoadVoicesLater(); // switching the model makes the stored vectors of the other model unusable: the status line says so
+    }
+
+    private async void VoicesManage_Click(object sender, RoutedEventArgs e)
+    {
+        await VoiceDialogs.ShowVoicesAsync(XamlRoot);
+        LoadVoicesLater();
+    }
+
+    private void LoadVoicesLater()
+    {
+        _loading = true;
+        try
+        {
+            LoadVoices(HistoryServices.HistorySettings);
         }
         finally
         {

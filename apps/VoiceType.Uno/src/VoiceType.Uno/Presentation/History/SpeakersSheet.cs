@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Localization;
+using VoiceType.Uno.Voices;
 using VoiceType.Uno.Presentation.Controls;
 
 namespace VoiceType.Uno.Presentation.History;
@@ -110,7 +111,8 @@ internal sealed partial class SpeakersSheet : ContentDialog
         if (await HistoryDialogs.ShowSafeAsync(dialog) != ContentDialogResult.Primary)
             return;
         var name = box.Text.Trim();
-        if (name.Length > 0 && name != person.Name)
+        if (name.Length > 0 && name != person.Name
+            && await VoiceDialogs.ResolveNameConflictAsync(xamlRoot, service, recordingId, service.GetLayer(recordingId, versionId), personId, name))
             service.RenamePerson(recordingId, personId, name);
     }
 
@@ -199,7 +201,7 @@ internal sealed partial class SpeakersSheet : ContentDialog
                 var name = box.Text.Trim();
                 var current = SpeakersUi.PersonOf(Layer, person.Id)?.Name ?? person.Name;
                 if (name.Length > 0 && name != current)
-                    _service.RenamePerson(_recordingId, person.Id, name);
+                    _ = RenameCheckedAsync(person, box, name);
                 else
                     box.Text = person.Name;
             }
@@ -215,6 +217,8 @@ internal sealed partial class SpeakersSheet : ContentDialog
             text.Children.Add(box);
         }
         text.Children.Add(new TextBlock { Text = SpeakersUi.StatLine(stat), FontSize = 12, Opacity = 0.75 });
+        if (!merging && VoiceRow(person) is { } voiceRow)
+            text.Children.Add(voiceRow);
         if (!merging && SpeakersUi.MergeHint(layer, person) is { } hint)
         {
             text.Children.Add(new TextBlock { Text = hint, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"] });
@@ -267,6 +271,72 @@ internal sealed partial class SpeakersSheet : ContentDialog
             Child = grid,
         };
         return card;
+    }
+
+    /// <summary>Rule (c): a name another speaker of this recording already has is not given twice; the user merges or picks another.</summary>
+    private async Task RenameCheckedAsync(SpeakerPerson person, TextBox box, string name)
+    {
+        if (await VoiceDialogs.ResolveNameConflictAsync(XamlRoot, _service, _recordingId, Layer, person.Id, name))
+            _service.RenamePerson(_recordingId, person.Id, name);
+        else
+            box.Text = person.Name;
+        Rebuild();
+    }
+
+    /// <summary>The voice library line of a speaker (opt-in; hidden while voices are off): Remember / remembered / "Maybe Anna?" Yes No.</summary>
+    private UIElement? VoiceRow(SpeakerPerson person)
+    {
+        var service = VoiceServices.Current;
+        var state = VoiceUi.Describe(service, HistoryServices.Recordings.Get(_recordingId)?.Manifest, person.Id);
+        if (service is null || state.Kind == VoiceRowKind.Hidden)
+            return null;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        switch (state.Kind)
+        {
+            case VoiceRowKind.CanRemember:
+                var remember = new Button { Content = Loc.T("Voices.Row.Remember"), MinHeight = 44 };
+                AutomationProperties.SetName(remember, Loc.F("Voices.Row.RememberName", person.Name));
+                remember.Click += async (_, _) =>
+                {
+                    remember.IsEnabled = false;
+                    await VoiceDialogs.RememberAsync(XamlRoot, _recordingId, _versionId, person.Id);
+                    Rebuild();
+                };
+                row.Children.Add(remember);
+                break;
+            case VoiceRowKind.Remembered:
+            case VoiceRowKind.Recognised:
+                row.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock
+                {
+                    Text = Loc.T(state.Kind == VoiceRowKind.Recognised ? "Voices.Row.Recognised" : "Voices.Row.Remembered"),
+                    FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.85,
+                });
+                break;
+            case VoiceRowKind.Suggested:
+                row.Children.Add(new TextBlock { Text = Loc.F("Voices.Row.Maybe", state.Name ?? ""), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+                var yes = new Button { Content = Loc.T("Voices.Row.Yes"), MinHeight = 44, Style = AccentStyle() };
+                AutomationProperties.SetName(yes, Loc.F("Voices.Row.YesName", state.Name ?? ""));
+                yes.Click += async (_, _) =>
+                {
+                    yes.IsEnabled = false;
+                    var ok = await Task.Run(() => service.ConfirmSuggestion(_recordingId, person.Id));
+                    if (!ok)
+                        await HistoryDialogs.ShowMessageAsync(XamlRoot, Loc.F("Voices.NameTaken.Title", state.Name ?? ""), Loc.T("Voices.NameTaken.Body"));
+                    Rebuild();
+                };
+                var no = new Button { Content = Loc.T("Voices.Row.No"), MinHeight = 44 };
+                AutomationProperties.SetName(no, Loc.F("Voices.Row.NoName", state.Name ?? ""));
+                no.Click += (_, _) =>
+                {
+                    service.RejectSuggestion(_recordingId, person.Id);
+                    Rebuild();
+                };
+                row.Children.Add(yes);
+                row.Children.Add(no);
+                break;
+        }
+        return row;
     }
 
     private static Style? AccentStyle() =>

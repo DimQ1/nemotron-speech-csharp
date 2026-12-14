@@ -49,7 +49,23 @@ public static class JobsServiceCollectionExtensions
         services.AddSingleton<IJobExecutor>(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
-            return new DiarizeJob(sp.GetRequiredService<RecordingStore>(), sp.GetRequiredService<IDiarizerFactory>(), () => settings.Current.History);
+            return new DiarizeJob(sp.GetRequiredService<RecordingStore>(), sp.GetRequiredService<IDiarizerFactory>(), () => settings.Current.History,
+                () => sp.GetService<VoiceType.Uno.Voices.VoiceService>());
+        });
+        // Voice library (opt-in): one library file in the data root, the embedder factory over the same model roots, the service.
+        services.AddSingleton(_ => new VoiceType.Uno.Voices.VoiceLibrary(VoiceType.Uno.Voices.VoiceLibrary.FileIn(AppPaths.DataRoot)));
+        services.AddSingleton<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new VoiceType.Uno.Voices.VoiceEmbedderFactory(
+                () => DiarizationModels.Roots(settings.Current), () => settings.Current.History.Speakers.Voices);
+        });
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            return new VoiceType.Uno.Voices.VoiceService(
+                sp.GetRequiredService<VoiceType.Uno.Voices.VoiceLibrary>(), sp.GetRequiredService<RecordingStore>(),
+                sp.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(), () => settings.Current.History.Speakers.Voices);
         });
         services.AddSingleton<IJobExecutor>(sp =>
             new AnalyzeJob(sp.GetRequiredService<RecordingStore>(), () => sp.GetService<SpeechLib.Llm.ILlmHost>()));

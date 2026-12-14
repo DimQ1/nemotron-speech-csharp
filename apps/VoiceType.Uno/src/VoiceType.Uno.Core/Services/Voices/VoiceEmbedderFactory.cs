@@ -43,4 +43,16 @@ public sealed class VoiceEmbedderFactory(Func<IReadOnlyList<string>> modelRoots,
         });
         return new SpeakerVoiceEmbedder(embedder);
     }
+
+    public IChannelEmbedder? CreateLive()
+    {
+        if (Descriptor() is not { } descriptor)
+            return null;
+        return new SpeakerEmbedderAdapter(SpeakerEmbedder.Load(new SpeakerEmbedderOptions
+        {
+            ModelFolder = descriptor.Folder,
+            Threads = 1,
+            ExecutionProvider = "cpu",
+        }));
+    }
 }

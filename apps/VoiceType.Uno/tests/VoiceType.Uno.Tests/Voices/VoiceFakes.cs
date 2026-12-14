@@ -79,6 +79,8 @@ internal sealed class FakeVoiceEmbedderFactory(SpeakerModelProfile? profile) : I
         Created++;
         return new FakeVoiceEmbedder(Profile);
     }
+
+    public VoiceType.Uno.History.IChannelEmbedder? CreateLive() => null;
 }
 
 /// <summary>The audio of a recording: at every second the voice of <c>speakerAt</c> (the sample value encodes it).</summary>

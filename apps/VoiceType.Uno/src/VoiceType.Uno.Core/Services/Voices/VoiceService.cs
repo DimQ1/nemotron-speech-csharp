@@ -15,6 +15,12 @@ public interface IVoiceEmbedderFactory
 
     /// <summary>Loads <see cref="ActiveProfile"/> for one job (the caller disposes it); null when none is installed.</summary>
     IVoiceEmbedder? Create();
+
+    /// <summary>
+    /// Loads <see cref="ActiveProfile"/> for the live recording: always on the CPU with one thread (the ASR keeps the GPU), one window per call.
+    /// The live probe disposes it. Null when none is installed.
+    /// </summary>
+    VoiceType.Uno.History.IChannelEmbedder? CreateLive();
 }
 
 public enum VoiceEnrolStatus
