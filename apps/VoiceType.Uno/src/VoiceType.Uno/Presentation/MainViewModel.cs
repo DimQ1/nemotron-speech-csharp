@@ -90,6 +90,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private Task? _modelInitializationTask;
 
+    // "Loading model" is derived from the jobs that prepare the model (open scopes) and the recognizer's own state, never
+    // stored: a job that ends early or throws can no longer leave Record dead (see ModelPreparationTracker).
+    private readonly ModelPreparationTracker _modelPreparation = new();
+
     public MainViewModel(
         RecognitionService recognition,
         SettingsStore settingsStore,
@@ -172,10 +176,10 @@ public sealed partial class MainViewModel : ObservableObject
                     _ = SaveHistorySessionAsync(historySession, FloatingText ?? "");
             });
         };
+        _modelPreparation.Changed += () => _scheduler.Post(RefreshModelFlags);
         _recognition.ModelStateChanged += state => _scheduler.Post(() =>
         {
-            IsModelLoading = state == ModelLifecycleState.Loading;
-            IsModelReady = state == ModelLifecycleState.Loaded;
+            RefreshModelFlags();
             SetModelStatus(() => state switch
             {
                 ModelLifecycleState.Unloaded => Loc.T("Main.Model.NoneLoaded"),
@@ -1470,8 +1474,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             _scheduler.Post(() =>
             {
-                IsModelLoading = false;
-                IsModelDownloading = false;
+                RefreshModelFlags();
                 SetModelStatus(() => Loc.T("Main.Model.Ready"));
                 if (Settings.AutoStartRecognition)
                     _ = ToggleAsync();
@@ -1481,56 +1484,73 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _scheduler.Post(() =>
             {
-                IsModelLoading = false;
-                IsModelDownloading = false;
+                RefreshModelFlags();
                 SetModelStatus(() => Loc.F("Main.Model.Unavailable", ex.Message));
                 SetStatus(() => Loc.T("Main.Status.ReadyNoModel"));
             });
         }
     }
 
+    /// <summary>
+    /// Recomputes "model loading" and "model ready" from the open preparation jobs and the recognizer's state. UI thread.
+    /// </summary>
+    private void RefreshModelFlags()
+    {
+        var state = _recognition.ModelState;
+        var (loading, ready) = ModelPreparationTracker.Flags(
+            _modelPreparation.IsActive, state == ModelLifecycleState.Loading, state == ModelLifecycleState.Loaded);
+        IsModelLoading = loading;
+        IsModelReady = ready;
+    }
+
     private async Task EnsureModelReadyAsync()
     {
-        var modelPath = ModelPathResolver.FindExistingModelPath(Settings);
-        if (modelPath is null)
+        // Open for the whole job, so a download that fails or a load that throws cannot leave Record disabled.
+        using var preparation = _modelPreparation.Begin();
+        try
         {
-            SetModelPreparationState(true, true, () => Loc.T("Main.Download.Job"));
-            var layout = ModelStorageLayout.Resolve(Settings);
-
-            // Enqueue into the shared download manager and await this job's
-            // completion. Aggregate progress shows on the main window.
-            var job = _downloads.Enqueue(DefaultAsrModel.CreateRequest(layout));
-            modelPath = await job.Completion.ConfigureAwait(false);
-
-            await _settingsStore.MutateAsync(s =>
+            var modelPath = ModelPathResolver.FindExistingModelPath(Settings);
+            if (modelPath is null)
             {
-                s.ModelsRootPath = layout.Root;
-                s.SelectedModel = Path.GetFileName(modelPath);
-                s.ModelPath = modelPath;
-            }).ConfigureAwait(false);
-        }
-        else if (ModelPathResolver.ApplyExistingModelPath(Settings))
-        {
-            // The discovered path differed from the stored one; persist it so the next
-            // start is a plain read.
-            await _settingsStore.SaveAsync().ConfigureAwait(false);
-        }
+                SetModelPreparationState(true, () => Loc.T("Main.Download.Job"));
+                var layout = ModelStorageLayout.Resolve(Settings);
 
-        _scheduler.Post(RefreshModelBanners);
-        SetModelPreparationState(true, false, () => Loc.T("Main.Model.Loading"));
-        await _recognition.LoadModelAsync(Settings).ConfigureAwait(false);
-        if (_recognition.ModelState != ModelLifecycleState.Loaded)
-            throw new InvalidOperationException(Loc.T("Main.Model.NotLoaded"));
+                // Enqueue into the shared download manager and await this job's
+                // completion. Aggregate progress shows on the main window.
+                var job = _downloads.Enqueue(DefaultAsrModel.CreateRequest(layout));
+                modelPath = await job.Completion.ConfigureAwait(false);
+
+                await _settingsStore.MutateAsync(s =>
+                {
+                    s.ModelsRootPath = layout.Root;
+                    s.SelectedModel = Path.GetFileName(modelPath);
+                    s.ModelPath = modelPath;
+                }).ConfigureAwait(false);
+            }
+            else if (ModelPathResolver.ApplyExistingModelPath(Settings))
+            {
+                // The discovered path differed from the stored one; persist it so the next
+                // start is a plain read.
+                await _settingsStore.SaveAsync().ConfigureAwait(false);
+            }
+
+            _scheduler.Post(RefreshModelBanners);
+            SetModelPreparationState(false, () => Loc.T("Main.Model.Loading"));
+            await _recognition.LoadModelAsync(Settings).ConfigureAwait(false);
+            if (_recognition.ModelState != ModelLifecycleState.Loaded)
+                throw new InvalidOperationException(Loc.T("Main.Model.NotLoaded"));
+        }
+        finally
+        {
+            _scheduler.Post(() => IsModelDownloading = false);
+        }
     }
 
     private async Task ReloadModelAsync(AppSettings settings, string? modelPath, int version)
     {
-        _scheduler.Post(() =>
-        {
-            IsModelReady = false;
-            IsModelLoading = true;
-            SetModelStatus(() => Loc.T("Main.Model.Reloading"));
-        });
+        // Open until this method returns by any path (superseded by a newer change, no model, a failed load).
+        using var preparation = _modelPreparation.Begin();
+        _scheduler.Post(() => SetModelStatus(() => Loc.T("Main.Model.Reloading")));
 
         await _recognition.StopAndCleanupAsync().ConfigureAwait(false);
         if (version != Volatile.Read(ref _settingsApplyVersion))
@@ -1540,11 +1560,7 @@ public sealed partial class MainViewModel : ObservableObject
         _recognition.UnloadModel();
         if (string.IsNullOrWhiteSpace(modelPath))
         {
-            _scheduler.Post(() =>
-            {
-                IsModelLoading = false;
-                SetModelStatus(() => Loc.T("Main.Model.NoneSelected"));
-            });
+            _scheduler.Post(() => SetModelStatus(() => Loc.T("Main.Model.NoneSelected")));
             return;
         }
 
@@ -1642,11 +1658,10 @@ public sealed partial class MainViewModel : ObservableObject
         _textInjector.PasteChord = SettingsText.NormalizePasteChord(settings.PasteChord);
     }
 
-    private void SetModelPreparationState(bool loading, bool downloading, Func<string> status)
+    private void SetModelPreparationState(bool downloading, Func<string> status)
     {
         _scheduler.Post(() =>
         {
-            IsModelLoading = loading;
             IsModelDownloading = downloading;
             SetModelStatus(status);
         });
