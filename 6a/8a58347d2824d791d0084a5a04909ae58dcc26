@@ -1,0 +1,55 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Models.json
+  s_94617e18fc90e6::t_db003f7dc7f6cd 117
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Models.json
+  s_94617e18fc90e6::t_9a9f37510838f5 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Models.json
+  s_94617e18fc90e6::t_b3a5bdf149c824 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Models.json
+  s_94617e18fc90e6::t_6b4f1e52fbadd1 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Models.json
+  s_94617e18fc90e6::t_971fa8e6701c50 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Models.json
+  s_94617e18fc90e6::t_9d81100883cc0f 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Models.json
+  s_94617e18fc90e6::t_5e719d42d6a2b3 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Models.json
+  s_94617e18fc90e6::t_7b02c9b95e3098 102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Models.json
+  s_94617e18fc90e6::t_0a99fa683b8e14 102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Models.json
+  s_94617e18fc90e6::t_8ad50d4b9d7f4e 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Models.json
+  s_94617e18fc90e6::t_00b809b6a20c61 111
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Models.json
+  s_94617e18fc90e6::t_ea1f0592a5b4df 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Models.json
+  s_94617e18fc90e6::t_b943ac74f6b812 111
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Models.json
+  s_94617e18fc90e6::t_285677bdbef1ba 105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Models.json
+  s_94617e18fc90e6::t_3a812789d867c1 111
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Models.json
+  s_94617e18fc90e6::t_6987169ee95d3b 102
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelCatalog.cs
+  s_94617e18fc90e6::t_bf7f31f710a3aa 96-102,107-108,113
+tools/converters/Alloy/README.md
+  s_94617e18fc90e6::t_24095f0e274461 94-103
+tools/converters/Alloy/scripts/mk_lid3.py
+  s_94617e18fc90e6::t_35668d7fdbcb30 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a8a58347d2824d791d0084a5a04909ae58dcc26",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
