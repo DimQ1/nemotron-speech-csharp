@@ -1244,3 +1244,136 @@ python -I dedupe_big.py --emb-dir <dir> --label <name> --out <json>             
 python -I titanet_tables.py F:/.../titanet/results > titanet_tables.md                       # every table of this section
 python -I bench_cost.py --wav ... --models campplus_zh_en_adv,titanet_small,titanet_large      # ms per probe, Python ORT
 ```
+
+## 13. Hybrid CAM++ + TitaNet-small (one model)
+
+Status: built and verified 2026-12-15 (branch `research/titanet-eval`, not merged, nothing uploaded). The maintainer decision (TitaNet comes into the app as an alternative embedding model, CAM++ stays the default)
+and the best variant of section 12 (CAM++ + TitaNet-small, average of the two cosines) lead to **one ONNX file, one session, one `Run`, one 384-d unit vector, one threshold**.
+
+### 13.1 The model
+
+`F:\nemotron-speech\speaker-id\hybrid\campp-titanet-s-hybrid-onnx\` (not in git, not on Hugging Face yet; the main session uploads after review): `model.onnx` (57,585,272 bytes, SHA-256 `a154b1d7cc29f8a7a73af241c0011ebe1ec600326d17fcfe86ad94f5faf11743`), `README.md`, `NOTICE.md`, `licenses/`, `profile.json` (the thresholds of 13.6), `speaker_model.json`, `reference/` (9 wavs, expected vectors, expected features).
+
+| | |
+|---|---|
+| input | `waveform` float32 `[1, N]`: 16 kHz mono PCM as float in [-1, 1] (PCM16 / 32768), N >= 400 samples (the app's minimum is 8000 = 0.5 s); **batch 1 only** |
+| output | `embedding` float32 `[1, 384]`: `concat(a, b) / sqrt(2)`, a = L2-normalised CAM++ vector, b = L2-normalised TitaNet-small vector; unit length; **the cosine of two outputs is exactly the mean of the two model cosines** (the fusion score of section 12) |
+| contents | CAM++ zh-en advanced (opset 13 -> 17 by `onnx.version_converter`, names prefixed `cam/`) + TitaNet-small (names `tn/`, classifier head `logits` and its 12.8 MB of weights dropped) + two front ends + the fusion head; one opset (17), IR 8, 3534 nodes, 57.6 MB (28.3 + 27.5 + 1.6 front-end kernels) |
+| front end 1 (CAM++) | Kaldi fbank 80, Povey window (Hann^0.85, symmetric), 25 / 10 ms, snip-edges, per-frame DC removal, pre-emphasis 0.97 (`frame[0] -= 0.97 frame[0]`), 512-point power spectrum (256 bins), Kaldi mel 20 Hz to 8 kHz, `ln(max(x, 1.1920929e-7))`, no dither, then the per-utterance mean removal that `SpeakerEmbedder` applies (all in the graph) |
+| front end 2 (TitaNet) | NeMo log-mel: pre-emphasis 0.97 (`y[0] = x[0]`), constant zero padding 200 + 200 (= NeMo's 256 + 256 around a 400 window in a 512 FFT; `|X|^2` is shift invariant), symmetric Hann 400, power spectrum (257 bins), Slaney mel 80, `ln(x + 2^-24)`, first `N / 160` frames, per-feature mean / unbiased std (+ 1e-5), `length = N / 160` (all in the graph) |
+
+### 13.2 How it is built and why the front ends are in the graph
+
+`tools/SpeakerIdBench/build_hybrid.py` (reads only the two published ONNX files; no pickle, no torch).
+
+- **Merge**: every node, initializer and tensor of each network is renamed with a prefix, only the part that feeds the wanted output is kept (this removes the TitaNet classifier), the two graphs get their inputs from the front ends and their outputs go to the fusion head (`ReduceSum`, `Sqrt`, `Div`, `Concat`, `Mul`).
+- **Why in-graph front ends work with plain ops**: every step of both front ends up to the power spectrum is linear, so *framing + (CAM++: per-frame DC removal + pre-emphasis) + window + DFT* is **one `Conv1d` per front end** (kernel 400, stride 160, 512 = 256 cos + 256 sin filters for CAM++, 514 = 257 + 257 for NeMo); the weights are composed in float64
+  (`window x DFT x pre-emphasis x (I - 1/400)`) and stored as float32. The rest is `Mul`, `Add`, `MatMul` (mel), `Log`, `ReduceMean`, `Sqrt`, `Div`, `Slice`, `Pad`. No STFT, DFT or MelWeightMatrix op is needed, so the graph is valid for any N and for every ONNX Runtime build and
+  uses only ops the WebGPU plugin implements (13.5).
+- **Variants built and compared** (`--variant`, `--stft`): `waveform` (Conv DFT, **chosen**), `waveform --stft` (the ONNX `STFT` op; the DC removal becomes `STFT(z) - 0.03 mean(x) DFT(window)`, valid because the Povey window is 0 at sample 0), `features` (the fallback: inputs `fbank [1, T, 80]` (mean-normalised Kaldi fbank), `mel [1, 80, T2]`, `length int64 [1]`; the C# front ends fill them).
+
+### 13.3 Parity with the separate pipelines (`verify_hybrid.py`, `HybridBench hybrid-parity`)
+
+Reference = the separate pipelines (kaldi-native-fbank + CAM++ graph, numpy NeMo front end + TitaNet-small graph, which the earlier sections checked against Kaldi / NeMo's own featurizer); 9 reference wavs (1, 2, 3, 5 s, a whole 7 s clip, a clip at -20 dB), debug build with the component vectors as extra outputs.
+
+| check | Conv variant (chosen) | STFT variant |
+|---|---|---|
+| CAM++ vector, cosine to the separate pipeline (worst of 9) | 0.99999994 | 0.99999994 |
+| TitaNet-small vector, same | 0.99999976 | 0.99999988 |
+| fbank features in the graph vs kaldi-native-fbank, max abs diff | 1.4e-3 (features span about -15 to +15; the C# KaldiFbank port was 2e-3) | 1.3e-3 |
+| NeMo mel in the graph vs the numpy port, max abs diff | 6.5e-5 | 1.3e-4 |
+| fused 384-d vector vs `concat(l2n(cam), l2n(tn)) / sqrt(2)` of the separate pipelines, max abs | 1.9e-6, norm 1.0000000 | 1.9e-6 |
+| cosine of every pair of the 9 clips, hybrid vs mean of the two separate cosines, max abs diff | **8.3e-7** | 6.9e-7 |
+| C# ONNX Runtime 1.30.0, `hybrid-parity` (9 wavs read as PCM16): worst cosine / max abs vs the reference JSON | 1.00000000 / 2.0e-6 | 1.00000000 / 1.9e-6 |
+| silence (zeros), 880 to 16000 samples | finite, norm 1 | - |
+
+The parity requirements (>= 0.9999 per component, fused cosine within 1e-6 of the study's fusion score, ORT 1.30 CPU) are met with a margin of two to three orders of magnitude.
+Of the section 12 numbers: the hybrid's output on 600 windows of the large-library study equals the fused vectors the tables were computed from (538 vectors, 13.6), so the
+12.4 fusion tables **are** the hybrid's tables.
+
+
+### 13.4 Cost: the hybrid against the two separate sessions (C#, ORT 1.30, `HybridBench hybrid-cost`)
+
+Wall median in ms (process CPU ms per embedding in brackets), 30 runs each, machine load 17 to 19 % before and 9 to 12 % after the run (not idle, see 12.7). "Separate" = what the app would do with two models: C# `KaldiFbank` + CAM++ session, then the C# NeMo mel
+(`NemotronStreamingMel` + normalisation) + TitaNet-small session, sequentially. "Hybrid, features" = the fallback graph with the two C# front ends feeding one session.
+
+| 1 thread | 1 s | 3 s | 5 s | | 4 threads | 1 s | 3 s | 5 s |
+|---|---|---|---|---|---|---|---|---|
+| CAM++ alone (fbank + graph) | 15.6 | 34.0 | 59.0 | | CAM++ alone | 12.4 | 23.6 | 33.7 |
+| two separate sessions | 28.3 (29.7) | 65.6 (71.4) | 117.6 (113.0) | | two separate sessions | 20.5 (45.8) | 38.6 (100.5) | 68.2 (168.8) |
+| **hybrid, waveform in, Conv front ends (chosen)** | **26.9 (28.1)** | **75.7 (76.6)** | **119.6 (118.2)** | | hybrid, waveform | 19.1 (48.4) | 38.1 (96.9) | 60.6 (148.4) |
+| hybrid, waveform in, `STFT` op | 27.1 (28.6) | 64.9 (69.8) | 118.8 (111.5) | | hybrid, STFT | 20.4 (47.9) | 42.3 (98.4) | 64.3 (147.9) |
+| hybrid, features in + C# front ends | 26.3 (27.6) | 69.1 (70.3) | 111.4 (105.7) | | hybrid, features | 19.7 (51.0) | 38.8 (89.1) | 61.2 (153.6) |
+| hybrid, waveform, parallel execution mode, inter-op 2 | 26.6 (56.2) | 68.2 (133.3) | 109.6 (219.3) | | parallel, waveform | 21.3 (68.2) | 37.3 (141.1) | 59.1 (218.2) |
+
+Honest reading:
+
+- **The hybrid costs what the two networks cost.** It is within the run-to-run noise (about +-10 %: the 3 s one-thread cells of an earlier run read 80.7 for separate against 64.0 for the hybrid, this run 65.6 against 75.7) of the two separate sessions at every length and thread count. The merge saves one session, one `Run` (about 0.1 to 0.3 ms of overhead, invisible here), one front-end pass when shared,
+  one vector and one threshold; it does **not** save FLOPs: the 1 s to 5 s times are the sum of the two graphs (14.9 + 11.8, 32.5 + 30.6, 56.6 + 54.2 ms at one thread).
+- Against CAM++ alone the hybrid adds **30 to 42 ms per 3 s probe on one core** (about +120 % at 3 s: 34 -> 65 to 76 ms); on 4 threads +14 to +15 ms.
+- **The in-graph front ends are not slower than the C# front ends.** The two Conv DFTs add about 0.12 G multiply-adds per 3 s probe, small next to the two networks (30 ms each), and the C# `KaldiFbank` + NeMo mel need 0.5 to 4 ms; hybrid waveform (Conv) against hybrid features + C# fronts: 26.9 / 75.7 / 119.6 against 26.3 / 69.1 / 111.4 ms (1 thread) and
+  19.1 / 38.1 / 60.6 against 19.7 / 38.8 / 61.2 (4 threads): equal at four threads, up to 10 % (inside the noise) slower at one. The STFT variant is not faster either (the FFT work is small next to the networks), so the plain-ops Conv variant wins on portability.
+- **Parallel branches do not help.** `ExecutionMode.ORT_PARALLEL` with 2 inter-op threads (the two networks are independent branches) gives the same wall time at 3 s and 5 s and a slightly worse one at 1 s, and doubles the CPU time (spinning in the second pool): the two networks already saturate the intra-op threads, and at one intra-op thread the second inter-op thread
+  would only help on a machine with idle cores, which the app should leave to the ASR. Keep sequential execution, 1 intra-op thread for a background embedder (4 intra-op threads give 1.4 / 2.0 / 2.0 times the speed for 1.7 / 1.3 / 1.3 times the CPU time at 1 / 3 / 5 s).
+- Session creation of the 57.6 MB graph (3534 nodes): 0.72 s in Python ORT. Memory: **unmeasured**.
+
+### 13.5 WebGPU plugin EP (child process, time limit, lock absent)
+
+`HybridBench hybrid-webgpu` in a child process (`timeout 150`), the plugin registered through `SpeechLib.WebGpuExecutionProvider.TryApply` with the default request (the plugin's default adapter; discrete adapter policy of the app not applied), verbose placement log.
+The graph **loads, runs and is correct** on the plugin (cosine 1.0000000 and max abs 4.8e-7 against the CPU session for the Conv variant, 5.2e-7 for the STFT variant) but is not useful: 1292 nodes are placed on WebGPU and 895 stay on the CPU (the shape arithmetic of CAM++'s dynamic export: `Gather`, `Unsqueeze`, `Squeeze`, `Concat`, `Equal`, `Where`),
+54 host-device copies are inserted, and one 3 s embedding takes **700 ms** (STFT variant 530 ms) against 65 to 76 ms on the CPU. The front-end ops are supported (all `fe/` nodes of the Conv variant are on WebGPU except three scalar shape nodes: `Gather`, `Div`, `Cast`; the 225 + 28 convolutions of both networks as well);
+in the STFT variant the two `STFT` nodes fall back to the CPU. Verdict: run the embedder on the CPU (as the app already does for everything except the Nemotron encoder); no need for a WebGPU profile. No crash, no device loss.
+
+### 13.6 Thresholds of the hybrid (own output, same form as section 11.5)
+
+**The hybrid's own output reproduces the study's vectors.** 538 vectors (enrolment clips and 2, 3, 5 s windows, clean and with the study's 10 dB noise, 30 en + 30 ru people sampled from the large-library pools, `verify_hybrid_big.py`) were embedded by `model.onnx` and compared with the fused vectors of
+`make_fused_emb.py` that the section 12 tables used: **minimum cosine 0.99999988, maximum absolute difference 1.1e-5** (the larger value than on the 9 reference wavs comes from quiet bins of the Kaldi mel in the float32 Conv path; it moves a score by well under 1e-4). The tables of 12.4 for "CAM++ + TitaNet-S" are therefore the hybrid's tables;
+re-running all 47,448 windows through the hybrid would repeat them to the third decimal (not done: about 35 minutes of 4 cores for no new information). Numbers, from 12.8 (3 s probe, CAM++ + TitaNet-small column):
+
+| | rule / value | measured (TEST) |
+|---|---|---|
+| accept | **T(L) = 0.455 + 0.062 log10 L** (DEV fit en 0.411 + 0.059, ru 0.444 + 0.062, 1 %); L = 20 / 50 / 100 / 300: 0.536 / 0.560 / 0.579 / 0.609 | right-name en 96.1 / 94.8 / 93.7 / 89.7 %, ru (one clip) 91.7 / 90.6 / 88.9 / 83.0 %; strangers named en 0.21 to 0.30 %, ru 1.02 to 1.20 %; 10 dB: en 86.4 / 81.4 / 73.4 / 61.1 %, ru 74.9 / 70.0 / 65.2 / 51.6 % |
+| suggest | T(L) - 0.05 (measured DEV offset 0.048 to 0.049) | 3.8 to 4.1 % of strangers get a suggestion |
+| duplicate voice | **0.57** (vectors of at least 10 s), **0.50** (one 3 to 5 s clip) | 99.0 % / 97.9 % of duplicates caught, 0.10 % / 0.15 % of different people flagged |
+| same name, different voice (question) | measured **0.575** (enrolment of at least 10 s), 0.38 (one clip); suggested for real use: minus 0.10 | 1.8 % / 0.7 % of correct assignments below it; 100 % / 98.4 % of random other people; with the 0.10 margin 1.1 % / 0.4 % and 99.0 % / 93.4 % |
+| enrolment | at least 10 to 15 s of speech, centroid of the clip vectors | ru 3-clip centroid at L = 100 / 300: 97.7 / 96.4 % right-names (clean), 87.3 / 79.4 % (10 dB) at the DEV-1 % threshold |
+
+All as machine-readable JSON in `profile.json` next to the model. Common-Voice caveat of section 11.1 applies: one session per person.
+
+### 13.7 Assessment (not done): distilling one student network into the fused embedding
+
+Idea: train a single small network (6 to 10 M parameters, CAM++-small / ECAPA class) to output the 384-d fused vector (or the 192-d one that reproduces the fused *cosines*), so the app runs one network, about 30 ms per 3 s probe, instead of two.
+
+- **Data.** Teacher outputs need audio, not labels: many hours of speech from many different speakers, in the target languages, with noise and room augmentation (10 dB pink noise and RIRs matter; section 12 shows the fusion gains most there). Common Voice (CC0) is usable and legally clean, has tens of thousands of speakers in en and ru
+  (client ids give pseudo-speaker labels for a contrastive term) but is one-session-per-person read speech, the domain the study already flags. **VoxCeleb is released for research use only** (YouTube audio; the metadata is CC-BY): a model trained or distilled on it for a shipped app is a legal risk the maintainer should not take
+  unasked, and the TitaNet teachers were trained on it, so the student is a derivative of both teachers' behaviour (attribution stays; a legal read is needed). LibriSpeech (CC-BY-4.0) and MUSAN / OpenSLR RIRs (CC-BY-4.0 / Apache-2.0) are fine.
+- **GPU time (estimate, nothing run).** Precomputing teacher vectors for about 500 to 1000 h of audio with augmentation on the RTX 5070 Ti is minutes to an hour. Training a 6 to 10 M parameter student on 80-dim fbank for a few dozen passes over that data is on the order of **0.5 to 2 days** on one such GPU (ECAPA-class models take about a day or two per
+  full VoxCeleb2 schedule on one modern GPU; this data is 2 to 5 times smaller), plus the evaluation pass of section 11 (an hour on the CPU), plus 2 to 3 rounds of tuning. Total effort: one to two weeks of a person including the evaluation and the C# / ONNX export.
+- **Risk.** (1) The fusion wins because two *independently trained* networks err differently; a student trained to reproduce their average may keep only part of that diversity, and the gap would show up exactly in the hard cells (noise, large libraries, little enrolment). Whether it lands at CAM++ level (no gain) or at fusion level is **unknown until trained**.
+  (2) The teachers are English-heavy and CAM++ zh-en: a student can only be as good as the teacher on Russian, no better. (3) A new model of ours is a new thing to maintain, version (vectors of different model ids are never compared: every user's library would have to be re-enrolled) and publish. (4) The gain is the CPU cost of one network instead of two:
+  about -30 to -40 ms per 3 s probe on a desktop core (13.4), which with the combined RTF of section 6 is **not** a bottleneck on desktop; the phones are **unmeasured**.
+- **Recommendation: do not do it now.** Ship the hybrid (13.1) as the optional "better" model and measure it on real cross-session recordings first (section 12.9); consider distillation only if (a) the hybrid's gain survives that test and (b) on-device measurements on a phone show that two networks are too slow while one is not.
+  A cheaper intermediate step with the same one-network goal would be INT8 quantisation of the two existing networks (unmeasured here).
+
+### 13.8 Decision on the front end, and the fallback
+
+**Chosen: raw waveform in, both front ends inside the graph, composed from `Conv1d` (variant `waveform`).** The three acceptance conditions of the task: (1) parity to the separate pipelines >= 0.9999 per component vector: 0.99999976 or better (13.3); (2) ONNX Runtime 1.30 CPU runs it: yes, C#, results identical to the Python run to 2e-6;
+(3) speed not worse than the C# front ends: equal within noise (13.4: 26.9 / 75.7 / 119.6 ms against 26.3 / 69.1 / 111.4 ms for the same networks fed by the C# front ends at one thread; 19.1 / 38.1 / 60.6 against 19.7 / 38.8 / 61.2 at four). The plain ops also run on the WebGPU plugin (13.5), and there is
+no C# front end to port or to keep in step. **Fallback, built and checked** (`build_hybrid.py --variant features`; the same two networks, inputs `fbank [1, T, 80]`, `mel [1, 80, T2]`, `length int64 [1]`; embedding cosine to the waveform variant 1.0000000, max abs 1.8e-6 on 4 reference wavs): use it if a future platform's ORT cannot run the Conv front ends
+efficiently (for example an accelerator that dislikes the 400-tap convolutions); the C# side then needs `KaldiFbank` (exists) and the NeMo mel (exists in `NemotronStreamingMel`, 12.7).
+Limits of the chosen graph: batch 1 only; N >= 400 samples; the front ends are fixed to 16 kHz; the graph holds both networks' weights in float32 (57.6 MB).
+
+### 13.9 Reproduction
+
+```
+python -I tools/SpeakerIdBench/build_hybrid.py --out F:/.../hybrid/campp-titanet-s-hybrid-onnx/model.onnx           # the chosen model
+python -I tools/SpeakerIdBench/build_hybrid.py --out ...dbg.onnx --debug-outputs                                     # + component vectors and features, for verify_hybrid.py
+python -I tools/SpeakerIdBench/build_hybrid.py --stft|--variant features --out ...                                   # the two other variants
+python -I tools/SpeakerIdBench/verify_hybrid.py --model ...dbg.onnx                                                    # parity against the separate pipelines on the reference wavs
+python -I tools/SpeakerIdBench/hybrid_reference.py --out F:/.../campp-titanet-s-hybrid-onnx/reference                 # wavs + expected 384-d vectors for a C# test
+python -I tools/SpeakerIdBench/verify_hybrid_big.py --model ...model.onnx --fused F:/.../titanet/emb/fuse_campplus_titanet_small
+dotnet build tools/SpeakerIdBench -c Release -o F:/.../hybrid/bin
+dotnet F:/.../hybrid/bin/SpeakerIdBench.dll hybrid-parity --model m.onnx --wavs <reference> --expected <reference>/hybrid_expected.json
+tools/SpeakerIdBench/quiet_run.sh <lock> <out> dotnet ...SpeakerIdBench.dll hybrid-cost --waveform ... --stft ... --features ... --cam ... --tn ... --wav ...
+dotnet ...SpeakerIdBench.dll hybrid-webgpu --model m.onnx --wav x.wav        # only in a child process with a time limit
+```
