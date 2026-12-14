@@ -27,6 +27,19 @@ public sealed class LiveTranslationOptions
     public string InitialStatus { get; init; } = "Translation off";
 }
 
+/// <summary>One speaker turn of a transcript fed to <see cref="LiveTranslationSession.FeedTurns"/>.</summary>
+/// <param name="Key">Identity of the turn, stable while the turn is settled (the caller maps translations back to its turns by it).</param>
+/// <param name="Text">The turn's text.</param>
+/// <param name="IsSettled">
+/// The turn's words are final (its speaker is decided): a hard boundary starts before it, and sentences made of settled words only are
+/// finalized. Unsettled turns (the speaker is not known yet) are translated as a revisable draft and may be re-split by the next feed.
+/// Settled turns come first, unsettled ones after them.
+/// </param>
+public readonly record struct TranslationTurn(long Key, string Text, bool IsSettled);
+
+/// <summary>The translation of one turn: its finalized sentences, then the draft of the sentence in progress when it belongs to the turn.</summary>
+public readonly record struct TranslatedTurn(long Key, string Text);
+
 /// <summary>
 /// Translates a streaming transcript incrementally, in sync with the recognizer.
 /// Complete sentences are translated and finalized; the unfinished tail is translated
@@ -92,6 +105,22 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     private string _tail = "";                       // text after the anchor (the draft source)
     private List<string> _pendingSentences = new();  // complete sentences seen in the previous feed
 
+    // Speaker turns (FeedTurns). A hard boundary is a word index where a settled turn starts: a sentence never crosses it, whatever its
+    // punctuation. Words after _settledWords are not final yet: they are drafted, never finalized. A plain Feed has no boundaries and every
+    // word is settled (int.MaxValue), which is the behaviour before turns existed.
+    private const long PlainKey = 0;
+    private List<(int StartWord, long Key)> _turnStarts = new();
+    private HashSet<int> _hardBoundaries = new();
+    private int _settledWords = int.MaxValue;
+    private string _fedMeta = "";
+    private long _tailKey = PlainKey;                // the turn the unfinished tail starts in
+    private long _draftKey = PlainKey;               // the turn the draft source belongs to (written under _bufferLock)
+
+    // Per-turn translation (guarded by _stateLock): finalized sentences by turn key, and the turn the provisional text belongs to.
+    private readonly Dictionary<long, StringBuilder> _committedByTurn = new();
+    private readonly List<long> _turnOrder = new();
+    private long _provisionalKey = PlainKey;
+
     // Context for the backend: the last finalized sentence and its translation.
     private string _lastFinalSource = "";
     private string _lastFinalTranslation = "";
@@ -111,6 +140,12 @@ public sealed class LiveTranslationSession : IAsyncDisposable
 
     /// <summary>Raised (on a worker thread) with the full cumulative translated text.</summary>
     public event Action<string>? TranslationChanged;
+
+    /// <summary>
+    /// Raised (on a worker thread) together with <see cref="TranslationChanged"/>: the same translation split by the turn it belongs to,
+    /// in the order the turns were first translated. A plain feed has a single turn with key 0.
+    /// </summary>
+    public event Action<IReadOnlyList<TranslatedTurn>>? TurnsChanged;
 
     /// <summary>Raised (on a worker thread) with a human-readable status message.</summary>
     public event Action<string>? StatusChanged;
@@ -158,30 +193,111 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     /// finalizing on the first period made every revision a new sentence and the
     /// translation repeated itself. The tail stays a revisable draft until it settles.
     /// </remarks>
-    public void Feed(string fullText)
-    {
-        fullText ??= "";
+    public void Feed(string fullText) => FeedCore(fullText ?? "", "", [], int.MaxValue, []);
 
-        var finals = new List<string>();
+    /// <summary>
+    /// Feeds the transcript as speaker turns. Text is translated turn by turn: a sentence never crosses the start of a settled turn (a
+    /// sentence cut by a speaker change is translated as two pieces), while the previous sentence and its translation stay the context of
+    /// the next one, across turns. Only settled words are finalized; the unsettled rest is a revisable draft (its speaker may still change),
+    /// so a later feed may split it differently without touching what was finalized. <see cref="TurnsChanged"/> reports the result by turn key.
+    /// Turns with no text are skipped. A feed with the same turns, texts and settled flags as the last one is ignored.
+    /// </summary>
+    public void FeedTurns(IReadOnlyList<TranslationTurn> turns)
+    {
+        ArgumentNullException.ThrowIfNull(turns);
+        var (text, starts, hard, settled, meta) = FlattenTurns(turns);
+        FeedCore(text, meta, starts, settled, hard);
+    }
+
+    /// <summary>Like <see cref="StartFrom(string)"/> for turns: what is in <paramref name="turns"/> is skipped, later speech is translated.</summary>
+    public void StartFromTurns(IReadOnlyList<TranslationTurn> turns)
+    {
+        ArgumentNullException.ThrowIfNull(turns);
+        var (text, starts, hard, settled, meta) = FlattenTurns(turns);
+        StartFrom(text);
+        lock (_bufferLock)
+        {
+            _turnStarts = starts;
+            _hardBoundaries = hard;
+            _settledWords = settled;
+            _fedMeta = meta;
+            _tailKey = starts.Count > 0 ? starts[^1].Key : PlainKey;
+        }
+    }
+
+    /// <summary>Clears the output and translates all of <paramref name="turns"/>, then keeps following them.</summary>
+    public async Task TranslateAllTurnsAsync(IReadOnlyList<TranslationTurn> turns, CancellationToken cancellationToken = default)
+    {
+        Reset();
+        FeedTurns(turns);
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static (string Text, List<(int StartWord, long Key)> Starts, HashSet<int> Hard, int Settled, string Meta) FlattenTurns(
+        IReadOnlyList<TranslationTurn> turns)
+    {
+        var text = new StringBuilder();
+        var meta = new StringBuilder();
+        var starts = new List<(int, long)>();
+        var hard = new HashSet<int>();
+        var settledWords = 0;
+        var count = 0;
+        var inSettledPrefix = true;
+        foreach (var turn in turns)
+        {
+            var t = (turn.Text ?? "").Trim();
+            if (t.Length == 0)
+                continue;
+            var turnWords = WordSpans(t).Count;
+            if (text.Length > 0)
+                text.Append(' ');
+            text.Append(t);
+            starts.Add((count, turn.Key));
+            // A boundary before a settled turn is final: the turn before it can not grow into it. Before an unsettled turn the same speaker may
+            // simply go on, so there the turns are only a label for the draft.
+            if (turn.IsSettled && inSettledPrefix)
+            {
+                if (count > 0)
+                    hard.Add(count);
+                settledWords = count + turnWords;
+            }
+            else
+            {
+                inSettledPrefix = false;
+            }
+            count += turnWords;
+            meta.Append(turn.Key).Append(':').Append(count).Append(inSettledPrefix ? 's' : 'u').Append(';');
+        }
+        return (text.ToString(), starts, hard, settledWords, meta.ToString());
+    }
+
+    private void FeedCore(string fullText, string meta, List<(int StartWord, long Key)> turnStarts, int settledWords, HashSet<int> hard)
+    {
+        var finals = new List<(string Text, long Key)>();
         bool tailChanged;
         lock (_bufferLock)
         {
-            if (fullText == _fedText)
+            if (fullText == _fedText && meta == _fedMeta)
                 return;
             _fedText = fullText;
+            _fedMeta = meta;
+            _turnStarts = turnStarts;
+            _hardBoundaries = hard;
+            _settledWords = settledWords;
 
             var words = WordSpans(fullText);
             if (_anchorWords > words.Count)
                 _anchorWords = words.Count;
 
             // Complete sentences after the anchor that already appeared, unchanged, in
-            // the previous feed are stable: finalize them.
-            var sentences = CompleteSentences(fullText, words, _anchorWords, requireFollowingWord: true);
+            // the previous feed are stable: finalize them (when their words are settled).
+            var sentences = CompleteSentences(fullText, words, _anchorWords, requireFollowingWord: true, hard);
             var stable = 0;
             while (stable < sentences.Count && stable < _pendingSentences.Count
-                   && sentences[stable].Text == _pendingSentences[stable])
+                   && sentences[stable].Text == _pendingSentences[stable]
+                   && sentences[stable].EndWord <= settledWords)
             {
-                finals.Add(sentences[stable].Text);
+                finals.Add((sentences[stable].Text, KeyAt(sentences[stable].StartWord)));
                 _anchorWords = sentences[stable].EndWord;
                 stable++;
             }
@@ -190,22 +306,29 @@ public sealed class LiveTranslationSession : IAsyncDisposable
             // When the recognizer omits punctuation for a long stretch, finalize bounded
             // word-aligned chunks so translation keeps progressing. The newest words
             // stay out of the chunk: they are the ones a recognizer still revises.
-            while (SpanLength(words, _anchorWords, words.Count) > _options.MaxTailChars
-                   && words.Count - _anchorWords > ForceChunkKeepWords)
+            // (With turns the stretch ends at the next hard boundary, and nothing unsettled is cut.)
+            while (true)
             {
+                var segmentEnd = NextBoundary(_anchorWords, words.Count);
+                var keep = segmentEnd == words.Count ? ForceChunkKeepWords : 0;
+                var limit = Math.Min(segmentEnd - keep, settledWords);
+                if (SpanLength(words, _anchorWords, segmentEnd) <= _options.MaxTailChars || limit - _anchorWords < 1)
+                    break;
+
                 var end = _anchorWords + 1;
-                while (end < words.Count - ForceChunkKeepWords
-                       && SpanLength(words, _anchorWords, end + 1) <= _options.MaxTailChars)
+                while (end < limit && SpanLength(words, _anchorWords, end + 1) <= _options.MaxTailChars)
                     end++;
 
-                finals.Add(Slice(fullText, words, _anchorWords, end));
+                finals.Add((Slice(fullText, words, _anchorWords, end), KeyAt(_anchorWords)));
                 _anchorWords = end;
                 _pendingSentences.Clear();
             }
 
-            var tail = Slice(fullText, words, _anchorWords, words.Count);
+            // The draft is the unfinished text up to the next hard boundary; what follows waits for its own turn.
+            var tail = Slice(fullText, words, _anchorWords, NextBoundary(_anchorWords, words.Count));
             tailChanged = tail != _tail;
             _tail = tail;
+            _tailKey = KeyAt(_anchorWords);
         }
 
         if (!tailChanged && finals.Count == 0)
@@ -219,10 +342,33 @@ public sealed class LiveTranslationSession : IAsyncDisposable
             _draftSource = "";
         }
 
-        foreach (var sentence in finals)
-            EnqueueFinal(sentence);
+        foreach (var (sentence, key) in finals)
+            EnqueueFinal(sentence, key);
 
         ScheduleDraft();
+    }
+
+    /// <summary>First hard boundary after <paramref name="from"/>, or <paramref name="wordCount"/>. Call under <c>_bufferLock</c>.</summary>
+    private int NextBoundary(int from, int wordCount)
+    {
+        var next = wordCount;
+        foreach (var boundary in _hardBoundaries)
+            if (boundary > from && boundary < next)
+                next = boundary;
+        return next;
+    }
+
+    /// <summary>Key of the turn that contains word <paramref name="word"/> (0 without turns). Call under <c>_bufferLock</c>.</summary>
+    private long KeyAt(int word)
+    {
+        var key = _turnStarts.Count > 0 ? _turnStarts[0].Key : PlainKey;
+        foreach (var (start, k) in _turnStarts)
+        {
+            if (start > word)
+                break;
+            key = k;
+        }
+        return key;
     }
 
     /// <summary>
@@ -238,9 +384,14 @@ public sealed class LiveTranslationSession : IAsyncDisposable
         lock (_bufferLock)
         {
             _fedText = fullText;
+            _fedMeta = "";
+            _turnStarts = new();
+            _hardBoundaries = new();
+            _settledWords = int.MaxValue;
             _anchorWords = WordSpans(fullText).Count;
             _pendingSentences.Clear();
             _tail = "";
+            _tailKey = PlainKey;
         }
     }
 
@@ -257,7 +408,7 @@ public sealed class LiveTranslationSession : IAsyncDisposable
 
     private readonly record struct WordSpan(int Start, int End);
 
-    private readonly record struct Sentence(string Text, int EndWord);
+    private readonly record struct Sentence(string Text, int StartWord, int EndWord);
 
     private static List<WordSpan> WordSpans(string text)
     {
@@ -297,22 +448,24 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     /// the last sentence counts only when another word follows it; otherwise the
     /// unterminated remainder is returned as a final sentence too (flush).
     /// </summary>
-    private static List<Sentence> CompleteSentences(string text, List<WordSpan> words, int from, bool requireFollowingWord)
+    private static List<Sentence> CompleteSentences(
+        string text, List<WordSpan> words, int from, bool requireFollowingWord, HashSet<int> hardBoundaries)
     {
         var sentences = new List<Sentence>();
         var start = from;
         for (var i = from; i < words.Count; i++)
         {
-            if (!EndsSentence(text, words[i]))
+            // A hard turn boundary ends a sentence, punctuated or not.
+            if (!EndsSentence(text, words[i]) && !hardBoundaries.Contains(i + 1))
                 continue;
             if (requireFollowingWord && i + 1 >= words.Count)
                 break;
-            sentences.Add(new Sentence(Slice(text, words, start, i + 1), i + 1));
+            sentences.Add(new Sentence(Slice(text, words, start, i + 1), start, i + 1));
             start = i + 1;
         }
 
         if (!requireFollowingWord && start < words.Count)
-            sentences.Add(new Sentence(Slice(text, words, start, words.Count), words.Count));
+            sentences.Add(new Sentence(Slice(text, words, start, words.Count), start, words.Count));
 
         return sentences;
     }
@@ -324,18 +477,19 @@ public sealed class LiveTranslationSession : IAsyncDisposable
         _draftSource = "";
         _draftDecodedSource = "";
 
-        List<Sentence> remaining;
+        List<(string Text, long Key)> remaining;
         lock (_bufferLock)
         {
             var words = WordSpans(_fedText);
-            remaining = CompleteSentences(_fedText, words, Math.Min(_anchorWords, words.Count), requireFollowingWord: false);
+            remaining = CompleteSentences(_fedText, words, Math.Min(_anchorWords, words.Count), requireFollowingWord: false, _hardBoundaries)
+                .Select(s => (s.Text, KeyAt(s.StartWord))).ToList();
             _anchorWords = words.Count;
             _pendingSentences.Clear();
             _tail = "";
         }
 
-        foreach (var sentence in remaining)
-            EnqueueFinal(sentence.Text);
+        foreach (var (sentence, key) in remaining)
+            EnqueueFinal(sentence, key);
 
         await WaitForInflightAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -350,13 +504,21 @@ public sealed class LiveTranslationSession : IAsyncDisposable
         lock (_bufferLock)
         {
             _fedText = "";
+            _fedMeta = "";
+            _turnStarts = new();
+            _hardBoundaries = new();
+            _settledWords = int.MaxValue;
             _anchorWords = 0;
             _pendingSentences.Clear();
             _tail = "";
+            _tailKey = PlainKey;
         }
 
         lock (_stateLock)
         {
+            _committedByTurn.Clear();
+            _turnOrder.Clear();
+            _provisionalKey = PlainKey;
             _completed.Clear();
             _locked = "";
             _streaming = "";
@@ -508,7 +670,7 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     /// exact tail is promoted without decoding; otherwise the sentence is translated
     /// and streamed into the provisional area before being committed.
     /// </summary>
-    private void EnqueueFinal(string sentence)
+    private void EnqueueFinal(string sentence, long key)
     {
         // Captured now so a language change mid-flight does not re-target a queued sentence.
         var generation = Interlocked.Read(ref _generation);
@@ -534,8 +696,8 @@ public sealed class LiveTranslationSession : IAsyncDisposable
         }
 
         var task = promoted is not null
-            ? CommitPromotedAsync(sentence, promoted, generation)
-            : TranslateFinalAsync(sentence, request, generation);
+            ? CommitPromotedAsync(sentence, promoted, generation, key)
+            : TranslateFinalAsync(sentence, request, generation, key);
 
         lock (_inflightLock)
         {
@@ -544,7 +706,7 @@ public sealed class LiveTranslationSession : IAsyncDisposable
         }
     }
 
-    private async Task CommitPromotedAsync(string sentence, string text, long generation)
+    private async Task CommitPromotedAsync(string sentence, string text, long generation, long key)
     {
         if (!await TryEnterTranslateGateAsync().ConfigureAwait(false))
             return;
@@ -554,7 +716,7 @@ public sealed class LiveTranslationSession : IAsyncDisposable
                 return; // session was reset/disposed while queued
 
             ClearProvisional();
-            Commit(sentence, text);
+            Commit(sentence, text, key);
             RaiseTranslationChanged();
         }
         finally
@@ -563,7 +725,7 @@ public sealed class LiveTranslationSession : IAsyncDisposable
         }
     }
 
-    private async Task TranslateFinalAsync(string sentence, TranslationRequest request, long generation)
+    private async Task TranslateFinalAsync(string sentence, TranslationRequest request, long generation, long key)
     {
         try
         {
@@ -591,6 +753,12 @@ public sealed class LiveTranslationSession : IAsyncDisposable
                 previous = _locked + _streaming;
                 _locked = "";
                 _streaming = previous;
+                _provisionalKey = key;
+
+                // Sentences finalized together were queued before the first one was translated: the context is the sentence before this one
+                // as it stands now that this one holds the gate (the language and the sentence stay as queued).
+                if (_options.UseContext && _lastFinalSource.Length > 0 && request.PreviousSource != _lastFinalSource)
+                    request = request with { PreviousSource = _lastFinalSource, PreviousTranslation = _lastFinalTranslation };
             }
 
             var partial = new StringBuilder();
@@ -623,7 +791,7 @@ public sealed class LiveTranslationSession : IAsyncDisposable
             }
 
             if (result.Length > 0)
-                Commit(sentence, result);
+                Commit(sentence, result, key);
 
             lock (_stateLock)
                 _streaming = "";
@@ -649,13 +817,22 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     }
 
     /// <summary>Appends a finalized translation, remembers it, and makes it the context for the next sentence.</summary>
-    private void Commit(string sentence, string translation)
+    private void Commit(string sentence, string translation, long key)
     {
         lock (_stateLock)
         {
             if (_completed.Length > 0)
                 _completed.AppendLine();
             _completed.Append(translation);
+
+            if (!_committedByTurn.TryGetValue(key, out var turn))
+            {
+                _committedByTurn[key] = turn = new StringBuilder();
+                _turnOrder.Add(key);
+            }
+            if (turn.Length > 0)
+                turn.AppendLine();
+            turn.Append(translation);
 
             _lastFinalSource = sentence;
             _lastFinalTranslation = translation;
@@ -714,8 +891,13 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     private void ScheduleDraft()
     {
         string tail;
+        long tailKey;
         lock (_bufferLock)
+        {
             tail = _tail.Trim();
+            tailKey = _tailKey;
+            _draftKey = tailKey;
+        }
 
         if (tail.Length == 0)
         {
@@ -818,11 +1000,15 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     private async Task<bool> StreamDraftAsync(ITextTranslator translator, string source, CancellationToken ct)
     {
         string previous;
+        long draftKey;
+        lock (_bufferLock)
+            draftKey = _draftKey;
         lock (_stateLock)
         {
             previous = _locked + _streaming;
             _locked = "";
             _streaming = previous;
+            _provisionalKey = draftKey;
         }
 
         var request = BuildRequest(source);
@@ -957,9 +1143,35 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     private void RaiseTranslationChanged()
     {
         string text;
+        IReadOnlyList<TranslatedTurn> turns;
         lock (_stateLock)
+        {
             text = ComposeDisplayLocked();
+            turns = ComposeTurnsLocked();
+        }
         TranslationChanged?.Invoke(text);
+        TurnsChanged?.Invoke(turns);
+    }
+
+    /// <summary>Finalized sentences per turn plus the provisional text under the turn it belongs to. Must be called under <c>_stateLock</c>.</summary>
+    private List<TranslatedTurn> ComposeTurnsLocked()
+    {
+        var provisional = _locked + _streaming;
+        var turns = new List<TranslatedTurn>(_turnOrder.Count + 1);
+        var provisionalPlaced = provisional.Length == 0;
+        foreach (var key in _turnOrder)
+        {
+            var text = _committedByTurn[key].ToString();
+            if (!provisionalPlaced && key == _provisionalKey)
+            {
+                text = text.Length > 0 ? text + Environment.NewLine + provisional : provisional;
+                provisionalPlaced = true;
+            }
+            turns.Add(new TranslatedTurn(key, text));
+        }
+        if (!provisionalPlaced)
+            turns.Add(new TranslatedTurn(_provisionalKey, provisional));
+        return turns;
     }
 
     private void SetStatus(string status)
