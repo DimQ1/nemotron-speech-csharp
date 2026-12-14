@@ -1,0 +1,49 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/DiarizeJobWorker.cs
+  s_94617e18fc90e6::t_7ac71cf2c838cb 64,112-170
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveChannelEmbeddingProbe.cs
+  s_94617e18fc90e6::t_6208f46689c0d8 1-164
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveDiarizationOptions.cs
+  s_94617e18fc90e6::t_958f1c29bfed54 1-86
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveDiarizationStage.cs
+  s_94617e18fc90e6::t_ad41dcce76e649 1-350
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveRunSaver.cs
+  s_94617e18fc90e6::t_2891f053a983de 1-122
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveSpeakerLabeler.cs
+  s_94617e18fc90e6::t_c1ab8a85e023e2 1-131
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveSpeakerSession.cs
+  s_94617e18fc90e6::t_b0d4c89dd6eda8 1-202
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakerSettings.cs
+  s_94617e18fc90e6::t_c4a40b2d4e7d41 30-45
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelStorageLayout.cs
+  s_94617e18fc90e6::t_54ad33877499a5 73-79
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelStorageSummary.cs
+  s_94617e18fc90e6::t_dabd3f7e432050 121-124
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/FakeLiveDiarizer.cs
+  s_94617e18fc90e6::t_37fbf2c38b01a0 1-117
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveDiarizationStageTests.cs
+  s_94617e18fc90e6::t_df5ceaa216f3f9 1-278
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveRunSaverTests.cs
+  s_94617e18fc90e6::t_61d86a4a74edb9 1-167
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveSpeakerLabelerTests.cs
+  s_94617e18fc90e6::t_28f22d16468af8 1-174
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveSpeakerSessionTests.cs
+  s_94617e18fc90e6::t_8b4930b2967d0b 1-262
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/ModelStorageLayoutTests.cs
+  s_94617e18fc90e6::t_38efacbdf780e2 59-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "62120fdb9705ae6a82eb8257cd509a712a9fabf8",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
