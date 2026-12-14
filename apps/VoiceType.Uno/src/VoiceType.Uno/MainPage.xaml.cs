@@ -110,6 +110,9 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
         // Models may have been downloaded or deleted on the Models page.
         if (e.NavigationMode == Microsoft.UI.Xaml.Navigation.NavigationMode.Back)
         {
+            // The menu was closing when this page left the tree; make sure its click-catching layer is gone.
+            SettlePaneClosed();
+            DispatcherQueue?.TryEnqueue(SettlePaneClosed);
             ViewModel.RefreshModelBanners();
             // Recordings may have been deleted on the History pages.
             _ = ViewModel.RefreshHistorySummaryAsync();
@@ -532,13 +535,33 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
         try
         {
             Shell.IsPaneOpen = false;
-            // Some heads skip the close animation; never wait for long.
-            await Task.WhenAny(closed.Task, Task.Delay(400));
+            // PaneClosed comes when the close transition has finished. Navigating away before that stops the transition
+            // half way (see SettlePaneClosed), so wait for it; a head that never raises it costs 2 s at most.
+            await Task.WhenAny(closed.Task, Task.Delay(2000));
         }
         finally
         {
             Shell.PaneClosed -= OnPaneClosed;
         }
+
+        SettlePaneClosed();
+    }
+
+    /// <summary>
+    /// Puts a closed menu into its final visual state without the transition. The caller navigates to another page right
+    /// after <see cref="ClosePaneAsync"/>; on the Skia head the close storyboard stops when this cached page leaves the
+    /// tree, and the SplitView's full-page light-dismiss layer then stayed visible over the main screen when the user came
+    /// back (seen on 2026-12-14: after Settings no mouse click reached Record, Menu or Copy, while UI Automation Invoke
+    /// still worked). Opening and closing the menu again cleared it, which is what this does without the menu.
+    /// </summary>
+    private void SettlePaneClosed()
+    {
+        if (Shell.IsPaneOpen)
+            return;
+        // GoToState to the group's current state is a no-op, and the group already reports "Closed": step through another
+        // closed state first so the template really applies the closed values again (no transitions, same frame).
+        VisualStateManager.GoToState(Shell, "ClosedCompactLeft", false);
+        VisualStateManager.GoToState(Shell, "Closed", false);
     }
 
     private async void SpeechModels_Click(object sender, RoutedEventArgs e)
