@@ -118,6 +118,8 @@ public sealed class SpeakerEmbedder : IDisposable
     {
         Descriptor = descriptor;
         _engine = engine;
+        if (descriptor.Features == SpeakerFeatureKind.NemoMel)
+            throw new NotSupportedException("The NeMo mel front end of TitaNet is not implemented yet.");
         _fbank = descriptor.Features == SpeakerFeatureKind.WeSpeaker
             ? new KaldiFbank(FbankWindow.Hamming, 32768f)
             : new KaldiFbank(FbankWindow.Povey, 1f);
@@ -125,6 +127,9 @@ public sealed class SpeakerEmbedder : IDisposable
 
     /// <summary>Model folder, id and dimension.</summary>
     public SpeakerEmbeddingModelDescriptor Descriptor { get; }
+
+    /// <summary>The model's profile: vector space, thresholds.</summary>
+    public SpeakerModelProfile Profile => Descriptor.Profile;
 
     /// <summary>Identity of the model, copied into every <see cref="SpeakerEmbedding"/>.</summary>
     public string ModelId => Descriptor.ModelId;
