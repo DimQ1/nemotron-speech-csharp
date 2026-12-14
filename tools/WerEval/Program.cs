@@ -87,6 +87,9 @@ var streamingOptions = new ParakeetStreamingOptions();
 var nemotron = new NemotronStreamOptions();
 var gigaam = new GigaAmOptions();
 string? silero = null;
+int gatePreMs = GigaAmPauseGate.PreSpeechMs, gateHangMs = GigaAmPauseGate.HangoverMs;
+float gateThreshold = GigaAmPauseGate.Threshold;
+bool gateGain = true;
 string? hypOut = null;
 string? pauseLog = null;
 
@@ -113,6 +116,10 @@ for (int i = 3; i < args.Length; i++)
         case "--codec-only": codecOnly = true; break;
         case "--vad": nemotron.UseVad = true; break;
         case "--silero" when i + 1 < args.Length: silero = args[++i]; break;
+        case "--gate-pre-ms" when i + 1 < args.Length: gatePreMs = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
+        case "--gate-hang-ms" when i + 1 < args.Length: gateHangMs = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
+        case "--no-agc": gateGain = false; break;
+        case "--gate-threshold" when i + 1 < args.Length: gateThreshold = float.Parse(args[++i], CultureInfo.InvariantCulture); break;
         case "--threads" when i + 1 < args.Length: nemotron.Threads = int.Parse(args[++i], CultureInfo.InvariantCulture); gigaam = gigaam with { CpuThreads = nemotron.Threads }; break;
         case "--joint" when i + 1 < args.Length: nemotron.BatchedJoint = args[++i] != "frame"; gigaam = gigaam with { BatchedJoint = nemotron.BatchedJoint }; break;
         case "--future" when i + 1 < args.Length: gigaam = gigaam with { FutureContextMs = int.Parse(args[++i], CultureInfo.InvariantCulture) }; break;
@@ -163,7 +170,7 @@ if (codecOnly)
     return 0;
 }
 
-using var recognizer = CreateRecognizer(provider, modelDir, lang, ep, streamingOptions, nemotron, gigaam, silero);
+using var recognizer = CreateRecognizer(provider, modelDir, lang, ep, streamingOptions, nemotron, gigaam, silero, (gatePreMs, gateHangMs, gateThreshold, gateGain));
 var currentFile = "";
 StreamWriter? pauseWriter = null;
 if (recognizer is NemotronUtteranceRecognizer nemotronInfo)
@@ -408,7 +415,7 @@ static void PrintTop(string header, Dictionary<string, int> counts, int topN)
 static double Rate(int errors, int words) => words == 0 ? 0 : (double)errors / words;
 
 static IStreamingSpeechRecognizer CreateRecognizer(string provider, string modelDir, string? lang, string ep, ParakeetStreamingOptions streamingOptions,
-    NemotronStreamOptions nemotron, GigaAmOptions gigaam, string? silero) => provider switch
+    NemotronStreamOptions nemotron, GigaAmOptions gigaam, string? silero, (int Pre, int Hang, float Threshold, bool Gain) gate) => provider switch
 {
     "parakeet" => new ParakeetTdtRecognizer(
         modelDir,
@@ -426,7 +433,7 @@ static IStreamingSpeechRecognizer CreateRecognizer(string provider, string model
         new NemotronRecognizerOptions { CpuThreads = nemotron.Threads, BatchedJoint = nemotron.BatchedJoint, PauseState = nemotron.Pause, FlushClosingChunks = nemotron.ClosingChunks }),
     // --vad: the always-on pause gate the apps run it with (Silero next to the model folder, or --silero <path>); without it one raw stream.
     "gigaam" => nemotron.UseVad
-        ? GigaAmPauseGate.Wrap(new GigaAmRecognizer(modelDir, ep, lang, gigaam), modelDir, silero)
+        ? GigaAmPauseGate.Wrap(new GigaAmRecognizer(modelDir, ep, lang, gigaam), modelDir, silero, gate.Pre, gate.Hang, gate.Threshold, gate.Gain)
         : new GigaAmRecognizer(modelDir, ep, lang, gigaam),
     _ => throw new ArgumentException($"Unknown provider '{provider}'. Use 'parakeet', 'nemotron', 'gigaam', 'qwen3' or 'qwen3-streaming'."),
 };

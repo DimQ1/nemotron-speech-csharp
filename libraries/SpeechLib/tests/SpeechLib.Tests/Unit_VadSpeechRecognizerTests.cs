@@ -140,6 +140,23 @@ public sealed class Unit_VadSpeechRecognizerTests
     }
 
     [Fact]
+    public void ResetStreamingState_ResetsTheDetectorToo()
+    {
+        // The recurrent state of the detector must not leak from the end of one stream into the start of the next.
+        var vad = new FakeVad { Speech = true };
+        var inner = new RecordingRecognizer();
+        using var rec = new VadSpeechRecognizer(inner, vad);
+
+        rec.ProcessAudio(new float[1600]);
+        Assert.False(vad.ResetCalled);
+
+        rec.ResetStreamingState();
+
+        Assert.True(vad.ResetCalled);
+        Assert.True(inner.ResetCalled);
+    }
+
+    [Fact]
     public void LongSilence_FlushesInnerAndResetsStreamingState()
     {
         var vad = new FakeVad { Speech = true };

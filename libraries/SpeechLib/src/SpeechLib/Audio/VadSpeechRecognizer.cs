@@ -18,6 +18,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     private readonly int _preSpeechSamples;
     private readonly int _hangoverWindows;
     private readonly bool _allowDisable;
+    private readonly AutomaticGainControl? _gain;
     private bool _vadEnabled = true;
     private bool _inSpeech;
     private int _silenceWindows;
@@ -31,14 +32,20 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     /// False for a recognizer that needs the gate to work (GigaAM-Multilingual stops emitting text after a pause inside one stream): the
     /// gate then is the segmentation, and <see cref="TrySetVad"/> refuses to turn it off.
     /// </param>
+    /// <param name="gain">
+    /// Gain control applied to the input before the detector and the recognizer see it (a quiet microphone or recording is raised toward
+    /// speech level, loud audio is never changed). The detector scores a -45 dBFS recording as silence, so the gain has to come first.
+    /// </param>
     public VadSpeechRecognizer(
         IStreamingSpeechRecognizer inner,
         IVadFilter vad,
         int preSpeechMs = 250,
         int hangoverMs = 600,
-        bool allowDisable = true)
+        bool allowDisable = true,
+        AutomaticGainControl? gain = null)
     {
         _allowDisable = allowDisable;
+        _gain = gain;
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _vad = vad ?? throw new ArgumentNullException(nameof(vad));
         _preSpeechSamples = inner.SampleRate * preSpeechMs / 1000;
@@ -64,6 +71,9 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     public string? ProcessAudio(float[] chunk)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_gain is not null)
+            chunk = _gain.Process(chunk);
 
         if (!_vadEnabled)
             return _inner.ProcessAudio(chunk);
@@ -126,6 +136,9 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
         _inSpeech = false;
         _silenceWindows = 0;
         _preSpeech.Clear();
+        // A new stream starts the detector afresh: the recurrent state left by the end of the previous stream made Silero score the
+        // first words of the next recording as silence (clips that began right after another one were dropped whole).
+        _vad.Reset();
         _inner.ResetStreamingState();
     }
 
