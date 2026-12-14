@@ -1,0 +1,21 @@
+libraries/SpeechLib/src/SpeechLib/Translation/LiveTranslationSession.cs
+  s_94617e18fc90e6::t_58998a08f8c074 30-42,108-123,144-149,196-205,207-272,274-276,280,283-286,293-294,297-298,300,309-310,312-317,319,322,327-328,331,345-346,351-373,387-390,394,411,451-452,458-459,463,468,480,484-485,491-492,507-510,514,519-521,673,699-700,709,719,728,756-761,794,820,828-836,894,896,898-900,1003-1005,1011,1146,1148,1150-1151,1153-1174
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_LiveTranslationTurnsTests.cs
+  s_94617e18fc90e6::t_8cb077ea763601 1-245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "65777589da46b500d17593194431f1896b935676",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
