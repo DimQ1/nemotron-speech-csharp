@@ -113,7 +113,9 @@ public static class ModelCatalog
             Research: new ModelResearch(new WerMetrics(7.89, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md"),
             QuantizationFolder: "int4-int8"),
         // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, cache-aware streaming, plain ONNX Runtime) ─
-        // No WER/RTF figures yet: the TEST table (250 clips per language) is still to be measured, see docs in the File Map row.
+        // Measured 2026-12-14 on an idle CPU, tools/WerEval gigaam --streaming --vad --future 640, CV17 TEST, 250 clips x 9 languages (en ru de es fr it nl pt pl):
+        // WER = total over the nine languages (strict normaliser; Russian with yo folded into e: 3.77 % INT4, 3.58 % INT8), RTF = whole run. The raw head would be
+        // 7.72 % (INT4) but writes no punctuation; the app uses the e2e head.
         new(
             CommercialName: "GigaAM Multilingual v2",
             RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
@@ -124,7 +126,7 @@ public static class ModelCatalog
             ContextWindow: "0.64s",
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(Dataset: Cv17),
+            Research: new ModelResearch(new WerMetrics(8.71, 6.09, 13.23), new SpeedMetrics(0.127), Cv17, "build/wer-reports/gigaam-int4-20261214.md"),
             QuantizationFolder: "int4"),
         new(
             CommercialName: "GigaAM Multilingual v2",
@@ -136,7 +138,7 @@ public static class ModelCatalog
             ContextWindow: "0.64s",
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(Dataset: Cv17),
+            Research: new ModelResearch(new WerMetrics(8.26, 5.90, 12.56), new SpeedMetrics(0.154), Cv17, "build/wer-reports/gigaam-int8-20261214.md"),
             QuantizationFolder: "int8"),
 
         // ── Nemotron 3.5 ASR (RNN-T, ONNX Runtime, streaming) ──
