@@ -1,0 +1,29 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveChannelEmbeddingProbe.cs
+  s_94617e18fc90e6::t_ac31733d2ec1d9 31,57-62,93,105,119,125,143-155,175-176
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/LiveVoiceNamer.cs
+  s_94617e18fc90e6::t_b5916f2b156a6b 1-245
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/SpeakerNaming.cs
+  s_94617e18fc90e6::t_1af9079d3bc909 17-33,38,41-43
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceService.cs
+  s_94617e18fc90e6::t_8518302acba14b 254,335,368-370,372-377,379,393-461,473
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Voices/LiveVoiceNamerTests.cs
+  s_94617e18fc90e6::t_4494b949ab131a 1-127
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Voices/VoiceServiceTests.cs
+  s_94617e18fc90e6::t_fbf5363ea7c9d9 411-456
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0785e063d378d28f462c0c00d480fb8b94678902",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
