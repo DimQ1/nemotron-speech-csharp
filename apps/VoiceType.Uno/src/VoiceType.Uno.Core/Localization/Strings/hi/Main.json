@@ -67,6 +67,7 @@
   "Main.Transcript.HeaderSpeakers.other": "ट्रांसक्रिप्ट · {0} वक्ता",
   "Main.Transcript.HeaderSpeakersLoading": "ट्रांसक्रिप्ट · वक्ता लेबल लोड हो रहे हैं",
   "Main.Speakers.Pending": "~1 सेकंड में वक्ता",
+  "Main.Speakers.Overlap": "{0} + {1} (एक साथ)",
   "Main.Speakers.PausedBanner": "वक्ता लेबल रोके गए: यह कंप्यूटर दोनों मॉडल के साथ नहीं चल पा रहा। वक्ता रोकने के बाद जोड़े जाएँगे।",
   "Main.Speakers.FailedBanner": "इस रिकॉर्डिंग के लिए वक्ता लेबल बंद हैं। वक्ता रोकने के बाद जोड़े जाएँगे।",
   "Main.Speakers.Stopped": "वक्ता लेबल रुक गए: {0}",

@@ -77,7 +77,7 @@ public class LiveSpeakerSessionTests
     public async Task Label_ShouldAppearOnlyAfterTheFrontierCoversThePhrase()
     {
         // The diarizer trails by 2 s. A phrase spoken 2.0 to 5.0 is committed while 6.0 s were fed: the frontier is at 4.0.
-        using var rig = new Rig([(0, 4, 0), (4, 10, 1)], latency: 2.0);
+        using var rig = new Rig([(0, 6, 0), (6, 10, 1)], latency: 2.0);
 
         rig.Run(5.9);
         rig.Run(0.1, commit: ("good morning everyone", 2.0, 5.0));

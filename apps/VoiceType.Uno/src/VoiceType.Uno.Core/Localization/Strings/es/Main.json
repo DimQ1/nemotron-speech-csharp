@@ -67,6 +67,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Transcripción · {0} hablantes",
   "Main.Transcript.HeaderSpeakersLoading": "Transcripción · cargando etiquetas de hablantes",
   "Main.Speakers.Pending": "Hablante en ~1 s",
+  "Main.Speakers.Overlap": "{0} + {1} (a la vez)",
   "Main.Speakers.PausedBanner": "Etiquetas de hablantes en pausa: este equipo no puede con los dos modelos a la vez. Los hablantes se añadirán al detener.",
   "Main.Speakers.FailedBanner": "Las etiquetas de hablantes están desactivadas en esta grabación. Los hablantes se añadirán al detener.",
   "Main.Speakers.Stopped": "Etiquetas de hablantes detenidas: {0}",

@@ -297,6 +297,11 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
                 if (ViewModel.IsAutoScrollEnabled)
                     DispatcherQueue.TryEnqueue(() => ScrollToEnd(SpeakerScroll));
                 break;
+            case nameof(MainViewModel.TranslationSnapshot):
+                TranslationTurns.Show(ViewModel.TranslationSnapshot);
+                if (ViewModel.IsAutoScrollEnabled)
+                    DispatcherQueue.TryEnqueue(() => ScrollToEnd(TranslationTurnsScroll));
+                break;
             case nameof(MainViewModel.TranslatedText) when ViewModel.IsAutoScrollEnabled:
                 DispatcherQueue.TryEnqueue(() => ScrollToEnd(TranslationScroll));
                 break;

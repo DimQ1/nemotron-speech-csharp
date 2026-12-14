@@ -64,6 +64,7 @@
   "Main.Transcript.HeaderSpeakers.other": "文字起こし · 話者 {0} 人",
   "Main.Transcript.HeaderSpeakersLoading": "文字起こし · 話者ラベルを読み込み中",
   "Main.Speakers.Pending": "約 1 秒後に話者を表示",
+  "Main.Speakers.Overlap": "{0} + {1}（同時発話）",
   "Main.Speakers.PausedBanner": "話者ラベルを一時停止しました：このコンピューターは 2 つのモデルに追いつけません。停止後に話者を追加します。",
   "Main.Speakers.FailedBanner": "この録音では話者ラベルがオフです。停止後に話者を追加します。",
   "Main.Speakers.Stopped": "話者ラベルが停止しました：{0}",

@@ -67,6 +67,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Trascrizione · {0} parlanti",
   "Main.Transcript.HeaderSpeakersLoading": "Trascrizione · caricamento delle etichette dei parlanti",
   "Main.Speakers.Pending": "Parlante tra ~1 s",
+  "Main.Speakers.Overlap": "{0} + {1} (insieme)",
   "Main.Speakers.PausedBanner": "Etichette dei parlanti in pausa: questo computer non regge entrambi i modelli. I parlanti verranno aggiunti dopo Ferma.",
   "Main.Speakers.FailedBanner": "Le etichette dei parlanti sono disattivate per questa registrazione. I parlanti verranno aggiunti dopo Ferma.",
   "Main.Speakers.Stopped": "Etichette dei parlanti interrotte: {0}",

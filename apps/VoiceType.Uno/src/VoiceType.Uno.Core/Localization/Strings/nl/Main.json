@@ -67,6 +67,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Transcript · {0} sprekers",
   "Main.Transcript.HeaderSpeakersLoading": "Transcript · sprekerlabels laden",
   "Main.Speakers.Pending": "Spreker over ~1 s",
+  "Main.Speakers.Overlap": "{0} + {1} (tegelijk)",
   "Main.Speakers.PausedBanner": "Sprekerlabels gepauzeerd: deze computer houdt het met beide modellen niet bij. De sprekers worden na het stoppen toegevoegd.",
   "Main.Speakers.FailedBanner": "Sprekerlabels staan uit voor deze opname. De sprekers worden na het stoppen toegevoegd.",
   "Main.Speakers.Stopped": "Sprekerlabels gestopt: {0}",
