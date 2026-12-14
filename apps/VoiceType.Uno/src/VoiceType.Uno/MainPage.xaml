@@ -4,6 +4,7 @@
       xmlns:local="using:VoiceType.Uno"
       xmlns:utu="using:Uno.Toolkit.UI"
       xmlns:l="using:VoiceType.Uno.Presentation.Localization"
+      xmlns:controls="using:VoiceType.Uno.Presentation.Controls"
       NavigationCacheMode="Required"
       Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
   <!-- Layout (design docs/design/voicetype-uno-mobile §5): an overlay SplitView menu
@@ -236,6 +237,24 @@
               <ToggleSwitch Grid.Column="2" Style="{StaticResource ModeSwitchStyle}"
                             AutomationProperties.Name="{l:Tr Key=Main.Menu.LiveTranslation}"
                             IsOn="{x:Bind ViewModel.IsTranslationEnabled, Mode=TwoWay}" />
+            </Grid>
+
+            <Grid MinHeight="48" Padding="12,4" ColumnSpacing="12"
+                  Visibility="{x:Bind ViewModel.IsLiveSpeakerLabelsOffered}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <SymbolIcon Grid.Column="0" Symbol="People" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{l:Tr Key=Main.Menu.LiveSpeakers}" TextWrapping="Wrap" />
+                <TextBlock Text="{l:Tr Key=Main.Menu.LiveSpeakersHint}"
+                           Style="{StaticResource SecondaryLineStyle}" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch x:Name="LiveSpeakersSwitch" Grid.Column="2" Style="{StaticResource ModeSwitchStyle}"
+                            AutomationProperties.Name="{l:Tr Key=Main.Menu.LiveSpeakers}"
+                            IsOn="{x:Bind ViewModel.IsLiveSpeakerLabelsEnabled, Mode=TwoWay}" />
             </Grid>
 
             <Grid MinHeight="48" Padding="12,4" ColumnSpacing="12">
@@ -550,7 +569,7 @@
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="TranscriptTitle" Grid.Column="0"
-                           Text="{x:Bind ViewModel.TranscriptHeader, Mode=OneWay}"
+                           Text="{x:Bind ViewModel.TranscriptTitle, Mode=OneWay}"
                            Style="{StaticResource SecondaryLineStyle}"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <Button Grid.Column="1" Width="44" Height="44"
@@ -562,17 +581,39 @@
                 </Button>
               </Grid>
             </Border>
-            <ScrollViewer x:Name="TranscriptScroll" Grid.Row="1" Padding="4">
-              <TextBox Text="{x:Bind ViewModel.FloatingText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                       AutomationProperties.Name="{l:Tr Key=Main.Transcript.Name}"
-                       IsReadOnly="{x:Bind ViewModel.IsTranscriptReadOnly, Mode=OneWay}"
-                       AcceptsReturn="True"
-                       TextWrapping="Wrap"
-                       FontSize="15"
-                       BorderThickness="0"
-                       Background="Transparent"
-                       PlaceholderText="{l:Tr Key=Main.Transcript.Placeholder}" />
-            </ScrollViewer>
+            <Grid Grid.Row="1">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <!-- Live speaker labels paused / failed: the text goes on, the speakers are added after Stop. -->
+              <Border x:Name="SpeakerBanner" Grid.Row="0" Margin="12,8,12,0" Padding="12,8" CornerRadius="6"
+                      Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                      Visibility="{x:Bind ViewModel.IsSpeakerBannerVisible, Mode=OneWay}">
+                <TextBlock Text="{x:Bind ViewModel.SpeakerBannerText, Mode=OneWay}"
+                           TextWrapping="Wrap" FontSize="12"
+                           AutomationProperties.LiveSetting="Polite" />
+              </Border>
+              <ScrollViewer x:Name="TranscriptScroll" Grid.Row="1" Padding="4"
+                            Visibility="{x:Bind ViewModel.IsPlainTranscriptVisible, Mode=OneWay}">
+                <TextBox Text="{x:Bind ViewModel.FloatingText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{l:Tr Key=Main.Transcript.Name}"
+                         IsReadOnly="{x:Bind ViewModel.IsTranscriptReadOnly, Mode=OneWay}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         FontSize="15"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         PlaceholderText="{l:Tr Key=Main.Transcript.Placeholder}" />
+              </ScrollViewer>
+              <!-- The same transcript with "● Speaker N · mm:ss" over the turns (live speaker labels). -->
+              <ScrollViewer x:Name="SpeakerScroll" Grid.Row="1" Padding="4"
+                            Visibility="{x:Bind ViewModel.IsSpeakerViewVisible, Mode=OneWay}">
+                <controls:LiveSpeakerTurnsView x:Name="SpeakerTurns"
+                                               AutomationProperties.AutomationId="LiveSpeakerTurns"
+                                               AutomationProperties.Name="{l:Tr Key=Main.Transcript.Name}" />
+              </ScrollViewer>
+            </Grid>
           </Grid>
         </Border>
 

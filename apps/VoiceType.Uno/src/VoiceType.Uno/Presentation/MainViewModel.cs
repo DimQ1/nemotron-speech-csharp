@@ -164,6 +164,7 @@ public sealed partial class MainViewModel : ObservableObject
             // Raised on the decode thread after the last batch; the session is taken here
             // so a session started right after cannot be mistaken for this one.
             var historySession = Interlocked.Exchange(ref _historySession, null);
+            var liveSpeakers = Interlocked.Exchange(ref _liveSpeakers, null);
             _scheduler.Post(() =>
             {
                 IsRecording = false;
@@ -172,8 +173,11 @@ public sealed partial class MainViewModel : ObservableObject
 
                 // The final result was posted before this, so the field holds the
                 // finished text (plus whatever the user typed).
-                if (historySession is not null)
-                    _ = SaveHistorySessionAsync(historySession, FloatingText ?? "");
+                var saving = historySession is not null
+                    ? SaveHistorySessionAsync(historySession, FloatingText ?? "", liveLabels: liveSpeakers is not null)
+                    : Task.FromResult<LiveRecordingOutcome?>(null);
+                if (liveSpeakers is not null)
+                    _ = FinishLiveSpeakersAsync(liveSpeakers, saving);
             });
         };
         _modelPreparation.Changed += () => _scheduler.Post(RefreshModelFlags);
@@ -297,6 +301,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(StatePillText));
         OnPropertyChanged(nameof(ModeSummary));
         OnPropertyChanged(nameof(TranscriptHeader));
+        OnPropertyChanged(nameof(TranscriptTitle));
         OnPropertyChanged(nameof(QueueSummary));
         OnPropertyChanged(nameof(StatusNotice));
         OnPropertyChanged(nameof(AudioSourceLabel));
@@ -1012,9 +1017,12 @@ public sealed partial class MainViewModel : ObservableObject
             case nameof(IsTextInjectionEnabled):
                 OnPropertyChanged(nameof(ModeSummary));
                 UpdateKeepAliveNotice();
+                if (e.PropertyName == nameof(IsTextInjectionEnabled))
+                    RaiseSpeakerViewChanged();
                 break;
             case nameof(IsManualInputEnabled):
                 OnPropertyChanged(nameof(TranscriptHeader));
+                RaiseSpeakerViewChanged();
                 break;
             case nameof(StatusText):
                 OnPropertyChanged(nameof(StatusNotice));
@@ -1066,9 +1074,11 @@ public sealed partial class MainViewModel : ObservableObject
 
         var historySession = await BeginHistorySessionAsync();
         Volatile.Write(ref _historySession, historySession);
+        var liveSpeakers = BeginLiveSpeakers();
+        Volatile.Write(ref _liveSpeakers, liveSpeakers);
         try
         {
-            await _recognition.StartAsync(Settings, historySession);
+            await _recognition.StartAsync(Settings, ComposeTap(historySession, liveSpeakers));
             IsRecording = true;
             if (historySession?.AudioWarning is { } audioWarning)
                 SetStatus(() => audioWarning);
@@ -1082,6 +1092,7 @@ public sealed partial class MainViewModel : ObservableObject
             IsRecording = false;
             if (Interlocked.CompareExchange(ref _historySession, null, historySession) == historySession && historySession is not null)
                 _ = historySession.AbandonAsync();
+            AbandonLiveSpeakers(liveSpeakers);
         }
     }
 
@@ -1121,7 +1132,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Writes the finished session to History off the UI thread, then shows the snackbar.</summary>
-    private async Task SaveHistorySessionAsync(LiveRecordingSession session, string fieldAtEnd)
+    private async Task<LiveRecordingOutcome?> SaveHistorySessionAsync(LiveRecordingSession session, string fieldAtEnd, bool liveLabels = false)
     {
         LiveRecordingOutcome outcome;
         try
@@ -1131,7 +1142,7 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             _scheduler.Post(() => SetStatus(() => Loc.F("Main.Status.HistorySaveError", ex.Message)));
-            return;
+            return null;
         }
 
         // Gemma title as a low-priority job (only with History › Titles by Gemma on and the model installed).
@@ -1142,7 +1153,8 @@ public sealed partial class MainViewModel : ObservableObject
             HistoryLlmJobs.TryEnqueueSummarizeAfterSave(_jobs, _recordings, preparedId, _settingsStore.Current.History, Services.Jobs.GemmaAvailability.IsInstalled);
         // [speakers] Speaker detection in the background (Speakers.AutoAfterStop = Best; the model must be installed), or the
         // whole Reprocess chain when Reprocess.AutoNew is on. Never throws; does nothing when the model is missing.
-        if (outcome.RecordingId is { } labelledId && App.Services.GetService<ISpeakerService>() is { } speakers)
+        // With live labels the follow-up (store r1, offline run or not) is decided after the live stage has finished (FinishLiveSpeakersAsync).
+        if (!liveLabels && outcome.RecordingId is { } labelledId && App.Services.GetService<ISpeakerService>() is { } speakers)
             SpeakerAutomation.TryEnqueueAfterSave(speakers, App.Services.GetService<ReprocessChain>(), _recordings, labelledId,
                 _settingsStore.Current.History, OperatingSystem.IsAndroid());
 
@@ -1154,6 +1166,7 @@ public sealed partial class MainViewModel : ObservableObject
                 ShowSavedSnackbar(id);
         });
         await RefreshHistorySummaryAsync().ConfigureAwait(false);
+        return outcome;
     }
 
     [ObservableProperty]
@@ -1284,6 +1297,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Volatile.Read(ref _historySession) is { } historySession)
             historySession.UserTouched = true;
+        ClearLiveSpeakerView();
         _transcript.Clear();
         if (!IsTranslationEnabled)
             return;
@@ -1596,14 +1610,17 @@ public sealed partial class MainViewModel : ObservableObject
         });
         var historySession = await BeginHistorySessionAsync().ConfigureAwait(false);
         Volatile.Write(ref _historySession, historySession);
+        var liveSpeakers = BeginLiveSpeakers();
+        Volatile.Write(ref _liveSpeakers, liveSpeakers);
         try
         {
-            await _recognition.StartAsync(settings, historySession);
+            await _recognition.StartAsync(settings, ComposeTap(historySession, liveSpeakers));
         }
         catch
         {
             if (Interlocked.CompareExchange(ref _historySession, null, historySession) == historySession && historySession is not null)
                 _ = historySession.AbandonAsync();
+            AbandonLiveSpeakers(liveSpeakers);
             throw;
         }
         _scheduler.Post(() =>

@@ -171,7 +171,8 @@ public sealed class LiveSpeakerSession : IDisposable
             var timeline = stageState is LiveStageState.Running or LiveStageState.Completed or LiveStageState.Paused
                 ? _stage.Timeline
                 : null;
-            _lines = _labeler.Update(_timer.Segments, timeline, _stage.FrontierSeconds, final || stageState == LiveStageState.Completed);
+            _lines = _labeler.Update(_timer.Segments, timeline, _stage.FrontierSeconds, final || stageState == LiveStageState.Completed,
+                _stage.ArrivalOrder);
 
             var waiting = stageState is LiveStageState.Loading or LiveStageState.Running && !_completed;
             snapshot = new LiveSpeakerSnapshot(

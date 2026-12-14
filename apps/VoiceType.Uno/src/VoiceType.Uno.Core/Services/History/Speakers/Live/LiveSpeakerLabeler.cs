@@ -38,15 +38,20 @@ public sealed class LiveSpeakerLabeler
     /// <param name="segments">The committed phrases so far (their text may still change at the edges: a leading mark moves to the previous one).</param>
     /// <param name="timeline">The probabilities so far; null before the model is loaded (nothing is labelled).</param>
     /// <returns>One line per phrase, in order.</returns>
+    /// <param name="arrival">
+    /// Channels in order of their first turn (<see cref="LiveDiarizationStage.ArrivalOrder"/>); a speaker's number is his place in it, as in
+    /// the stored run. Null or a channel not in it yet: the next free number.
+    /// </param>
     public IReadOnlyList<LiveSpeakerLine> Update(
-        IReadOnlyList<TranscriptSegment> segments, SpeakerActivityTimeline? timeline, double frontierSeconds, bool final)
+        IReadOnlyList<TranscriptSegment> segments, SpeakerActivityTimeline? timeline, double frontierSeconds, bool final,
+        IReadOnlyList<int>? arrival = null)
     {
         ArgumentNullException.ThrowIfNull(segments);
         var lines = new List<LiveSpeakerLine>(segments.Count);
         foreach (var segment in segments)
         {
             if (timeline is not null && !_decided.Contains(segment.Index) && (final || segment.End <= frontierSeconds))
-                Decide(segment, timeline);
+                Decide(segment, timeline, arrival);
 
             if (_channelByIndex.TryGetValue(segment.Index, out var channel) && channel >= 0)
             {
@@ -61,7 +66,15 @@ public sealed class LiveSpeakerLabeler
         return lines;
     }
 
-    private void Decide(TranscriptSegment segment, SpeakerActivityTimeline timeline)
+    private static int IndexOf(IReadOnlyList<int> list, int value)
+    {
+        for (var i = 0; i < list.Count; i++)
+            if (list[i] == value)
+                return i;
+        return -1;
+    }
+
+    private void Decide(TranscriptSegment segment, SpeakerActivityTimeline timeline, IReadOnlyList<int>? arrival)
     {
         _decided.Add(segment.Index);
         var one = new TranscriptDocument { Segments = [segment] };
@@ -69,7 +82,13 @@ public sealed class LiveSpeakerLabeler
         var channel = layer.Segments.Count > 0 ? layer.Segments[0].Speaker : -1;
         _channelByIndex[segment.Index] = channel;
         if (channel >= 0 && !_numberByChannel.ContainsKey(channel))
-            _numberByChannel[channel] = _numberByChannel.Count + 1;
+        {
+            var rank = arrival is null ? -1 : IndexOf(arrival, channel);
+            var number = rank >= 0 ? rank + 1 : (_numberByChannel.Count == 0 ? 1 : _numberByChannel.Values.Max() + 1);
+            while (_numberByChannel.ContainsValue(number))
+                number++;
+            _numberByChannel[channel] = number;
+        }
     }
 }
 

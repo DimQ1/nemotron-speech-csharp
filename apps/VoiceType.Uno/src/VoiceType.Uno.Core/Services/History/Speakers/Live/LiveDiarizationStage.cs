@@ -79,6 +79,7 @@ public sealed class LiveDiarizationStage : IDisposable
     private double _busySeconds;
     private bool _flushRequested;
     private bool _disposed;
+    private int[] _arrival = [];
 
     public LiveDiarizationStage(DiarizerModelRef model, ILiveDiarizerFactory factory, LiveDiarizationOptions? options = null)
     {
@@ -106,6 +107,12 @@ public sealed class LiveDiarizationStage : IDisposable
 
     /// <summary>Everything before this time (recording seconds) is final.</summary>
     public double FrontierSeconds => Timeline.FrontierSeconds;
+
+    /// <summary>
+    /// The channels in order of their first turn (closed or still open): the order <see cref="SpeakerDirectory.ApplyRun"/> numbers the people of
+    /// the stored run in, so "Speaker N" on the live screen is the same "Speaker N" in History.
+    /// </summary>
+    public IReadOnlyList<int> ArrivalOrder => Volatile.Read(ref _arrival);
 
     /// <summary>Audio waiting for the diarizer, in seconds.</summary>
     public double LagSeconds => Interlocked.Read(ref _queuedSamples) / (double)_options.SampleRate;
@@ -250,6 +257,7 @@ public sealed class LiveDiarizationStage : IDisposable
                 _busySeconds += sw.Elapsed.TotalSeconds;
                 Interlocked.Add(ref _fedSamples, batch.Length);
                 Interlocked.Add(ref _queuedSamples, -batch.Length);
+                RefreshArrival(session);
                 RaiseAdvanced();
             }
         }
@@ -264,6 +272,20 @@ public sealed class LiveDiarizationStage : IDisposable
 
         // The loop ends when the queue was completed and drained (normal), or the token cancelled (pause / abort).
         FinishThread(session, token.IsCancellationRequested);
+    }
+
+    private long _arrivalFrames = -1;
+
+    private void RefreshArrival(ILiveDiarizerSession session)
+    {
+        // Turns change only when a step ran (every 0.7 to 1 s of audio); the batches in between add nothing.
+        var frames = session.Timeline.FrameCount;
+        if (frames == _arrivalFrames)
+            return;
+        _arrivalFrames = frames;
+        var order = session.GetTurns().Concat(session.GetOpenTurns())
+            .Where(t => t.Speaker >= 0).OrderBy(t => t.Start).Select(t => t.Speaker).Distinct().ToArray();
+        Volatile.Write(ref _arrival, order);
     }
 
     private void RaiseAdvanced()
@@ -299,6 +321,7 @@ public sealed class LiveDiarizationStage : IDisposable
                 {
                     session.Flush();
                     _busySeconds += sw.Elapsed.TotalSeconds;
+                    RefreshArrival(session);
                     lock (_gate)
                         _state = LiveStageState.Completed;
                     StateChanged?.Invoke(LiveStageState.Completed);

@@ -67,6 +67,30 @@ public class LiveSpeakerLabelerTests
     }
 
     [Fact]
+    public void Update_ShouldNumberSpeakersByTheirPlaceInTheArrivalOrderLikeTheStoredRun()
+    {
+        var labeler = new LiveSpeakerLabeler();
+        // Channel 4 spoke first (a short remark nobody has a phrase for), channel 1 second: the first phrase is channel 1's, and it is
+        // "Speaker 2", because that is what History will call the same person.
+        var timeline = Timeline(10, (0, 1, 4), (1, 10, 1));
+
+        var lines = labeler.Update([Segment(0, 3.0, 6.0)], timeline, 10, final: false, arrival: [4, 1]);
+
+        Assert.Equal(1, lines[0].Channel);
+        Assert.Equal(2, lines[0].Number);
+        Assert.Equal(1, lines[0].Color);
+    }
+
+    [Fact]
+    public void Update_ShouldUseTheNextFreeNumberForAChannelThatIsNotInTheArrivalOrderYet()
+    {
+        var labeler = new LiveSpeakerLabeler();
+        var timeline = Timeline(20, (0, 10, 2), (10, 20, 6));
+        var lines = labeler.Update([Segment(0, 1, 4), Segment(1, 11, 14)], timeline, 20, final: false, arrival: [2]);
+        Assert.Equal([1, 2], lines.Select(l => l.Number));
+    }
+
+    [Fact]
     public void Update_ShouldNeverTakeALabelBack()
     {
         var labeler = new LiveSpeakerLabeler();

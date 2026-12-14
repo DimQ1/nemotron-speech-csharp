@@ -99,6 +99,20 @@ public class LiveSpeakerSessionTests
     }
 
     [Fact]
+    public async Task Numbers_ShouldFollowTheOrderOfTheFirstTurnsNotTheOrderOfTheLabelledPhrases()
+    {
+        // Speaker 0 talks for the first two seconds without a committed phrase of its own; the first phrase is speaker 1's.
+        using var rig = new Rig([(0, 2, 0), (2, 12, 1)], latency: 1.0);
+        rig.Run(7.0, commit: ("the first phrase", 3.0, 6.0));
+        rig.Run(2.0);
+        await rig.Session.CompleteAsync();
+
+        var turn = Assert.Single(rig.Session.Snapshot.Turns);
+        Assert.Equal(2, turn.Number);
+        Assert.Equal(1, turn.Color);
+    }
+
+    [Fact]
     public async Task Preview_ShouldStayUnlabelledAndNeverBecomeATurn()
     {
         using var rig = new Rig([(0, 20, 0)], latency: 1.0);

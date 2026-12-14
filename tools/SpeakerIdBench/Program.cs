@@ -6,11 +6,13 @@
 //            ms per embedding (features and graph separately) on an idle CPU, sequential.
 //   combined --wav conv.wav --asr <parakeet dir> --diar <diarization dir> --model m.onnx --kind ...
 //            [--only asr,diar,embed (any subset)] [--paced] [--diar-threads 4] [--embed-threads 1] [--embed-win 3]
+//            [--diar-preset low_latency|ncpp_v3_streaming|eco_2s|...] [--diar-nospin] (session.intra_op.allow_spinning=0 on the diarizer)
 //            streaming Parakeet + StreamingDiarizer + one embedding of the last --embed-win seconds per second of audio,
 //            alone (--only) or concurrently; unpaced (throughput) or paced at real time (CPU load, lag).
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using SpeakerIdBench;
+using SpeakerEmbedder = SpeakerIdBench.SpeakerEmbedder; // the spike class (any model kind); SpeechLib.Diarization has the production one
 using SpeechLib;
 using SpeechLib.Diarization;
 using SpeechLib.ParakeetTdt;
@@ -111,7 +113,13 @@ static class Combined
         var onlySet = only?.Split(','); bool useAsr = onlySet is null || onlySet.Contains("asr"), useDiar = onlySet is null || onlySet.Contains("diar"), useEmb = onlySet is null || onlySet.Contains("embed");
 
         ParakeetTdtRecognizer? asr = useAsr ? new ParakeetTdtRecognizer(a.Req("asr")) : null;
-        StreamingDiarizer? diar = useDiar ? StreamingDiarizer.Create(new DiarizationModelOptions { ModelFolder = a.Req("diar"), Threads = diarThreads }) : null;
+        var presetKey = a.Get("diar-preset") ?? "low_latency";
+        var preset = Enum.GetValues<DiarizationPreset>().First(p => DiarizationConfig.ConfigKey(p) == presetKey);
+        StreamingDiarizer? diar = useDiar
+            ? StreamingDiarizer.Create(
+                new DiarizationModelOptions { ModelFolder = a.Req("diar"), Threads = diarThreads, DisableThreadSpinning = a.Has("diar-nospin") },
+                new StreamingDiarizerOptions { Preset = preset })
+            : null;
         SpeakerEmbedder? emb = useEmb ? new SpeakerEmbedder(a.Req("model"), a.Req("kind"), embThreads) : null;
         // warm-up (not measured)
         asr?.ProcessAudio(new float[asr.ChunkSamples]); asr?.ResetStreamingState();
@@ -166,6 +174,7 @@ static class Combined
         double total = wall.Elapsed.TotalSeconds;
         var cpu = (Process.GetCurrentProcess().TotalProcessorTime - cpu0).TotalSeconds;
         diar?.Flush();
+        Console.WriteLine($"diar={(useDiar ? $"{presetKey} threads={diarThreads} spin={(a.Has("diar-nospin") ? "off" : "on")}" : "-")}");
         Console.WriteLine($"mode={(paced ? "paced(1x)" : "unpaced")} only={only ?? "all"} audio={audioSec:F1}s feed-end={fedAt:F1}s wall={total:F1}s  RTF(wall/audio)={total / audioSec:F3}  CPU={cpu:F1}s = {cpu / audioSec:F2} cores-of-audio ({cpu / total:F2} avg busy cores)");
         string[] names = ["asr", "diar", "embed"];
         for (int i = 0; i < 3; i++)
