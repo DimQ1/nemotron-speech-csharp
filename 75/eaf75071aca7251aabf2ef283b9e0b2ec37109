@@ -1,0 +1,43 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/LiveVoiceSession.cs
+  s_94617e18fc90e6::t_3e954703d7a767 1-53
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceEmbedderFactory.cs
+  s_94617e18fc90e6::t_03cac9fc973a59 46-57
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceService.cs
+  s_94617e18fc90e6::t_b1d1818c0fbab7 18-23
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceUi.cs
+  s_94617e18fc90e6::t_eeb898232605f6 1-90
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Controls/LiveSpeakerTurnsView.cs
+  s_94617e18fc90e6::t_c37d072c67c471 21-22,30-36,39-44,48-61,71,90-91,127,129,141-148,150-152
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml
+  s_94617e18fc90e6::t_042d56ba4f6f71 287-354
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml.cs
+  s_94617e18fc90e6::t_56a3f62e0c27a6 5,101-179
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/SpeakersSheet.cs
+  s_94617e18fc90e6::t_250099144b0690 6,114-115,204,220-221,276-341
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/VoiceDialogs.cs
+  s_94617e18fc90e6::t_be91b3af703473 1-226
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.LiveSpeakers.cs
+  s_94617e18fc90e6::t_d1222fa67643ab 23,189-193,197,272-275
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/JobsServiceCollectionExtensions.cs
+  s_94617e18fc90e6::t_ac53ac1340410e 52-68
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/SpeakerJobExecutors.cs
+  s_94617e18fc90e6::t_7c20ae1d582a50 10,14-32
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Voices/VoiceFakes.cs
+  s_94617e18fc90e6::t_2f991aaa8f6c3c 82-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75eaf75071aca7251aabf2ef283b9e0b2ec37109",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
