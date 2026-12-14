@@ -659,11 +659,19 @@
                          Text="{x:Bind ViewModel.TranslationStatusText, Mode=OneWay}"
                          Style="{StaticResource SecondaryLineStyle}"
                          TextTrimming="CharacterEllipsis" />
-              <ScrollViewer x:Name="TranslationScroll" Grid.Row="1" Padding="12,6,12,12">
+              <ScrollViewer x:Name="TranslationScroll" Grid.Row="1" Padding="12,6,12,12"
+                            Visibility="{x:Bind ViewModel.IsTranslationPlainVisible, Mode=OneWay}">
                 <TextBlock Text="{x:Bind ViewModel.TranslatedText, Mode=OneWay}"
                            AutomationProperties.Name="{l:Tr Key=Main.Translation.Name}"
                            FontSize="15"
                            TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+              </ScrollViewer>
+              <!-- The same turns as the transcript card, with the translated text under each "● Speaker N · mm:ss" (live speaker labels). -->
+              <ScrollViewer x:Name="TranslationTurnsScroll" Grid.Row="1" Padding="4"
+                            Visibility="{x:Bind ViewModel.IsTranslationTurnsVisible, Mode=OneWay}">
+                <controls:LiveSpeakerTurnsView x:Name="TranslationTurns"
+                                               AutomationProperties.AutomationId="TranslationSpeakerTurns"
+                                               AutomationProperties.Name="{l:Tr Key=Main.Translation.Name}" />
               </ScrollViewer>
             </Grid>
           </Grid>

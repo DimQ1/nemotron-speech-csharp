@@ -73,6 +73,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Transkrypcja · {0} rozmówcy",
   "Main.Transcript.HeaderSpeakersLoading": "Transkrypcja · wczytywanie etykiet rozmówców",
   "Main.Speakers.Pending": "Rozmówca za ~1 s",
+  "Main.Speakers.Overlap": "{0} + {1} (jednocześnie)",
   "Main.Speakers.PausedBanner": "Etykiety rozmówców wstrzymane: ten komputer nie nadąża z oboma modelami. Rozmówcy zostaną dodani po zatrzymaniu.",
   "Main.Speakers.FailedBanner": "Etykiety rozmówców są wyłączone dla tego nagrania. Rozmówcy zostaną dodani po zatrzymaniu.",
   "Main.Speakers.Stopped": "Etykiety rozmówców zatrzymane: {0}",

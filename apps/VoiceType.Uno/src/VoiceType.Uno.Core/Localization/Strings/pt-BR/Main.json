@@ -67,6 +67,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Transcrição · {0} locutores",
   "Main.Transcript.HeaderSpeakersLoading": "Transcrição · carregando rótulos de locutores",
   "Main.Speakers.Pending": "Locutor em ~1 s",
+  "Main.Speakers.Overlap": "{0} + {1} (ao mesmo tempo)",
   "Main.Speakers.PausedBanner": "Rótulos de locutores pausados: este computador não acompanha os dois modelos. Os locutores serão adicionados após Parar.",
   "Main.Speakers.FailedBanner": "Os rótulos de locutores estão desativados nesta gravação. Os locutores serão adicionados após Parar.",
   "Main.Speakers.Stopped": "Rótulos de locutores parados: {0}",

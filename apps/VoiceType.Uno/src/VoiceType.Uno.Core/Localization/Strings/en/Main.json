@@ -67,6 +67,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Transcript · {0} speakers",
   "Main.Transcript.HeaderSpeakersLoading": "Transcript · loading speaker labels",
   "Main.Speakers.Pending": "Speaker in ~1 s",
+  "Main.Speakers.Overlap": "{0} + {1} (overlap)",
   "Main.Speakers.PausedBanner": "Speaker labels paused: this computer can't keep up with both models. Speakers will be added after Stop.",
   "Main.Speakers.FailedBanner": "Speaker labels are off for this recording. Speakers will be added after Stop.",
   "Main.Speakers.Stopped": "Speaker labels stopped: {0}",

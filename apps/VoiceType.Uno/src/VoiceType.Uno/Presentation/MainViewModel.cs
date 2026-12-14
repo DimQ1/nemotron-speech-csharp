@@ -124,6 +124,7 @@ public sealed partial class MainViewModel : ObservableObject
         _savedSnackbarTimer = scheduler.CreateOneShotTimer(SavedSnackbarDuration, () => IsSavedSnackbarVisible = false);
         _transcript = new TranscriptCoordinator(scheduler, () => FloatingText ?? "");
 
+        InitializeTurnTranslation();
         _selectedLanguage = Settings.Language;
         _audioSource = SettingsText.NormalizeAudioSource(Settings.AudioSource, PlatformUi.IsAndroidLayout);
         ConfigureTextInjector(Settings);
@@ -142,8 +143,7 @@ public sealed partial class MainViewModel : ObservableObject
         _transcript.TextChanged += text =>
         {
             FloatingText = text;
-            if (IsTranslationEnabled)
-                _translation.Feed(text);
+            _turnRouter.OnText(text); // plain text, unless the translation follows the speaker turns
         };
         _transcript.FinalCommitted += text =>
         {
@@ -152,8 +152,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (!string.IsNullOrEmpty(text))
                 TypeStableText(text);
 
-            if (IsTranslationEnabled)
-                _ = _translation.FlushAsync();
+            FlushTranslationAtEnd();
         };
 
         _recognition.PartialResult += _transcript.OnPartialResult;
@@ -938,7 +937,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         // Translate from now on only; "Translate all" covers the text already on screen.
-        _translation.StartFrom(FloatingText ?? "");
+        StartTranslationFromCurrent();
 
         // Warm up the translation engine in the background as soon as it's enabled.
         _ = _translation.EnsureConnectedAsync();
@@ -1017,7 +1016,7 @@ public sealed partial class MainViewModel : ObservableObject
             case nameof(IsTextInjectionEnabled):
                 OnPropertyChanged(nameof(ModeSummary));
                 UpdateKeepAliveNotice();
-                if (e.PropertyName == nameof(IsTextInjectionEnabled))
+                if (e.PropertyName is nameof(IsTextInjectionEnabled) or nameof(IsTranslationEnabled))
                     RaiseSpeakerViewChanged();
                 break;
             case nameof(IsManualInputEnabled):
@@ -1273,7 +1272,10 @@ public sealed partial class MainViewModel : ObservableObject
 
         try
         {
-            await _translation.TranslateAllAsync(FloatingText);
+            if (_turnRouter.CurrentTurns() is { } turns)
+                await _translation.TranslateAllTurnsAsync(turns);
+            else
+                await _translation.TranslateAllAsync(FloatingText);
         }
         catch (Exception ex)
         {
@@ -1304,7 +1306,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _translation.Reset();
         TranslatedText = "";
-        _translation.StartFrom("");
+        StartTranslationFromCurrent();
     }
 
     // ── Recording session: timer + keep-alive ───────────────────────────────
