@@ -1,5 +1,6 @@
 using SpeechLib;
 using SpeechLib.Audio;
+using SpeechLib.GigaAm;
 using SpeechLib.ModelFormats;
 using SpeechLib.Nemotron;
 using SpeechLib.ParakeetTdt;
@@ -10,7 +11,7 @@ namespace SpeechLib.Providers;
 
 /// <summary>
 /// Builds a streaming recognizer for a model folder, hiding the provider choice
-/// (Nemotron, Parakeet TDT, Qwen3, VibeVoice) and the shared Silero VAD gate behind a
+/// (Nemotron, Parakeet TDT, GigaAM, Qwen3, VibeVoice) and the shared Silero VAD gate behind a
 /// single entry point. Applications work only with the returned
 /// <see cref="IStreamingSpeechRecognizer"/>.
 /// </summary>
@@ -20,6 +21,7 @@ public static class RecognizerFactory
     {
         var langId = LanguageMapper.Resolve(options.Language);
         bool isParakeet = ParakeetTdtRecognizer.IsParakeetTdtModel(options.ModelPath);
+        bool isGigaAm = GigaAmRecognizer.IsGigaAmModel(options.ModelPath);
         bool isVibeVoice = VibeVoiceModelDetector.IsVibeVoiceAsrModel(options.ModelPath);
         bool isQwen3Streaming = Qwen3AsrStreamingRecognizer.IsQwen3AsrStreamingModel(options.ModelPath);
         bool isQwen3 = !isQwen3Streaming && Qwen3AsrRecognizer.IsQwen3AsrModel(options.ModelPath);
@@ -27,11 +29,17 @@ public static class RecognizerFactory
         // The WebGPU EP hard-crashes the process (0xC0000409, fail-fast in native
         // code) on the Qwen3 graphs, verified for both the streaming and the plain
         // model. A persisted setting must never take the app down, so the request
-        // is downgraded to CPU here, where the model family is known.
+        // is downgraded to CPU here, where the model family is known. GigaAM runs
+        // on the CPU only: its graphs were never run on the WebGPU EP.
         var executionProvider = options.ExecutionProvider;
         if (WebGpuRequest.IsWebGpuRequest(executionProvider) && (isQwen3 || isQwen3Streaming))
         {
             Console.WriteLine($"  Warning: WebGPU is not supported by the Qwen3 graphs (crash); using CPU for {options.ModelPath}.");
+            executionProvider = "cpu";
+        }
+        if (WebGpuRequest.IsWebGpuRequest(executionProvider) && isGigaAm)
+        {
+            Console.WriteLine($"  Warning: WebGPU is not supported for GigaAM (not verified); using CPU for {options.ModelPath}.");
             executionProvider = "cpu";
         }
 
@@ -39,6 +47,12 @@ public static class RecognizerFactory
             ? new VibeVoiceAsrRecognizer(
                 options.ModelPath,
                 executionProvider: executionProvider)
+            : isGigaAm
+            ? new GigaAmRecognizer(
+                options.ModelPath,
+                executionProvider,
+                options.Language,
+                new GigaAmOptions { FutureContextMs = GigaAmFutureContextMs(options.StreamingRightContextSeconds) })
             : isQwen3Streaming
             ? new Qwen3AsrStreamingRecognizer(
                 options.ModelPath,
@@ -63,14 +77,22 @@ public static class RecognizerFactory
         if (recognizer is ITranslationConfigurable translationConfigurable)
             translationConfigurable.TrySetTranslation(options.TranslationEnabled, options.TranslationLanguage ?? "auto");
 
+        // GigaAM cannot run through a pause in one stream: its gate is the segmentation, always on, and its model is found next to the
+        // model folder.
+        if (isGigaAm)
+            recognizer = GigaAmPauseGate.Wrap(recognizer, options.ModelPath, options.SileroVadPath);
         // Universal Silero VAD gate: recognizers without native VAD
         // or utterance endpointing get the shared external gate.
-        if (recognizer is not IUtteranceStreamingRecognizer &&
+        else if (recognizer is not IUtteranceStreamingRecognizer &&
             recognizer is not IRuntimeConfigurable)
             recognizer = WrapWithVad(recognizer, options.UseVad, options.SileroVadPath);
 
         return recognizer;
     }
+
+    /// <summary>The right context the app asks for (the Fast/Quality notion of the Parakeet recognizer) as a GigaAM future context; null = the model's default.</summary>
+    private static int? GigaAmFutureContextMs(double? rightContextSeconds) =>
+        rightContextSeconds is > 0 ? (int)Math.Round(rightContextSeconds.Value * 1000) : null;
 
     private static IStreamingSpeechRecognizer CreateNemotron(RecognizerFactoryOptions options, string? langId, string executionProvider)
     {
@@ -173,8 +195,9 @@ public sealed record RecognizerFactoryOptions
     public double? StreamingChunkSeconds { get; init; }
 
     /// <summary>
-    /// Future audio a frame needs before it is committed, in seconds (Parakeet TDT).
-    /// Null = provider default (1.0 s). Larger = more accurate commits, higher latency.
+    /// Future audio a frame needs before it is committed, in seconds (Parakeet TDT). GigaAM reads it as its future context and
+    /// rounds up to 0.16, 0.32 or 0.64 s.
+    /// Null = provider default (1.0 s; the model's own default for GigaAM). Larger = more accurate commits, higher latency.
     /// </summary>
     public double? StreamingRightContextSeconds { get; init; }
 

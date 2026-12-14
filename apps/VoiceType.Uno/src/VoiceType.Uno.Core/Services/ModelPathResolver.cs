@@ -162,7 +162,7 @@ public static class ModelPathResolver
 
     /// <summary>
     /// A model directory is usable when the shared scanner recognises it (Nemotron,
-    /// Parakeet TDT, VibeVoice, Qwen3) and it is not broken. Earlier this
+    /// Parakeet TDT, GigaAM, VibeVoice, Qwen3) and it is not broken. Earlier this
     /// accepted only Nemotron/Qwen3-streaming folders, so a Parakeet or VibeVoice
     /// model picked in Settings was silently replaced by the first Nemotron folder.
     /// </summary>
@@ -204,6 +204,11 @@ public static class ModelPathResolver
 
         if (Qwen3ModelDetector.IsQwen3AsrStreamingModel(path))
             return Qwen3ModelDetector.IsCompleteQwen3AsrStreamingModel(path)
+                ? ModelIntegrity.Complete
+                : ModelIntegrity.Broken;
+
+        if (GigaAmModelDetector.IsGigaAmModel(path))
+            return GigaAmModelDetector.IsCompleteGigaAmModel(path)
                 ? ModelIntegrity.Complete
                 : ModelIntegrity.Broken;
 

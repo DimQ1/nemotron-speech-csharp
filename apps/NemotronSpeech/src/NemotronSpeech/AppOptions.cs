@@ -6,7 +6,7 @@ namespace NemotronSpeech;
 public sealed record AppOptions
 {
     public const string Usage =
-        "Usage: NemotronSpeech <model_path> <audio_file|--mic|--loopback|--mix> [ep: cpu|webgpu|webgpu:hp] [--language <code>] " +
+        "Usage: NemotronSpeech <model_path> <audio_file|--mic|--loopback|--mix> [ep: cpu|webgpu|webgpu:hp] [--language <code>] [--future-ms <160|320|640>] " +
         "[--word-timestamps] [--translate <lang>] " +
         "[--translate-backend <http|native>] [--translate-url <url>] [--translate-model <name>] " +
         "[--litert-model-path <path>] [--litert-backend <cpu|gpu>] [--litert-num-threads <n>]";
@@ -16,6 +16,9 @@ public sealed record AppOptions
     public string ExecutionProvider { get; init; } = "follow_config";
     public string LanguageArg { get; init; } = "";
     public bool UseVad { get; init; }
+
+    /// <summary>GigaAM-Multilingual only: future audio per step in milliseconds (160, 320 or 640; null = the model's default, 640).</summary>
+    public int? FutureMs { get; init; }
     public bool WordTimestamps { get; init; }
     public CaptureMode Mode { get; init; } = CaptureMode.File;
 
@@ -61,6 +64,13 @@ public sealed record AppOptions
                 case "--mix":  opts = opts with { Mode = CaptureMode.Mix }; break;
                 case "--language" or "-l" when i + 1 < args.Length:
                     opts = opts with { LanguageArg = args[++i] }; break;
+                case "--future-ms":
+                    if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out var futureMs) || futureMs <= 0)
+                        throw new ArgumentException("--future-ms expects a positive number of milliseconds (160, 320 or 640).");
+
+                    opts = opts with { FutureMs = futureMs };
+                    i++;
+                    break;
                 case "--use_vad":
                     if (i + 1 >= args.Length || !bool.TryParse(args[i + 1], out var useVad))
                         throw new ArgumentException("--use_vad expects true or false.");

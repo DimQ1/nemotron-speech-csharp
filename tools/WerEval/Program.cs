@@ -10,10 +10,12 @@
 // insertions, deletions) computed from word-level alignment.
 //
 // Usage:
-//   WerEval <parakeet|nemotron|qwen3|qwen3-streaming> <modelDir> <audioRoot> [--max N] [--lang en|ru]
+//   WerEval <parakeet|nemotron|gigaam|qwen3|qwen3-streaming> <modelDir> <audioRoot> [--max N] [--max-per-dir N] [--lang en|ru]
 //           [--streaming] [--top N] [--verbose] [--trace] [--save report.md]
 //           [--codec wav|opus:<kbps>[:audio|voip[:complexity]]] [--codec-only]
 //           [--threads N] [--joint batched|frame]   (nemotron: intra-op threads; batched or frame-by-frame joint for A/B)
+//           [--future 160|320|640] [--head e2e|raw] [--flush-pad <s>]   (gigaam: future context, output head, silence appended at the flush;
+//            --lang auto lets the model detect the language, otherwise the language is taken from the folder name (cv17/ru))
 //
 // --codec round-trips every utterance through SpeechLib.AudioStorage (the recordings
 // history writer + reader) before recognition, to measure what storing audio costs in
@@ -34,6 +36,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using SpeechLib;
 using SpeechLib.AudioStorage;
+using SpeechLib.GigaAm;
 using SpeechLib.Nemotron;
 using SpeechLib.ParakeetTdt;
 using SpeechLib.Qwen3;
@@ -42,13 +45,14 @@ if (args.Length == 0 || args[0] is "--list-gpus")
 {
     if (args.Length == 0)
     {
-        Console.WriteLine("Usage: WerEval <parakeet|nemotron|qwen3|qwen3-streaming> <modelDir> <audioRoot> [--max N] [--lang en|ru] [--streaming] [--top N] [--verbose] [--trace] [--save report.md] [--ep cpu|webgpu[...]]");
+        Console.WriteLine("Usage: WerEval <parakeet|nemotron|gigaam|qwen3|qwen3-streaming> <modelDir> <audioRoot> [--max N] [--max-per-dir N] [--lang en|ru] [--streaming] [--top N] [--verbose] [--trace] [--save report.md] [--ep cpu|webgpu[...]]");
         Console.WriteLine("       WerEval --list-gpus");
         Console.WriteLine("  --ep specs: cpu (default) | webgpu | webgpu:<hp|lp|index> | webgpu:0,layout=NHWC,capture=1");
         Console.WriteLine("              nemotron: WebGPU runs the encoder on a discrete GPU only; index/options are ignored, lp and no discrete GPU mean CPU");
         Console.WriteLine("  --codec wav|opus:<kbps>[:audio|voip[:complexity]]  round-trip audio through the recording store first; --codec-only skips ASR");
         Console.WriteLine("  parakeet streaming: --chunk <s> --right <s> --left <s> --silence <s> --onset <s> --no-preview (see ParakeetTdtRecognizer)");
         Console.WriteLine("  nemotron: --threads <n> (intra-op threads, default from the core count) --joint batched|frame (default batched)");
+        Console.WriteLine("  gigaam: --future 160|320|640 (future context in ms, default from the model) --head e2e|raw --flush-pad <s> --threads <n> --joint batched|frame --vad (pause gate) --silero <path>; --lang auto = language detection");
         return 1;
     }
 
@@ -69,6 +73,7 @@ var modelDir = args[1];
 var audioRoot = Path.GetFullPath(args[2]);
 
 int max = int.MaxValue;
+int maxPerDir = int.MaxValue;
 string? lang = null;
 bool streaming = false;
 bool verbose = false;
@@ -80,6 +85,11 @@ RecordingAudioFormat? codec = null;
 bool codecOnly = false;
 var streamingOptions = new ParakeetStreamingOptions();
 var nemotron = new NemotronStreamOptions();
+var gigaam = new GigaAmOptions();
+string? silero = null;
+int gatePreMs = GigaAmPauseGate.PreSpeechMs, gateHangMs = GigaAmPauseGate.HangoverMs;
+float gateThreshold = GigaAmPauseGate.Threshold;
+bool gateGain = true;
 string? hypOut = null;
 string? pauseLog = null;
 
@@ -88,6 +98,7 @@ for (int i = 3; i < args.Length; i++)
     switch (args[i])
     {
         case "--max" when i + 1 < args.Length: max = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
+        case "--max-per-dir" when i + 1 < args.Length: maxPerDir = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
         case "--lang" when i + 1 < args.Length: lang = args[++i]; break;
         case "--ep" when i + 1 < args.Length: ep = args[++i]; break;
         case "--streaming": streaming = true; break;
@@ -104,8 +115,16 @@ for (int i = 3; i < args.Length; i++)
         case "--codec" when i + 1 < args.Length: codec = RecordingAudioFormat.Parse(args[++i]); break;
         case "--codec-only": codecOnly = true; break;
         case "--vad": nemotron.UseVad = true; break;
-        case "--threads" when i + 1 < args.Length: nemotron.Threads = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
-        case "--joint" when i + 1 < args.Length: nemotron.BatchedJoint = args[++i] != "frame"; break;
+        case "--silero" when i + 1 < args.Length: silero = args[++i]; break;
+        case "--gate-pre-ms" when i + 1 < args.Length: gatePreMs = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
+        case "--gate-hang-ms" when i + 1 < args.Length: gateHangMs = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
+        case "--no-agc": gateGain = false; break;
+        case "--gate-threshold" when i + 1 < args.Length: gateThreshold = float.Parse(args[++i], CultureInfo.InvariantCulture); break;
+        case "--threads" when i + 1 < args.Length: nemotron.Threads = int.Parse(args[++i], CultureInfo.InvariantCulture); gigaam = gigaam with { CpuThreads = nemotron.Threads }; break;
+        case "--joint" when i + 1 < args.Length: nemotron.BatchedJoint = args[++i] != "frame"; gigaam = gigaam with { BatchedJoint = nemotron.BatchedJoint }; break;
+        case "--future" when i + 1 < args.Length: gigaam = gigaam with { FutureContextMs = int.Parse(args[++i], CultureInfo.InvariantCulture) }; break;
+        case "--head" when i + 1 < args.Length: gigaam = gigaam with { Head = args[++i] }; break;
+        case "--flush-pad" when i + 1 < args.Length: gigaam = gigaam with { FlushPaddingSeconds = double.Parse(args[++i], CultureInfo.InvariantCulture) }; break;
         case "--pause" when i + 1 < args.Length:
             nemotron.Pause = nemotron.Pause with
             {
@@ -151,7 +170,7 @@ if (codecOnly)
     return 0;
 }
 
-using var recognizer = CreateRecognizer(provider, modelDir, lang, ep, streamingOptions, nemotron);
+using var recognizer = CreateRecognizer(provider, modelDir, lang, ep, streamingOptions, nemotron, gigaam, silero, (gatePreMs, gateHangMs, gateThreshold, gateGain));
 var currentFile = "";
 StreamWriter? pauseWriter = null;
 if (recognizer is NemotronUtteranceRecognizer nemotronInfo)
@@ -168,6 +187,8 @@ if (recognizer is NemotronUtteranceRecognizer nemotronInfo)
             $"{string.Join(',', d.KeepLettersPerChunk)}\t{string.Join(',', d.FreshLettersPerChunk)}\t{d.KeepText.Trim()}\t{d.FreshText.Trim()}");
     }
 }
+if ((recognizer as GigaAmRecognizer ?? (recognizer as SpeechLib.Audio.VadSpeechRecognizer)?.Inner as GigaAmRecognizer) is { } gigaInfo)
+    Console.WriteLine($"GigaAM stream: pause gate={(recognizer is SpeechLib.Audio.VadSpeechRecognizer ? "on" : "off")} future={gigaInfo.FutureContextMs} ms (chunk {gigaInfo.ChunkFrames} frames, {gigaInfo.ChunkSamples} samples) head={gigaInfo.Head} language={(lang ?? "from folder")} threads={gigaam.CpuThreads?.ToString(CultureInfo.InvariantCulture) ?? "auto"} flush-pad={gigaam.FlushPaddingSeconds}s");
 StreamWriter? hypWriter = hypOut is null ? null : new StreamWriter(hypOut, append: false, new UTF8Encoding(false));
 if (recognizer is ParakeetTdtRecognizer parakeetInfo && streaming)
     Console.WriteLine($"Parakeet streaming: chunk={parakeetInfo.ChunkSeconds:F2}s right={parakeetInfo.RightContextSeconds:F2}s left={parakeetInfo.LeftContextSeconds:F2}s silence={parakeetInfo.SilenceContextSeconds:F2}s onset={parakeetInfo.OnsetContextSeconds:F2}s preview={parakeetInfo.PreviewEnabled}");
@@ -175,6 +196,8 @@ if (recognizer is ParakeetTdtRecognizer parakeetInfo && streaming)
 var wavs = Directory.EnumerateFiles(audioRoot, "*.wav", SearchOption.AllDirectories)
     .Where(w => File.Exists(Path.ChangeExtension(w, ".txt")))
     .OrderBy(p => p, StringComparer.Ordinal)
+    .GroupBy(w => Path.GetDirectoryName(w) ?? ".")
+    .SelectMany(g => g.Take(maxPerDir))
     .Take(max)
     .ToList();
 
@@ -287,6 +310,9 @@ PrintRow(total);
 if (streaming)
     PrintStreamingRows(datasets.Values.OrderBy(d => d.Name, StringComparer.Ordinal).Append(total));
 
+using (var self = Process.GetCurrentProcess())
+    Console.WriteLine($"\nPeak memory: working set {self.PeakWorkingSet64 / 1048576.0:F0} MB, peak private {self.PeakPagedMemorySize64 / 1048576.0:F0} MB");
+
 if (codec is not null)
 {
     PrintCodecStats(codec, codecStats);
@@ -389,7 +415,7 @@ static void PrintTop(string header, Dictionary<string, int> counts, int topN)
 static double Rate(int errors, int words) => words == 0 ? 0 : (double)errors / words;
 
 static IStreamingSpeechRecognizer CreateRecognizer(string provider, string modelDir, string? lang, string ep, ParakeetStreamingOptions streamingOptions,
-    NemotronStreamOptions nemotron) => provider switch
+    NemotronStreamOptions nemotron, GigaAmOptions gigaam, string? silero, (int Pre, int Hang, float Threshold, bool Gain) gate) => provider switch
 {
     "parakeet" => new ParakeetTdtRecognizer(
         modelDir,
@@ -405,7 +431,11 @@ static IStreamingSpeechRecognizer CreateRecognizer(string provider, string model
     // Raw input (no gain control): the accuracy of the model itself.
     "nemotron" => new NemotronUtteranceRecognizer(modelDir, ep, lang is null ? null : LanguageMapper.Resolve(lang), nemotron.UseVad,
         new NemotronRecognizerOptions { CpuThreads = nemotron.Threads, BatchedJoint = nemotron.BatchedJoint, PauseState = nemotron.Pause, FlushClosingChunks = nemotron.ClosingChunks }),
-    _ => throw new ArgumentException($"Unknown provider '{provider}'. Use 'parakeet', 'nemotron', 'qwen3' or 'qwen3-streaming'."),
+    // --vad: the always-on pause gate the apps run it with (Silero next to the model folder, or --silero <path>); without it one raw stream.
+    "gigaam" => nemotron.UseVad
+        ? GigaAmPauseGate.Wrap(new GigaAmRecognizer(modelDir, ep, lang, gigaam), modelDir, silero, gate.Pre, gate.Hang, gate.Threshold, gate.Gain)
+        : new GigaAmRecognizer(modelDir, ep, lang, gigaam),
+    _ => throw new ArgumentException($"Unknown provider '{provider}'. Use 'parakeet', 'nemotron', 'gigaam', 'qwen3' or 'qwen3-streaming'."),
 };
 
 static TranscribeRun Transcribe(IStreamingSpeechRecognizer recognizer, float[] samples, bool streaming, bool trace, string fileLabel)

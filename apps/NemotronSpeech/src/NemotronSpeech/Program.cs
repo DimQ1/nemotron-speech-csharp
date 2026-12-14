@@ -6,6 +6,7 @@ using Microsoft.ML.OnnxRuntime;
 using NemotronSpeech;
 using SpeechLib;
 using SpeechLib.Decorators;
+using SpeechLib.GigaAm;
 using SpeechLib.LiteRT;
 using SpeechLib.LiteRT.Native;
 using SpeechLib.Models;
@@ -39,11 +40,13 @@ internal static class Program
             if (langId is not null)
                 Console.WriteLine($"  Language: {opts.LanguageArg} -> lang_id={langId}");
 
-            // The model folder selects the engine: a Parakeet TDT ONNX export (config.json)
-            // streams through ParakeetTdtRecognizer, anything else is a Nemotron model.
+            // The model folder selects the engine: a Parakeet TDT or GigaAM-Multilingual ONNX export (config.json)
+            // streams through its own recognizer, anything else is a Nemotron model.
             using IStreamingSpeechRecognizer session = ParakeetTdtRecognizer.IsParakeetTdtModel(opts.ModelPath)
                 ? CreateParakeet(opts)
-                : CreateNemotron(opts);
+                : GigaAmRecognizer.IsGigaAmModel(opts.ModelPath)
+                    ? CreateGigaAm(opts)
+                    : CreateNemotron(opts);
 
             // Wrap with decorators for metrics and logging
             using ITextTranslator? translator = CreateTranslator(opts);
@@ -133,6 +136,22 @@ internal static class Program
                 Console.WriteLine("  Model: single-language (no lang_id needed)");
             Console.WriteLine("  Use VAD: " + nemotron.VadStatus);
         }
+        return recognizer;
+    }
+
+    private static IStreamingSpeechRecognizer CreateGigaAm(AppOptions opts)
+    {
+        var recognizer = RecognizerFactory.Create(new RecognizerFactoryOptions
+        {
+            ModelPath = opts.ModelPath,
+            ExecutionProvider = opts.ExecutionProvider,
+            Language = opts.LanguageArg,
+            StreamingRightContextSeconds = opts.FutureMs is { } ms ? ms / 1000.0 : null,
+        });
+        Console.WriteLine($"  Model: GigaAM-Multilingual v2 (CPU, {recognizer.ChunkSamples * 1000 / recognizer.SampleRate} ms per step; "
+            + (string.IsNullOrEmpty(opts.LanguageArg) ? "language detected by the model" : $"language {opts.LanguageArg}") + ")");
+        if (opts.UseVad)
+            Console.WriteLine("  Use VAD: not used (the stream runs continuously)");
         return recognizer;
     }
 

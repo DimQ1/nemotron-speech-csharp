@@ -45,6 +45,24 @@ public static class LanguageMapper
         {"auto", 101},
     };
 
+    /// <summary>
+    /// The shortest language code that maps to <paramref name="id"/> (<c>11</c> gives <c>ru</c>, <c>12</c> gives <c>pt-BR</c>), or null
+    /// for an id no code maps to. Lets a recognizer that works with ISO codes (GigaAM) accept the numeric ids a caller resolved
+    /// through <see cref="Resolve"/>.
+    /// </summary>
+    public static string? CodeForId(int id)
+    {
+        string? best = null;
+        foreach (var (code, value) in Map)
+        {
+            if (value != id)
+                continue;
+            if (best is null || code.Length < best.Length || (code.Length == best.Length && string.CompareOrdinal(code, best) < 0))
+                best = code;
+        }
+        return best;
+    }
+
     /// <summary>Resolve language code/name/number to lang_id string. Empty => auto.</summary>
     public static string? Resolve(string? langArg)
     {

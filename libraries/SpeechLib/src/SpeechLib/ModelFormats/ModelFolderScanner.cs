@@ -5,7 +5,7 @@ namespace SpeechLib.ModelFormats;
 /// Recognizes Nemotron exports (<c>genai_config.json</c>, the config file name of the
 /// ONNX Runtime GenAI export format the models are published in) and
 /// Parakeet TDT exports (<c>config.json</c> with <c>model_type:
-/// "nemo-conformer-tdt"</c>), plus regular and manifest-based Qwen3-ASR ONNX
+/// "nemo-conformer-tdt"</c>), GigaAM-Multilingual exports (<c>model_type: "gigaam-multilingual-streaming"</c>), plus regular and manifest-based Qwen3-ASR ONNX
 /// packages. Shared by the Uno settings screens and the model path
 /// resolver so all of them detect the same folders.
 /// </summary>
@@ -19,6 +19,7 @@ public static class ModelFolderScanner
 
         return File.Exists(Path.Combine(modelDir, "genai_config.json"))
             || ParakeetModelDetector.IsParakeetTdtModel(modelDir)
+            || GigaAmModelDetector.IsGigaAmModel(modelDir)
             || VibeVoiceModelDetector.IsVibeVoiceAsrModel(modelDir)
             || Qwen3ModelDetector.IsQwen3AsrModel(modelDir)
             || Qwen3ModelDetector.IsQwen3AsrStreamingModel(modelDir);
