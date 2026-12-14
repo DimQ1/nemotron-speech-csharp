@@ -143,7 +143,7 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
             static string SpeakerName(int channel, int number) => VoiceType.Uno.Voices.LiveSpeakerNames.Label(channel) switch
             {
                 { IsSuggestion: false } label => label.Name,
-                { } label => Loc.F("Main.Speakers.MaybeName", DefaultName(number), label.Name),
+                { } label => Loc.F("Voices.Live.MaybeName", DefaultName(number), label.Name),
                 _ => DefaultName(number),
             };
             var name = labelled

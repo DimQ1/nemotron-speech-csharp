@@ -176,7 +176,7 @@ internal static class VoiceDialogs
             }
             var (a, b, _) = pairs[0];
             if (await HistoryDialogs.AskAsync(root, Loc.F("Voices.Duplicates.Pair", a.Name, b.Name), Loc.F("Voices.Duplicates.Body", a.Name, b.Name),
-                    Loc.F("Voices.Duplicates.Merge", a.Name)))
+                    Loc.F("Voices.Duplicates.Merge", a.Name), Loc.T("Voices.Duplicates.Keep")))
                 service.Library.Merge(a.Id, b.Id);
             else
                 service.Library.MarkNotSame(a.Id, b.Id);
