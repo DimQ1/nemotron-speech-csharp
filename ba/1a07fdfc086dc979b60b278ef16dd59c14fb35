@@ -1,0 +1,45 @@
+tools/converters/GigaAmMultilingual/verify/cmp_hyp.py
+  s_94617e18fc90e6::t_e16e7d340248fb 1-17
+tools/converters/GigaAmMultilingual/verify/gcommon.py
+  s_94617e18fc90e6::t_5bcda31e6bedad 1-32
+tools/converters/GigaAmMultilingual/verify/parity_onnx.py
+  s_94617e18fc90e6::t_5b4dcfb0c5adbd 1-45
+tools/converters/GigaAmMultilingual/verify/score.py
+  s_94617e18fc90e6::t_287ea970d1d660 1-98
+tools/converters/GigaAmMultilingual/verify/show_diff.py
+  s_94617e18fc90e6::t_240fca4ce0b890 1-18
+tools/converters/GigaAmMultilingual/verify/test_step_torch.py
+  s_94617e18fc90e6::t_9bd77b5075ecda 1-49
+tools/converters/GigaAmMultilingual/verify/torch_ref.py
+  s_94617e18fc90e6::t_522181935081fa 1-40
+tools/converters/GigaAmMultilingual/verify/wercommon.py
+  s_94617e18fc90e6::t_9998dac032c3c7 1-51
+tools/converters/GigaAmMultilingual/README.md
+  s_ed25ada7a8ae8e::t_12f92a77743c69 1-88
+tools/converters/GigaAmMultilingual/requirements.txt
+  s_ed25ada7a8ae8e::t_6fe92ca6cab284 1-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ba1a07fdfc086dc979b60b278ef16dd59c14fb35",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_ed25ada7a8ae8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a55485a417dfa56b4",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
