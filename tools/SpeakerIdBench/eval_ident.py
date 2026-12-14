@@ -61,8 +61,8 @@ def main():
     out = {}
     for name in a.models.split(","):
         mod = S.SpeakerModel(name, a.threads)
-        z = np.load(S.ROOT / "emb" / f"{name}.npz")
-        wcache_path = S.ROOT / "emb" / f"win_{name}.npz"
+        z = np.load(S.EMB / f"{name}.npz")
+        wcache_path = S.EMB / f"win_{name}.npz"
         wc = dict(np.load(wcache_path)) if wcache_path.exists() else {}
         # dev mean for optional centring (clip embeddings of dev clients)
         dev_keys = [k for k in z.files if split_of(k.split("/")[1].split("_")[0]) == "dev" and k.split("/")[1].split("_")[0] not in cross]

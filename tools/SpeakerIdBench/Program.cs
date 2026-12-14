@@ -4,6 +4,7 @@
 //            Kaldi fbank + embedding in C#; compare with embed_clips/knf in Python (compare_parity.py).
 //   cost     --model m.onnx --kind ... --wav long.wav [--threads 1,2] [--seconds 1,2,3,5,10] [--repeat 20]
 //            ms per embedding (features and graph separately) on an idle CPU, sequential.
+//   hybrid-parity / hybrid-cost: see HybridBench.cs (section 13, hybrid CAM++ + TitaNet-small graph)
 //   combined --wav conv.wav --asr <parakeet dir> --diar <diarization dir> --model m.onnx --kind ...
 //            [--only asr,diar,embed (any subset)] [--paced] [--diar-threads 4] [--embed-threads 1] [--embed-win 3]
 //            [--embed-folder <model folder> [--embed-ep webgpu]] (the production embedder instead of the spike class)
@@ -81,8 +82,14 @@ switch (cmd)
     }
     case "combined":
         return Combined.Run(a, ReadWav(a.Req("wav")));
+    case "hybrid-parity":
+        return HybridBench.Parity(a, ReadWav);
+    case "hybrid-webgpu":
+        return HybridBench.WebGpuCheck(a, ReadWav);
+    case "hybrid-cost":
+        return HybridBench.Cost(a, ReadWav);
     default:
-        Console.WriteLine("commands: parity | cost | combined (see the header of Program.cs)");
+        Console.WriteLine("commands: parity | cost | combined | hybrid-parity | hybrid-cost (see the header of Program.cs)");
         return 1;
 }
 

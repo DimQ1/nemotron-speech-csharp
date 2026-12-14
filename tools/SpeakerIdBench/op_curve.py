@@ -17,7 +17,7 @@ ap.add_argument("--snr", type=float, default=None); a = ap.parse_args()
 sel = json.load(open(S.ROOT / "cv" / "selected.json")); cross = set(sel["cross"])
 rng = np.random.default_rng(5)
 for name in a.models.split(","):
-    z = np.load(S.ROOT / "emb" / f"{name}.npz"); wc = np.load(S.ROOT / "emb" / f"win_{name}.npz")
+    z = np.load(S.EMB / f"{name}.npz"); wc = np.load(S.EMB / f"win_{name}.npz")
     suffix = f"/snr{a.snr:g}" if a.snr is not None else ""
     for n in map(int, a.n.split(",")):
         sets = []

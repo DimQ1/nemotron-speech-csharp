@@ -5,7 +5,7 @@ Per client (selected.json order, shard = index % --shards):
   probes: windows of exactly N s of speech (N = 2, 3, 5; at most 2 per N, non-overlapping from the start) cut from the
           concatenation of the speech-only PROBE audio (en: clips 2-3, ru: clips 4-5, single: its only clip),
           each embedded clean and with 10 dB pink noise (same recipe and seeding as eval_ident.py).
-Output <root>/big/emb/<lang>_s<shard>.npz with keys  <client>|enr  and  <client>|w<N>|<k>|clean|snr10 .
+Output <emb-dir>/<lang>_s<shard>.npz (default <root>/big/emb; the TitaNet study uses <root>/titanet/emb/<model>) with keys  <client>|enr  and  <client>|w<N>|<k>|clean|snr10 .
 A client whose audio is not all there yet is retried until <root>/big/dl.done exists (download finished).
   python embed_big.py --shard 0 --shards 3
 """
@@ -23,13 +23,13 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--shard", type=int, default=0); ap.add_argument("--shards", type=int, default=1)
     ap.add_argument("--root", default=str(S.ROOT)); ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--model", default="campplus_zh_en_adv", help="a key of spkid_common.MODELS (phase 2: an INT8 file)")
-    ap.add_argument("--emb-dir", default="emb", help="folder under <root>/big that receives the embeddings (default: the fp32 reference set)")
+    ap.add_argument("--emb-dir", default="emb", help="embeddings folder: relative = under <root>/big (default: the fp32 reference set), absolute = as given (TitaNet study)")
     ap.add_argument("--ns", default="2,3,5", help="probe lengths in seconds")
     a = ap.parse_args()
     NS = tuple(int(x) for x in a.ns.split(","))
     big = Path(a.root) / "big"; sel = json.load(open(big / "selected.json"))
     mod = S.SpeakerModel(a.model, a.threads)
-    (big / a.emb_dir).mkdir(exist_ok=True)
+    (big / a.emb_dir).mkdir(parents=True, exist_ok=True)
     for lang in ("en", "ru"):
         out = big / a.emb_dir / f"{lang}_s{a.shard}.npz"
         cache = dict(np.load(out)) if out.exists() else {}
@@ -67,7 +67,7 @@ def main():
                         nz = pink_noise(len(seg), np.random.default_rng(zlib.crc32(key.encode())))
                         cache[key + "|snr10"] = mod.embed(seg + nz * np.sqrt(np.mean(seg ** 2)) * 10 ** (-SNR / 20))
                 pending.remove(c); progressed = True
-                if len(cache) - last_save > 600:
+                if len(cache) - last_save > 120:
                     np.savez(out, **cache); last_save = len(cache); print(lang, a.shard, "left", len(pending), flush=True)
             if pending and not progressed: time.sleep(60)
         np.savez(out, **cache)

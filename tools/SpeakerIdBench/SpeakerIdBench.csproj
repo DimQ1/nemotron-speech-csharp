@@ -13,6 +13,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- section 13: the repo's NeMo mel (Nemotron front end, internal) is linked as source to time and check the real C# path for TitaNet -->
+    <Compile Include="..\..\libraries\SpeechLib\src\SpeechLib.Providers\Nemotron\NemotronStreamingMel.cs" Link="Linked\NemotronStreamingMel.cs" />
+    <Compile Include="..\..\libraries\SpeechLib\src\SpeechLib.Providers\Nemotron\DlibKissRealFft.cs" Link="Linked\DlibKissRealFft.cs" />
     <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.Providers\SpeechLib.Providers.csproj" />
     <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.Diarization\SpeechLib.Diarization.csproj" />
   </ItemGroup>

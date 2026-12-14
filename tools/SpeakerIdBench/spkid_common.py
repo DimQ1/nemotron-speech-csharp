@@ -15,6 +15,8 @@ import soundfile as sf
 
 ROOT = Path(os.environ.get("SPKID_ROOT", "F:/nemotron-speech/speaker-id"))
 SR = 16000
+# clip / window embedding caches (eval_*.py, op_curve.py, conv_ident.py, dedupe_curve.py); the TitaNet study points it at <root>/titanet/emb_spike
+EMB = Path(os.environ.get("SPKID_EMB", ROOT / "emb"))
 
 
 def load_wav(path) -> np.ndarray:
@@ -60,7 +62,9 @@ class SpeakerModel:
         so.intra_op_num_threads = threads
         so.inter_op_num_threads = 1
         so.log_severity_level = 3
-        self.sess = ort.InferenceSession(str(ROOT / "models" / spec["file"]), so, providers=["CPUExecutionProvider"])
+        f = spec["file"]
+        path = ROOT / "titanet" / "models" / f[len("@titanet/"):] if f.startswith("@titanet/") else ROOT / "models" / f
+        self.sess = ort.InferenceSession(str(path), so, providers=["CPUExecutionProvider"])
         self.kind = spec["kind"]
         self.in_names = [i.name for i in self.sess.get_inputs()]
         self.out_name = spec["out"]
@@ -68,6 +72,8 @@ class SpeakerModel:
 
     # ---- features -------------------------------------------------------------------------------------
     def features(self, a: np.ndarray) -> np.ndarray:
+        import sys
+        if str(ROOT / "pylib") not in sys.path: sys.path.append(str(ROOT / "pylib"))  # python -I ignores PYTHONPATH
         import kaldi_native_fbank as knf
 
         if self.kind in ("wespeaker", "3dspeaker"):
@@ -131,7 +137,11 @@ MODELS = {
     # voice library phase 2: quantised CAM++ (absolute paths: ROOT / "models" / <absolute> is the absolute path)
     "campplus_zh_en_adv_int8dyn": dict(file="F:/nemotron-speech/phase2/quant/campplus_int8_dynamic.onnx", kind="3dspeaker", out="embedding"),
     "campplus_zh_en_adv_int8sta": dict(file="F:/nemotron-speech/phase2/quant/campplus_int8_static.onnx", kind="3dspeaker", out="embedding"),
+    # section 12 (TitaNet study): "@titanet/" = <root>/titanet/models/ (sherpa-onnx export of NGC nvidia/nemo/titanet_large, sha256 in section 12)
+    "titanet_large": dict(file="@titanet/nemo_en_titanet_large.onnx", kind="titanet", out="embs"),
 }
+# models of the pre-existing spike (embeddings in <root>/emb); the TitaNet study adds titanet_large
+SPIKE_MODELS = [m for m in MODELS if m != "titanet_large" and "int8" not in m]
 
 
 # ---------------------------------------------------------------------------------------------------------

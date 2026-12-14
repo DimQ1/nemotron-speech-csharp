@@ -43,7 +43,7 @@ class Pool:
         sg = [c for c in cl if sel[lang][c]["kind"] == "single"]
         # s-norm cohort: a slice of the DEV single-clip people is taken out of the impostor pool (never evaluated, never
         # in a library) and its 2 s windows are the cohort of BOTH sides; en 1/3 of the DEV singles, ru 1/2
-        self.cohort = np.zeros((0, 192), np.float32)
+        self.cohort = np.zeros((0, 0), np.float32)  # dimension-free (192 for one model, 384 for a fused pair)
         if side == "dev":
             m = 3 if lang == "en" else 2
             coh = [c for c in sg if (zlib.crc32(c.encode()) // 2) % m == 0]
