@@ -1,0 +1,62 @@
+### asr|low_latency|4|on|paced   background python CPU during run: 34.7 s
+diar=-
+mode=paced(1x) only=asr audio=101.8s feed-end=101.8s wall=101.8s  RTF(wall/audio)=1.000  CPU=556.6s = 5.47 cores-of-audio (5.47 avg busy cores)
+  asr    finished at 101.8s (lag after audio end 0.0s), busy 55.6s = 0.547 s per audio s
+### asr,diar|ncpp_v3_streaming|4|off|paced   background python CPU during run: 53.2 s
+diar=ncpp_v3_streaming threads=4 spin=off
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.8s  RTF(wall/audio)=1.000  CPU=631.1s = 6.20 cores-of-audio (6.20 avg busy cores)
+  asr    finished at 101.8s (lag after audio end 0.0s), busy 59.5s = 0.584 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 18.8s = 0.185 s per audio s
+### asr,diar|ncpp_v3_streaming|2|off|paced   background python CPU during run: 34.1 s
+diar=ncpp_v3_streaming threads=2 spin=off
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.9s  RTF(wall/audio)=1.002  CPU=623.5s = 6.13 cores-of-audio (6.12 avg busy cores)
+  asr    finished at 101.9s (lag after audio end 0.2s), busy 59.6s = 0.585 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 26.9s = 0.264 s per audio s
+### asr,diar|low_latency|4|off|paced   background python CPU during run: 48.0 s
+diar=low_latency threads=4 spin=off
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.9s  RTF(wall/audio)=1.001  CPU=675.8s = 6.64 cores-of-audio (6.64 avg busy cores)
+  asr    finished at 101.9s (lag after audio end 0.1s), busy 61.9s = 0.608 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 32.5s = 0.320 s per audio s
+### asr,diar|low_latency|4|on|paced   background python CPU during run: 47.0 s
+diar=low_latency threads=4 spin=on
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.8s  RTF(wall/audio)=1.000  CPU=1007.4s = 9.90 cores-of-audio (9.90 avg busy cores)
+  asr    finished at 101.8s (lag after audio end 0.0s), busy 63.1s = 0.620 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 38.2s = 0.375 s per audio s
+### asr,diar,embed|ncpp_v3_streaming|4|off|paced   background python CPU during run: 24.4 s
+diar=ncpp_v3_streaming threads=4 spin=off
+mode=paced(1x) only=asr,diar,embed audio=101.8s feed-end=101.8s wall=101.9s  RTF(wall/audio)=1.001  CPU=656.1s = 6.45 cores-of-audio (6.44 avg busy cores)
+  asr    finished at 101.9s (lag after audio end 0.1s), busy 60.8s = 0.597 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 19.2s = 0.189 s per audio s
+  embed  finished at 101.8s (lag after audio end 0.0s), busy 7.2s = 0.070 s per audio s
+  embeddings: 101 x 3s window, 71.0 ms each (in this run)
+### asr|low_latency|4|on|paced   background python CPU during run: 12.5 s
+diar=-
+mode=paced(1x) only=asr audio=101.8s feed-end=101.8s wall=101.8s  RTF(wall/audio)=1.000  CPU=581.7s = 5.72 cores-of-audio (5.72 avg busy cores)
+  asr    finished at 101.8s (lag after audio end 0.0s), busy 58.2s = 0.572 s per audio s
+### asr,diar|ncpp_v3_streaming|4|off|paced   background python CPU during run: 14.0 s
+diar=ncpp_v3_streaming threads=4 spin=off
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.9s  RTF(wall/audio)=1.001  CPU=566.6s = 5.57 cores-of-audio (5.56 avg busy cores)
+  asr    finished at 101.9s (lag after audio end 0.1s), busy 53.9s = 0.530 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 17.4s = 0.171 s per audio s
+### asr,diar|ncpp_v3_streaming|2|off|paced   background python CPU during run: 6.9 s
+diar=ncpp_v3_streaming threads=2 spin=off
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.8s  RTF(wall/audio)=1.000  CPU=552.0s = 5.43 cores-of-audio (5.42 avg busy cores)
+  asr    finished at 101.8s (lag after audio end 0.0s), busy 52.8s = 0.519 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 23.7s = 0.233 s per audio s
+### asr,diar|low_latency|4|off|paced   background python CPU during run: 12.4 s
+diar=low_latency threads=4 spin=off
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.9s  RTF(wall/audio)=1.001  CPU=594.0s = 5.84 cores-of-audio (5.83 avg busy cores)
+  asr    finished at 101.9s (lag after audio end 0.1s), busy 53.1s = 0.522 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 28.7s = 0.282 s per audio s
+### asr,diar|low_latency|4|on|paced   background python CPU during run: 13.5 s
+diar=low_latency threads=4 spin=on
+mode=paced(1x) only=asr,diar audio=101.8s feed-end=101.8s wall=101.8s  RTF(wall/audio)=1.001  CPU=949.7s = 9.33 cores-of-audio (9.33 avg busy cores)
+  asr    finished at 101.8s (lag after audio end 0.1s), busy 55.0s = 0.540 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 29.6s = 0.291 s per audio s
+### asr,diar,embed|ncpp_v3_streaming|4|off|paced   background python CPU during run: -426.0 s
+diar=ncpp_v3_streaming threads=4 spin=off
+mode=paced(1x) only=asr,diar,embed audio=101.8s feed-end=101.8s wall=101.8s  RTF(wall/audio)=1.000  CPU=561.7s = 5.52 cores-of-audio (5.52 avg busy cores)
+  asr    finished at 101.8s (lag after audio end 0.0s), busy 51.8s = 0.509 s per audio s
+  diar   finished at 101.8s (lag after audio end 0.0s), busy 15.9s = 0.156 s per audio s
+  embed  finished at 101.8s (lag after audio end 0.0s), busy 5.7s = 0.056 s per audio s
+  embeddings: 101 x 3s window, 56.9 ms each (in this run)

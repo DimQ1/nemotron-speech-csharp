@@ -61,7 +61,7 @@ public interface IDiarizerFactory
 /// The app passes <see cref="ModelStorageLayout.DiarizationScanRoots"/> (<c>&lt;models root&gt;/diarization</c> first, then the flat
 /// root of older versions); Models › Speakers downloads the catalog models (<see cref="DiarizationModelCatalog"/>) into the first.
 /// </remarks>
-public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots) : IDiarizerFactory
+public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots) : IDiarizerFactory, ILiveDiarizerFactory
 {
     public DiarizerModelRef? Find(string? preferredFolder = null)
     {
@@ -106,6 +106,65 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots) 
         {
             loaded.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>Loads the model for the live stage: a <see cref="StreamingDiarizer"/> on the preset of <paramref name="options"/>.</summary>
+    public ILiveDiarizerSession CreateLive(DiarizerModelRef model, LiveDiarizerOptions options)
+    {
+        var preset = ParsePreset(options.Preset);
+        if (preset == DiarizationPreset.Offline)
+            preset = DiarizationPreset.NcppV3Streaming; // "offline" is not a streaming geometry
+        var precision = model.Precision == nameof(DiarizationPrecision.Fp32) ? DiarizationPrecision.Fp32 : DiarizationPrecision.Int8;
+        var loaded = DiarizationModel.Load(new DiarizationModelOptions
+        {
+            ModelFolder = model.Folder,
+            Precision = precision,
+            Threads = options.Threads,
+            DisableThreadSpinning = options.DisableThreadSpinning,
+        });
+        try
+        {
+            // The full timeline is kept: it becomes the stored run (about 23 MB per two hours).
+            var diarizer = new StreamingDiarizer(loaded, new StreamingDiarizerOptions { Preset = preset });
+            var g = loaded.Config.GetGeometry(preset);
+            var mode = new DiarizationModeInfo
+            {
+                Preset = DiarizationConfig.ConfigKey(preset),
+                LatencySec = Math.Round(g.BufferLatencySeconds, 2),
+                SpkcacheLen = loaded.Config.Aosc.CacheLen,
+                FifoLen = g.FifoLen,
+                ChunkLen = g.ChunkLen,
+                RightContext = g.RightContext,
+                UpdatePeriod = g.UpdatePeriod,
+            };
+            return new LiveSession(loaded, diarizer, mode);
+        }
+        catch
+        {
+            loaded.Dispose();
+            throw;
+        }
+    }
+
+    private sealed class LiveSession(DiarizationModel model, StreamingDiarizer diarizer, DiarizationModeInfo mode) : ILiveDiarizerSession
+    {
+        public DiarizationModeInfo Mode { get; } = mode;
+        public string ExecutionProvider => model.ExecutionProvider;
+        public DiarizationPreset Preset => diarizer.Preset;
+        public StreamingGeometry Geometry => diarizer.Geometry;
+        public double BufferLatencySeconds => diarizer.BufferLatencySeconds;
+        public double FrontierSeconds => diarizer.FrontierSeconds;
+        public SpeakerActivityTimeline Timeline => diarizer.Timeline;
+        public DiarizationUpdate Feed(ReadOnlySpan<float> samples16k, CancellationToken ct = default) => diarizer.Feed(samples16k, ct);
+        public DiarizationUpdate Flush(CancellationToken ct = default) => diarizer.Flush(ct);
+        public IReadOnlyList<SpeakerTurn> GetTurns() => diarizer.GetTurns();
+        public IReadOnlyList<SpeakerTurn> GetOpenTurns() => diarizer.GetOpenTurns();
+
+        public void Dispose()
+        {
+            diarizer.Dispose();
+            model.Dispose();
         }
     }
 

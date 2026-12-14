@@ -57,6 +57,24 @@ public class ModelStorageLayoutTests
     }
 
     [Fact]
+    public void SpeakerEmbeddingModel_ShouldLiveNextToTheDiarizerAndBeFoundThroughTheScanRoots()
+    {
+        using var temp = new TempDirectory();
+        var layout = new ModelStorageLayout(temp.Path);
+        var folder = layout.SpeakerEmbeddingModelPath();
+
+        Assert.Equal(Path.Combine(temp.Path, "diarization", "campplus-zh-en-advanced-onnx"), folder);
+        Assert.Null(SpeakerEmbeddingModelLocator.Find(layout.DiarizationScanRoots));
+
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, SpeakerEmbeddingModelLocator.ModelFile), [1, 2, 3]);
+        var found = SpeakerEmbeddingModelLocator.Find(layout.DiarizationScanRoots);
+        Assert.NotNull(found);
+        Assert.Equal(folder, found!.Folder);
+        Assert.Equal(192, found.Dimension);
+    }
+
+    [Fact]
     public void ScanRoots_ShouldListTheKindFolderBeforeTheLegacyFlatRoot()
     {
         using var temp = new TempDirectory();

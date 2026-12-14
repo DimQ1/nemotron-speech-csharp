@@ -39,11 +39,11 @@ public sealed class DiarizationModel : IDisposable
         var descriptor = DiarizationModelLocator.Validate(options.ModelFolder, options.Precision);
         var config = DiarizationConfig.Load(descriptor.ConfigPath);
 
-        using var stepOptions = OnnxEngine.CreateOptions(options.Threads);
+        using var stepOptions = OnnxEngine.CreateOptions(options.Threads, options.DisableThreadSpinning);
         string ep = ExecutionProviderSelector.Apply(stepOptions, options.ExecutionProvider).ToString();
         options.ConfigureSessionOptions?.Invoke(stepOptions);
         // The 1.2 MB front-end is a strided Conv1d + matmul: CPU is always right for it.
-        using var frontendOptions = OnnxEngine.CreateOptions(options.Threads);
+        using var frontendOptions = OnnxEngine.CreateOptions(options.Threads, options.DisableThreadSpinning);
         return new DiarizationModel(descriptor, config, OnnxEngine.Create(descriptor, stepOptions, frontendOptions), ep);
     }
 

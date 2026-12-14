@@ -217,6 +217,36 @@
           <TextBlock Text="{l:Tr Key=History.Settings.Section.Speakers}" Style="{StaticResource HistorySectionHeaderStyle}" />
           <Border Style="{StaticResource HistoryCardStyle}">
             <StackPanel>
+              <Grid Style="{StaticResource RowGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE9D9;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:Tr Key=History.Settings.LiveLabels}" TextWrapping="Wrap" />
+                  <TextBlock x:Name="LiveLabelsDetail" Style="{StaticResource HistorySecondaryStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="LiveLabelsSwitch" Grid.Column="2" Style="{StaticResource HistorySwitchStyle}"
+                              AutomationProperties.Name="{l:Tr Key=History.Settings.LiveLabels}" Toggled="LiveLabels_Toggled" />
+              </Grid>
+              <Border Style="{StaticResource RowDividerStyle}" />
+              <Grid Style="{StaticResource RowGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE72C;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:Tr Key=History.Settings.RediarizeAfterLive}" TextWrapping="Wrap" />
+                  <TextBlock Text="{l:Tr Key=History.Settings.RediarizeAfterLiveDetail}" Style="{StaticResource HistorySecondaryStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="RediarizeSwitch" Grid.Column="2" Style="{StaticResource HistorySwitchStyle}"
+                              AutomationProperties.Name="{l:Tr Key=History.Settings.RediarizeAfterLive}" Toggled="Rediarize_Toggled" />
+              </Grid>
+              <Border Style="{StaticResource RowDividerStyle}" />
               <Grid Style="{StaticResource RowGridStyle}" RowSpacing="4">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="24" />

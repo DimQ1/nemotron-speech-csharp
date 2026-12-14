@@ -23,6 +23,7 @@ Test-Audio/
 data/
 # Test fixtures that live in a folder called Data (vocabulary, config copies, golden token streams, mel dumps)
 !libraries/SpeechLib/tests/SpeechLib.Nemotron.Tests/Data/
+!libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Data/
 
 # ── Olive cache ──────────────────────────────────
 .olive-cache/

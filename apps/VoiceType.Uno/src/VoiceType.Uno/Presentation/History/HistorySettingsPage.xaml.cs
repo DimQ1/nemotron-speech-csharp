@@ -87,6 +87,16 @@ public sealed partial class HistorySettingsPage : Page
             Fill(ThreadsCombo, SpeakersModelsUi.ThreadChoices.Select(SpeakersModelsUi.ThreadsLabel),
                 Math.Max(0, SpeakersModelsUi.ThreadChoices.ToList().IndexOf(h.Speakers.Threads)));
             ThreadsDetail.Text = SpeakersModelsUi.ThreadsHintText;
+
+            // Live speaker labels (design §10.7): not on phones until a device test exists; needs the model.
+            var phone = OperatingSystem.IsAndroid();
+            var modelInstalled = SpeakerServices.Current?.IsModelAvailable ?? false;
+            LiveLabelsSwitch.IsOn = h.Speakers.LiveLabels && SpeakerSettings.LiveLabelsAvailable(phone);
+            LiveLabelsSwitch.IsEnabled = SpeakerSettings.LiveLabelsAvailable(phone);
+            LiveLabelsDetail.Text = !SpeakerSettings.LiveLabelsAvailable(phone)
+                ? Loc.T("History.Settings.LiveLabelsPhone")
+                : modelInstalled ? Loc.T("History.Settings.LiveLabelsDetail") : Loc.T("History.Settings.LiveLabelsNeedsModel");
+            RediarizeSwitch.IsOn = h.Speakers.RediarizeAfterLive;
         }
         finally
         {
@@ -183,6 +193,22 @@ public sealed partial class HistorySettingsPage : Page
             return;
         var value = AutoChoices[AutoSpeakersCombo.SelectedIndex];
         HistoryServices.UpdateHistorySettings(h => h.Speakers.AutoAfterStop = value);
+    }
+
+    private void LiveLabels_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        var on = LiveLabelsSwitch.IsOn;
+        HistoryServices.UpdateHistorySettings(h => h.Speakers.LiveLabels = on);
+    }
+
+    private void Rediarize_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        var on = RediarizeSwitch.IsOn;
+        HistoryServices.UpdateHistorySettings(h => h.Speakers.RediarizeAfterLive = on);
     }
 
     private void Threads_SelectionChanged(object sender, SelectionChangedEventArgs e)

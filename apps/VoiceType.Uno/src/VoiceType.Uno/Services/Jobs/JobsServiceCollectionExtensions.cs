@@ -37,12 +37,15 @@ public static class JobsServiceCollectionExtensions
             new SummarizeJob(sp.GetRequiredService<RecordingStore>(), () => sp.GetService<SpeechLib.Llm.ILlmHost>()));
         // Speaker detection (design section 10-11): the Diarize and Analyze executors, the people/layers service,
         // and the Reprocess chain API (rerecognize -> diarize -> analyze). The ONNX model is found under the model roots.
-        services.AddSingleton<IDiarizerFactory>(sp =>
+        services.AddSingleton(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
             // <models root>/diarization first, then the flat root of older versions.
             return new OnnxDiarizerFactory(() => DiarizationModels.Roots(settings.Current));
         });
+        // One instance for the offline jobs (IDiarizerFactory) and the live speaker labels (ILiveDiarizerFactory).
+        services.AddSingleton<IDiarizerFactory>(sp => sp.GetRequiredService<OnnxDiarizerFactory>());
+        services.AddSingleton<ILiveDiarizerFactory>(sp => sp.GetRequiredService<OnnxDiarizerFactory>());
         services.AddSingleton<IJobExecutor>(sp =>
         {
             var settings = sp.GetRequiredService<SettingsStore>();
