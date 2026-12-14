@@ -126,7 +126,10 @@ def build_preprocessor(p_nemo: str, g_featurizer, dst: str):
     onnx.save(pm, dst)
 
 
-def build_encoder(p_enc: str, g_enc: str, fit: dict, dst_dir: str, gate_scale: float | None = None, force_gate: float | None = None):
+HEAD_INDEX = {"e2e": 0, "raw": 1}      # order of the heads in the ONNX export (`onnx_fc: [e2e, raw]`)
+
+
+def build_encoder(p_enc: str, g_enc: str, fit: dict, dst_dir: str, gate_scale: float | None = None, force_gate: float | None = None, head: str = "raw"):
     """fit: A [1024, 3*1024] (ridge, stack order x[t-1],x[t],x[t+1]), b [1024], w [1024], c, k, L, l."""
     fit = dict(fit)
     if force_gate is not None:                      # diagnostic variants: 1 = GigaAM only, 0 = Parakeet trunk + adapter only
@@ -159,7 +162,7 @@ def build_encoder(p_enc: str, g_enc: str, fit: dict, dst_dir: str, gate_scale: f
             h_gc=np.asarray(fit["c"], np.float32), h_gk=np.asarray(k, np.float32), h_one=np.asarray(1.0, np.float32),
             h_s0=np.array([0], np.int64), h_s64=np.array([128], np.int64), h_e192=np.array([192], np.int64), h_ax1=np.array([1], np.int64),
             h_ax2=np.array([2], np.int64), h_pad1=np.array([0, 0, 1, 0, 0, 1], np.int64), h_pad3=np.array([0, 0, 0, 0, 0, 3], np.int64),
-            h_zero=np.array([0], np.int64), h_idx1=np.array(1, np.int64), h_idx2=np.array(2, np.int64))
+            h_zero=np.array([0], np.int64), h_idx1=np.array(HEAD_INDEX[head], np.int64), h_idx2=np.array(2, np.int64))
     N = helper.make_node
     nodes = [
         N("Slice", ["audio_signal", "h_s0", "h_s64", "h_ax1"], ["p_audio_signal"], name="h_slice_p"),
@@ -201,7 +204,7 @@ def build_encoder(p_enc: str, g_enc: str, fit: dict, dst_dir: str, gate_scale: f
             if name == g_tap:
                 n.input[i] = "h_mix"
     tail = [
-        N("Gather", ["g_head_outputs", "h_idx1"], ["h_raw"], axis=0, name="h_head_raw"),    # [1,T,320]
+        N("Gather", ["g_head_outputs", "h_idx1"], ["h_raw"], axis=0, name="h_head_raw"),    # [1,T,320], the chosen head's enc projection
         N("Transpose", ["h_raw"], ["outputs"], perm=[0, 2, 1], name="h_out_tr"),            # [1,320,T]
         N("Identity", ["g_encoded_len"], ["encoded_lengths"], name="h_out_len"),
     ]

@@ -174,12 +174,12 @@ def build(cfg_path: str, force: bool = False, log=print):
     os.makedirs(folder, exist_ok=True)
     hb.build_preprocessor(os.path.join(trunk["folder"], "nemo128.onnx"), G.model.preprocessor.featurizer[0], os.path.join(folder, "nemo128.onnx"))
     hb.build_decoder_joint(G.heads[anchor.get("head", "raw")], int(anchor["blank_id"]), os.path.join(folder, "decoder_joint-model.onnx"))
-    hb.write_vocab(os.path.join(anchor["onnx_dir"], anchor["tokenizer"]), os.path.join(folder, "vocab.txt"))
+    hb.write_vocab(os.path.join(anchor["onnx_dir"], anchor["tokenizer"].replace("_raw_", "_%s_" % anchor.get("head", "raw"))), os.path.join(folder, "vocab.txt"))
     json.dump({"model_type": "alloy-hybrid", "name": cfg["name"], "features_size": 128 + int(anchor.get("mel", 64)), "max_tokens_per_step": 10,
                "encoder_frame_samples": int(anchor["frame_samples"]), "window_align_samples": int(trunk["frame_samples"]), "gate_scale": float(fit["k"]),
                "source": {"trunk": f"{trunk['name']} layers 0..{int(fit['L'])}", "anchor": f"{anchor['name']} from stage-1 layer {int(fit['l'])}"}},
               open(os.path.join(folder, "config.json"), "w"), indent=2)
-    hb.build_encoder(os.path.join(trunk["folder"], "encoder-model.onnx"), os.path.join(anchor["onnx_dir"], anchor["encoder_onnx"]), fit, folder)
+    hb.build_encoder(os.path.join(trunk["folder"], "encoder-model.onnx"), os.path.join(anchor["onnx_dir"], anchor["encoder_onnx"]), fit, folder, head=anchor.get("head", "raw"))
     log(f"  fp32 folder {folder}")
     if cfg["output"].get("int4", False):
         log("4/4 INT4")
