@@ -135,3 +135,43 @@ speakers of one recording never get the same name and the best total wins, not w
 
 Everything else is new files under `VoiceType.Uno.Core/Services/Voices/` and `Presentation/History/VoiceDialogs.cs`.
 
+## 8. Compute of speaker detection and voices (CPU / Automatic / Graphics card)
+
+Settings > History > Speakers has a row **Compute for speakers and voices** (stored `History.Speakers.Compute`: `cpu` default, `auto`, `webgpu`; names through
+`SettingsText.SpeakerComputeOptions`, 16 languages in `SpeakerCompute.json`). It follows the ASR compute row: applied at once, or **held until Stop while a recording
+runs** (`DeferredSettingsApplier`: the speaker compute is part of its heavy values, `PendingSpeakerCompute`, the "waits for Stop" caption). The row exists only on a desktop head
+(never Android or iOS) where the WebGPU plugin lists a **discrete** adapter (`SpeakerComputeSupport`, cached); elsewhere the stored value is ignored and the processor is used
+(`SpeakerSettings.EffectiveCompute(isPhone)`). One status line under the row (`SpeakerComputeReport.Line`) says what ran where, in the interface language: `Running on the graphics card:
+speaker detection (NVIDIA ...)` or `Running on the processor: <reason>`; the reason codes (`SpeakerComputeReason`: no discrete adapter, graphics card in use, failed, crash marker, model missing,
+phone) are mapped from the library's one-line reasons (`SpeakerComputeReport.ReasonOf`, unit-tested with the real strings).
+
+What the value does: `OnnxDiarizerFactory` (offline job **and** live stage) and `VoiceEmbedderFactory` (enrolment, recognition after Stop, live probe) pass it to
+`DiarizationModelOptions.ExecutionProvider` / `SpeakerEmbedderOptions.ExecutionProvider`; the diarizer additionally gets the fp32 folder WebGPU needs
+(`DiarizationModelLocator.Choose`, `WebGpuModelFolder`) and falls back to the INT8 graph on the CPU, with the reason, when it is not installed (399 MB, `nemotron-3-diarization-onnx-fp32`).
+`auto` = for the diarizer the same request as `webgpu` with a quiet refusal; for the voice model the profile's recommendation (CPU for CAM++ and TitaNet-small, WebGPU for TitaNet-large).
+
+The GPU design, its measurements and the default recommendation are in `voice-library-phase2-embedder.md` (sections on the scheduler): in short, all ORT WebGPU sessions of
+the process (Nemotron encoder, diarizer, embedder) run behind **one process-wide scheduler** (`WebGpuScheduler`, serialised Run, the ASR encoder first), which was crash-free in
+12 of 12 unpaced 5-minute runs and 3 of 3 paced real-time runs while the unsynchronised control crashed 5 of 5 within 3 s; the crash marker, EP_FAIL fallback and "WebGPU closed for the
+rest of the process after a failure" rules of AGENTS.md apply to the diarizer and the embedder too.
+
+## 9. Verification of the real app (UI Automation)
+
+DEBUG desktop head with the temporary wav-fed microphone patch (`work/paused/phase1-temp`, **not committed**), sandbox data root `F:\nemotron-speech\phase2\sandbox`, models by
+junction, files only (no microphone, no speakers, no screenshots). Scripts and logs: `F:\nemotron-speech\phase2\uia\` (`uia-run1.log`). Test audio: `cv_en_01.wav` (4 speakers, 102 s) and
+`cv_en_01_shuffled.wav` (the same voices, the file cut into 8 s pieces in another order). Parakeet INT4, CAM++, INT8 diarizer, live labels on.
+
+| Step | Result |
+|---|---|
+| Settings > History > Voices | group present; **Remember voices** off by default; switch on through UIA; `Manage voices...` enabled; model row present; status `People remembered: 0.` |
+| Recording 1 (cv_en_01.wav, 108 s real time) | live headers `Speaker 1..4`; after Stop runs `r1:live`, `r2:job`, 4 people, same people in both runs |
+| Name in History | `Anna` (30 s), `Mark` (26 s), `Eve` (12 s) typed in the Speakers sheet; a fourth speaker with 6 s |
+| Rule (c) | renaming Speaker 4 to `anna` opens *Anna is already in this recording* with **Merge with Anna** / **Choose another name** |
+| Remember this voice | library: Anna 1 vector 30 s, Mark 26.5 s, Eve 12 s; rows show `Voice remembered`; enrolment from a speaker with under 10 s (here the fourth, 6 s) was **not tried in the UI** (unit test `PrepareEnrol_ShouldSayWhenNoModelOrNoAudioOrTooLittleSpeech`) |
+| Recording 2 (shuffled file) | **live headers show `Mark`, `Anna`, `Eve`** from about 24 s to 36 s of audio (`Speaker 1`/`Speaker 3` while unknown); after Stop `r1:live`, `r2:job` with the same people; the three people are `voiceAuto` named by the library, the unknown speaker stays `Speaker N`; rows show `Recognised by voice` |
+| Duplicate (a) | `Eve` typed for Anna's voice: dialog *This sounds like Anna* (Same person (Anna) / Different person / Cancel); "Different person" then raises (b) *Eve is already remembered with a different voice* (Same person, add this voice / Different person, rename / Cancel) |
+| Merge answer | `Mark` renamed `Marcus` + Remember: *This sounds like Mark*, **Same person (Mark)** gave the speaker the name `Mark` back and Mark's library vectors 1 to 2 |
+| Suggestion | a `Maybe Anna?` suggestion with **Yes, it is Anna** / **No, it is not Anna**: Yes named the speaker and consumed the suggestion, No removed it (suggestions were injected into the manifests while the app was closed; the recognition that produces them is covered by unit tests) |
+| Forget / Delete all | Voices sheet: Find duplicates says `No two people have alike voices.`; **Forget the voice of Eve** asks, then 3 to 2 people, the recording's link to Eve is gone, typed names stay; **Delete all voices** asks (`All 2 remembered voices ...`), the file and the `voices/` folder are gone, voice links removed, names given by recognition removed (`Speaker N` again) |
+| Real mouse click regression (d2b5518) | **not verified**: see section 11 |
+
