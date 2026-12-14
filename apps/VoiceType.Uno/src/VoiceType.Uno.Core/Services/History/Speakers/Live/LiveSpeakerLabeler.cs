@@ -36,6 +36,7 @@ public sealed class LiveSpeakerLabeler
     private readonly Dictionary<int, int> _numberByChannel = [];
     private readonly SpeakerAssignmentOptions _assign = new();
     private readonly LiveTurnOptions _turns;
+    private int _lastChannel = -1; // the speaker of the last decided stretch: a phrase nobody could be named for inherits it, as in the saved layer
 
     public LiveSpeakerLabeler(LiveTurnOptions? turns = null) => _turns = turns ?? new LiveTurnOptions();
 
@@ -123,6 +124,8 @@ public sealed class LiveSpeakerLabeler
 
         var labels = SpeakerAssigner.AssignWords(timeline, words, _assign);
         var parts = words.Count == 0 ? [new LivePart(0, 0, -1, -1)] : LiveTurnSplitter.Split(words, labels, _turns);
+        if (parts.Count == 1 && parts[0].Channel < 0 && _lastChannel >= 0)
+            parts = [parts[0] with { Channel = _lastChannel }]; // History's word labels inherit the previous speaker; so does the live screen
 
         var stretches = new List<Stretch>(parts.Count);
         foreach (var part in parts)
@@ -133,6 +136,8 @@ public sealed class LiveSpeakerLabeler
             Number(part.OtherChannel, arrival);
         }
         _stretchesByIndex[segment.Index] = stretches;
+        if (stretches[^1].Channel >= 0)
+            _lastChannel = stretches[^1].Channel;
     }
 
     private void Number(int channel, IReadOnlyList<int>? arrival)

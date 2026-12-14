@@ -217,6 +217,18 @@ public class LiveTurnSplitTests
     }
 
     [Fact]
+    public void Update_ShouldLetAPhraseNobodySpokeInTakeTheSpeakerOfThePreviousOneLikeTheSavedLayer()
+    {
+        var labeler = new LiveSpeakerLabeler();
+        // The last word of a recording is flushed after the audio ended: no speaker is active over it.
+        var tail = Segment(1, 12.0, 12.5, "point.");
+        var lines = labeler.Update([Ten(), tail], Timeline(14, (0, 8, 2)), 14, final: false);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(2, lines[1].Channel);
+        Assert.Equal(1, lines[1].Number);
+    }
+
+    [Fact]
     public void Update_ShouldNumberAChannelThatOnlyAppearsInsideAPhraseByTheArrivalOrder()
     {
         var labeler = new LiveSpeakerLabeler();
