@@ -1,0 +1,61 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Main.json
+  s_94617e18fc90e6::t_8633125ffee7aa 82
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Main.json
+  s_94617e18fc90e6::t_c0ac5bc5e8e2f0 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Main.json
+  s_94617e18fc90e6::t_3a7a26e840576c 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Main.json
+  s_94617e18fc90e6::t_cc1e274a3f7b8f 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Main.json
+  s_94617e18fc90e6::t_de641521c1cad5 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Main.json
+  s_94617e18fc90e6::t_fbcf4616312b00 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Main.json
+  s_94617e18fc90e6::t_cbaa628529f88c 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Main.json
+  s_94617e18fc90e6::t_f5eb44455858e7 67
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Main.json
+  s_94617e18fc90e6::t_218359c0b395f7 67
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Main.json
+  s_94617e18fc90e6::t_09f98b2f10f6e5 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Main.json
+  s_94617e18fc90e6::t_5e6e9eb580f45f 76
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Main.json
+  s_94617e18fc90e6::t_2b4ead7c664823 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Main.json
+  s_94617e18fc90e6::t_4ad1ce00abe08d 76
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Main.json
+  s_94617e18fc90e6::t_8eb2019cb17603 70
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Main.json
+  s_94617e18fc90e6::t_65e8a78f2a7b7e 76
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Main.json
+  s_94617e18fc90e6::t_c4d07f896cd249 67
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml
+  s_94617e18fc90e6::t_63fac88d8dca57 662-663,669-675
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml.cs
+  s_94617e18fc90e6::t_3dcb0c2e80308b 300-304
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Controls/LiveSpeakerTurnsView.cs
+  s_94617e18fc90e6::t_b5391591d7d282 64,83,106-110,112,130,132-134
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/TranslationService.cs
+  s_94617e18fc90e6::t_c1b17881118bbc 6,17,42,70-72,216-225
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.LiveSpeakers.cs
+  s_94617e18fc90e6::t_13382085b560a9 30-90,112,142-146,150-156,286
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.cs
+  s_94617e18fc90e6::t_43b596211c53ed 127,146,155,940,1019,1275-1278,1309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "538325a5959a1d847faf9126ea1056a86a781438",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
