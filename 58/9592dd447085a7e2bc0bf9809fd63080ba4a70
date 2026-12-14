@@ -1,0 +1,111 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/History.json
+  s_94617e18fc90e6::t_103cb68bed1207 275-280
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Main.json
+  s_94617e18fc90e6::t_7c381c7e51fc5d 72-84
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/History.json
+  s_94617e18fc90e6::t_5f75a0749e8232 228-233
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Main.json
+  s_94617e18fc90e6::t_8d696552c3d5eb 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/History.json
+  s_94617e18fc90e6::t_59568ce2bd9369 228-233
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Main.json
+  s_94617e18fc90e6::t_ff583647ee833c 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/History.json
+  s_94617e18fc90e6::t_c4da67b2d64b2d 228-233
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Main.json
+  s_94617e18fc90e6::t_8445c05425902d 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/History.json
+  s_94617e18fc90e6::t_2ff631a93f56d4 228-233
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Main.json
+  s_94617e18fc90e6::t_021e62fb0a9ae4 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/History.json
+  s_94617e18fc90e6::t_cfa227c4ee2394 215-220
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Main.json
+  s_94617e18fc90e6::t_99a9cf3d00792e 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/History.json
+  s_94617e18fc90e6::t_a3b9ceb431b964 228-233
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Main.json
+  s_94617e18fc90e6::t_f718cb20f8434a 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/History.json
+  s_94617e18fc90e6::t_7f761443f79bb3 213-218
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Main.json
+  s_94617e18fc90e6::t_2c57ee194b9ca7 62-69
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/History.json
+  s_94617e18fc90e6::t_a7345ab13c41b1 213-218
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Main.json
+  s_94617e18fc90e6::t_cb1878af790a19 62-69
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/History.json
+  s_94617e18fc90e6::t_f79b75b69c2429 228-233
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Main.json
+  s_94617e18fc90e6::t_0528264a038e38 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/History.json
+  s_94617e18fc90e6::t_9929f3fceab495 245-250
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Main.json
+  s_94617e18fc90e6::t_daeff533cfe854 68-78
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/History.json
+  s_94617e18fc90e6::t_18fc65c6253a8b 228-233
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Main.json
+  s_94617e18fc90e6::t_7815106d84d97e 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/History.json
+  s_94617e18fc90e6::t_a357cab7d8a1a8 245-250
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Main.json
+  s_94617e18fc90e6::t_b6c222e6037528 68-78
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/History.json
+  s_94617e18fc90e6::t_e09bb192638079 215-220
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Main.json
+  s_94617e18fc90e6::t_d26ea01e53ea6b 64-72
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/History.json
+  s_94617e18fc90e6::t_c926c855676a54 245-250
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Main.json
+  s_94617e18fc90e6::t_48469db94e72ae 68-78
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/History.json
+  s_94617e18fc90e6::t_b0415ade2eb221 213-218
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Main.json
+  s_94617e18fc90e6::t_eac9f8786f4d75 62-69
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveDiarizationStage.cs
+  s_94617e18fc90e6::t_8f5b6e7423b381 82,111-116,260,277-290,324
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveSpeakerLabeler.cs
+  s_94617e18fc90e6::t_6cb59faf3ed155 41-44,46-47,54,69-77,85-91
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveSpeakerSession.cs
+  s_94617e18fc90e6::t_97d3e38f2d784d 174-175
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml
+  s_94617e18fc90e6::t_5b253b4ab81588 7,242-259,572,584-616
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml.cs
+  s_94617e18fc90e6::t_94d545912b3151 295-299
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Controls/LiveSpeakerTurnsView.cs
+  s_94617e18fc90e6::t_494de4ecd4187b 1-126
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml
+  s_94617e18fc90e6::t_857b95d0410352 220-249
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml.cs
+  s_94617e18fc90e6::t_7704de8e94d5a4 90-99,198-213
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.LiveSpeakers.cs
+  s_94617e18fc90e6::t_cee41acf252674 1-257
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.cs
+  s_94617e18fc90e6::t_ca77dffb6b2b4e 167,176-180,304,1020-1021,1025,1077-1078,1081,1095,1135,1145,1156-1157,1169,1300,1613-1614,1617,1623
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/History/CompositeRecognitionTap.cs
+  s_94617e18fc90e6::t_518cfd4077590b 1-88
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/JobsServiceCollectionExtensions.cs
+  s_94617e18fc90e6::t_001f5769fcde7d 40,46-48
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveSpeakerLabelerTests.cs
+  s_94617e18fc90e6::t_dcef92381b177e 69-92
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveSpeakerSessionTests.cs
+  s_94617e18fc90e6::t_906ec9ef4069b7 101-114
+tools/SpeakerIdBench/Program.cs
+  s_94617e18fc90e6::t_1e9db2c5a28f92 9,15,116-122,177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "589592dd447085a7e2bc0bf9809fd63080ba4a70",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
