@@ -50,7 +50,7 @@ public sealed class SpeakerComputeSettingsTests : IDisposable
     public void Options_ShouldHaveHumanNamesForEveryValue()
     {
         var options = SettingsText.SpeakerComputeOptions;
-        Assert.Equal(["cpu", "auto", "webgpu"], options.Select(o => o.Value).ToArray());
+        Assert.Equal(new[] { "cpu", "auto", "webgpu" }, options.Select(o => o.Value).ToArray());
         Assert.All(options, o => { Assert.False(string.IsNullOrWhiteSpace(o.Title)); Assert.DoesNotContain("SpeakerCompute.", o.Title); });
         Assert.Equal("Graphics card (WebGPU)", SettingsText.SpeakerComputeTitle("webgpu"));
     }
