@@ -23,6 +23,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     private bool _inSpeech;
     private int _silenceWindows;
     private bool _disposed;
+    private readonly int _hangoverMs;
 
     /// <param name="inner">The recognizer being gated.</param>
     /// <param name="vad">The voice-activity detector (owned by this wrapper).</param>
@@ -50,7 +51,18 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
         _vad = vad ?? throw new ArgumentNullException(nameof(vad));
         _preSpeechSamples = inner.SampleRate * preSpeechMs / 1000;
         _hangoverWindows = Math.Max(1, hangoverMs / 32); // 32 ms per VAD window
+        _hangoverMs = hangoverMs;
     }
+
+    /// <summary>Silence after speech that closes an utterance, in seconds (the hangover).</summary>
+    public double HangoverSeconds => _hangoverMs / 1000.0;
+
+    /// <summary>
+    /// True when the most recent <see cref="ProcessAudio"/> call closed an utterance: the silence after speech was long enough, the inner
+    /// recognizer was flushed and reset, and the text that call returned is the end of that utterance. A wrapper that reports utterances
+    /// (<see cref="GatedUtteranceRecognizer"/>) reads it; it is false after every other call, and after <see cref="Flush"/>.
+    /// </summary>
+    public bool LastCallClosedUtterance { get; private set; }
 
     /// <summary>The recognizer being gated.</summary>
     public IStreamingSpeechRecognizer Inner => _inner;
@@ -71,6 +83,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     public string? ProcessAudio(float[] chunk)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        LastCallClosedUtterance = false;
 
         if (_gain is not null)
             chunk = _gain.Process(chunk);
@@ -87,7 +100,12 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
                 // Speech onset: flush the pre-speech ring so the first word is intact.
                 _inSpeech = true;
                 if (_preSpeech.Count > 0)
-                    _inner.ProcessAudio(_preSpeech.ToArray());
+                {
+                    // The pre-roll can complete a step of the inner recognizer: its text belongs in front of this chunk's.
+                    var early = _inner.ProcessAudio(_preSpeech.ToArray());
+                    var now = _inner.ProcessAudio(chunk);
+                    return string.IsNullOrEmpty(early) ? now : early + now;
+                }
             }
             return _inner.ProcessAudio(chunk);
         }
@@ -109,6 +127,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
             _vad.Reset();
             var tail = _inner.Flush();
             _inner.ResetStreamingState();
+            LastCallClosedUtterance = true;
             return tail;
         }
 
@@ -121,6 +140,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     public string? Flush()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        LastCallClosedUtterance = false;
         // Passthrough: forward the flush so the tail is never lost.
         if (!_vadEnabled)
             return _inner.Flush();
@@ -135,6 +155,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
         ObjectDisposedException.ThrowIf(_disposed, this);
         _inSpeech = false;
         _silenceWindows = 0;
+        LastCallClosedUtterance = false;
         _preSpeech.Clear();
         // A new stream starts the detector afresh: the recurrent state left by the end of the previous stream made Silero score the
         // first words of the next recording as silence (clips that began right after another one were dropped whole).

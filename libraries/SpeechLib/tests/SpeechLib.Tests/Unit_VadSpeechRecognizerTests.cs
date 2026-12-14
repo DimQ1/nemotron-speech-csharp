@@ -233,4 +233,44 @@ public sealed class Unit_VadSpeechRecognizerTests
         Assert.True(rec.TrySetVad(false));
         Assert.False(rec.VadEnabled);
     }
+
+    private sealed class TextRecognizer(params string?[] texts) : IStreamingSpeechRecognizer
+    {
+        private readonly Queue<string?> _texts = new(texts);
+        public int SampleRate => 16000;
+        public int ChunkSamples => 1600;
+        public string? ProcessAudio(float[] chunk) => _texts.Count > 0 ? _texts.Dequeue() : null;
+        public string? Flush() => null;
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void SpeechOnset_KeepsTheTextTheSpeechRingProduced()
+    {
+        // The ring can complete a step of the inner recognizer; its text must not be dropped in front of the chunk's.
+        var vad = new FakeVad { Speech = false };
+        using var rec = new VadSpeechRecognizer(new TextRecognizer("We", " lit"), vad, preSpeechMs: 250);
+        rec.ProcessAudio(new float[1600]);
+
+        vad.Speech = true;
+
+        Assert.Equal("We lit", rec.ProcessAudio(new float[1600]));
+    }
+
+    [Fact]
+    public void LastCallClosedUtterance_IsTrueOnlyForTheCallThatEndedOne()
+    {
+        var vad = new FakeVad { Speech = true };
+        using var rec = new VadSpeechRecognizer(new RecordingRecognizer(), vad, hangoverMs: 0);
+
+        rec.ProcessAudio(new float[1600]);
+        Assert.False(rec.LastCallClosedUtterance);
+
+        vad.Speech = false;
+        rec.ProcessAudio(new float[1600]);
+        Assert.True(rec.LastCallClosedUtterance);
+
+        rec.ProcessAudio(new float[1600]);              // between utterances
+        Assert.False(rec.LastCallClosedUtterance);
+    }
 }

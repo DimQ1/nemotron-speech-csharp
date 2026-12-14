@@ -15,6 +15,12 @@ internal static class NemotronAssets
 
     public static string? ModelFolder { get; } = FindModelFolder();
 
+    /// <summary>
+    /// A GigaAM-Multilingual ONNX folder: <c>GIGAAM_MODEL_DIR</c>, else the first <c>gigaam*</c> folder of <c>models/asr</c> of the
+    /// repository (or its main checkout) that the recognizer detects; the Silero model of its pause gate lies inside it.
+    /// </summary>
+    public static string? GigaAmModelFolder { get; } = FindGigaAmFolder();
+
     public static string? FindClip(string relativePath) =>
         Candidates("SPEECHLIB_TEST_AUDIO", "Test-Audio", relativePath).FirstOrDefault(File.Exists);
 
@@ -64,6 +70,23 @@ internal static class NemotronAssets
         if (IsModel(fromEnvironment))
             return fromEnvironment;
         return Candidates("NEMOTRON_MODELS_ROOT", "models", Path.Combine("asr", ModelFolderName)).FirstOrDefault(IsModel);
+    }
+
+    private static string? FindGigaAmFolder()
+    {
+        var fromEnvironment = Environment.GetEnvironmentVariable("GIGAAM_MODEL_DIR");
+        if (SpeechLib.GigaAm.GigaAmRecognizer.IsGigaAmModel(fromEnvironment))
+            return fromEnvironment;
+        foreach (var repository in RepositoryRoots())
+        {
+            var asr = Path.Combine(repository, "models", "asr");
+            if (!Directory.Exists(asr))
+                continue;
+            foreach (var folder in Directory.EnumerateDirectories(asr, "gigaam*").OrderBy(f => f, StringComparer.Ordinal))
+                if (SpeechLib.GigaAm.GigaAmRecognizer.IsGigaAmModel(folder))
+                    return folder;
+        }
+        return null;
     }
 
     private static bool IsModel(string? folder) =>
@@ -117,6 +140,18 @@ public sealed class NemotronE2EFactAttribute : FactAttribute
     {
         if (NemotronAssets.ModelFolder is null)
             Skip = "Nemotron INT4 c056 model folder not found (set NEMOTRON_MODEL_DIR_INT4_C056 or put it under models/asr of the repository or its main checkout).";
+        else if (NemotronAssets.FindClip("cv17/en/0001.wav") is null)
+            Skip = "Test-Audio/cv17 not found (set SPEECHLIB_TEST_AUDIO).";
+    }
+}
+
+/// <summary>Runs the test only when a GigaAM-Multilingual folder and the Common Voice test clips are available (see <see cref="NemotronAssets"/>).</summary>
+public sealed class GigaAmE2EFactAttribute : FactAttribute
+{
+    public GigaAmE2EFactAttribute()
+    {
+        if (NemotronAssets.GigaAmModelFolder is null)
+            Skip = "GigaAM-Multilingual ONNX folder not found (set GIGAAM_MODEL_DIR or put gigaam-* under models/asr of the repository or its main checkout).";
         else if (NemotronAssets.FindClip("cv17/en/0001.wav") is null)
             Skip = "Test-Audio/cv17 not found (set SPEECHLIB_TEST_AUDIO).";
     }

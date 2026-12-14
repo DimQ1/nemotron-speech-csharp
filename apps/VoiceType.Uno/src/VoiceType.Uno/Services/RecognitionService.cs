@@ -157,12 +157,12 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
             values.Add(new("silenceContextSec", parakeet.SilenceContextSeconds));
             values.Add(new("onsetContextSec", parakeet.OnsetContextSeconds));
         }
-        // GigaAM sits behind its always-on pause gate (VadSpeechRecognizer), which has no utterance interface of its own.
-        if ((recognizer as SpeechLib.GigaAm.GigaAmRecognizer ?? (recognizer as SpeechLib.Audio.VadSpeechRecognizer)?.Inner as SpeechLib.GigaAm.GigaAmRecognizer) is { } gigaam)
+        // GigaAM sits behind its always-on pause gate, which reports every pause as the end of an utterance (GatedUtteranceRecognizer).
+        if ((recognizer as SpeechLib.GigaAm.GigaAmRecognizer ?? (recognizer as SpeechLib.Audio.GatedUtteranceRecognizer)?.Inner as SpeechLib.GigaAm.GigaAmRecognizer) is { } gigaam)
         {
             values.Add(new("futureContextMs", gigaam.FutureContextMs));
             values.Add(new("head", gigaam.Head));
-            values.Add(new("pauseGate", recognizer is SpeechLib.Audio.VadSpeechRecognizer));
+            values.Add(new("pauseGate", recognizer is SpeechLib.Audio.GatedUtteranceRecognizer));
         }
         if (recognizer is SpeechLib.Nemotron.NemotronUtteranceRecognizer nemotron)
         {

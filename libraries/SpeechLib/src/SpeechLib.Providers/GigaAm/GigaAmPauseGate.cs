@@ -8,6 +8,8 @@ namespace SpeechLib.GigaAm;
 /// 40 % in Russian, against 16 % and 7 % for the same clips streamed one by one; the upstream PyTorch stream does the same).
 /// So every pause ends the stream: the shared Silero gate (<see cref="VadSpeechRecognizer"/>) flushes the recognizer after 0.6 s of
 /// silence and starts the next utterance from a fresh state, with 1 s of audio before the first speech window.
+/// The gated recognizer is a <see cref="GatedUtteranceRecognizer"/>: the pause that ends the stream is also the end of an utterance, which
+/// the apps join with <see cref="UtteranceText"/> (a fresh stream writes no leading blank, so plain concatenation glued the sentences).
 /// </summary>
 public static class GigaAmPauseGate
 {
@@ -50,7 +52,7 @@ public static class GigaAmPauseGate
             Console.WriteLine($"  Warning: {SileroFileName} not found next to {modelPath}; GigaAM runs without pause segmentation and may drop text after a pause.");
             return inner;
         }
-        return new VadSpeechRecognizer(inner, new SileroVadFilter(path, threshold), preSpeechMs, hangoverMs, allowDisable: false,
-            gain: autoGain ? new AutomaticGainControl(inner.SampleRate) : null);
+        return new GatedUtteranceRecognizer(new VadSpeechRecognizer(inner, new SileroVadFilter(path, threshold), preSpeechMs, hangoverMs, allowDisable: false,
+            gain: autoGain ? new AutomaticGainControl(inner.SampleRate) : null));
     }
 }

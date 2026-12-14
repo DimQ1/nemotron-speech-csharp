@@ -187,8 +187,8 @@ if (recognizer is NemotronUtteranceRecognizer nemotronInfo)
             $"{string.Join(',', d.KeepLettersPerChunk)}\t{string.Join(',', d.FreshLettersPerChunk)}\t{d.KeepText.Trim()}\t{d.FreshText.Trim()}");
     }
 }
-if ((recognizer as GigaAmRecognizer ?? (recognizer as SpeechLib.Audio.VadSpeechRecognizer)?.Inner as GigaAmRecognizer) is { } gigaInfo)
-    Console.WriteLine($"GigaAM stream: pause gate={(recognizer is SpeechLib.Audio.VadSpeechRecognizer ? "on" : "off")} future={gigaInfo.FutureContextMs} ms (chunk {gigaInfo.ChunkFrames} frames, {gigaInfo.ChunkSamples} samples) head={gigaInfo.Head} language={(lang ?? "from folder")} threads={gigaam.CpuThreads?.ToString(CultureInfo.InvariantCulture) ?? "auto"} flush-pad={gigaam.FlushPaddingSeconds}s");
+if ((recognizer as GigaAmRecognizer ?? (recognizer as SpeechLib.Audio.GatedUtteranceRecognizer)?.Inner as GigaAmRecognizer) is { } gigaInfo)
+    Console.WriteLine($"GigaAM stream: pause gate={(recognizer is SpeechLib.Audio.GatedUtteranceRecognizer ? "on" : "off")} future={gigaInfo.FutureContextMs} ms (chunk {gigaInfo.ChunkFrames} frames, {gigaInfo.ChunkSamples} samples) head={gigaInfo.Head} language={(lang ?? "from folder")} threads={gigaam.CpuThreads?.ToString(CultureInfo.InvariantCulture) ?? "auto"} flush-pad={gigaam.FlushPaddingSeconds}s");
 StreamWriter? hypWriter = hypOut is null ? null : new StreamWriter(hypOut, append: false, new UTF8Encoding(false));
 if (recognizer is ParakeetTdtRecognizer parakeetInfo && streaming)
     Console.WriteLine($"Parakeet streaming: chunk={parakeetInfo.ChunkSeconds:F2}s right={parakeetInfo.RightContextSeconds:F2}s left={parakeetInfo.LeftContextSeconds:F2}s silence={parakeetInfo.SilenceContextSeconds:F2}s onset={parakeetInfo.OnsetContextSeconds:F2}s preview={parakeetInfo.PreviewEnabled}");

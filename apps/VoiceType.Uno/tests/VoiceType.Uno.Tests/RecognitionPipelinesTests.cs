@@ -1,4 +1,5 @@
 using SpeechLib;
+using SpeechLib.Audio;
 using SpeechLib.Models;
 using SpeechLib.PostProcessing;
 using VoiceType.Uno.Services;
@@ -369,5 +370,88 @@ public class RecognitionPipelinesTests
         Assert.Equal(" Hello world. Bye.", pipeline.CommittedText);
         Assert.False(tail.IsUtteranceCommit);
         Assert.Null(first.CommittedWords);
+    }
+
+    // ── A recognizer behind the pause gate (GigaAM-Multilingual): the pause ends an utterance ────────────────────────────────
+
+    private static readonly float[] GateBatch = new float[1600];   // 3 detector windows = the 100 ms hangover
+
+    private sealed class ScriptedGate(params bool[] speech) : IVadFilter
+    {
+        private readonly Queue<bool> _speech = new(speech);
+        public float LastProbability => 0;
+        public bool HasSpeech(ReadOnlySpan<float> samples) => _speech.Count > 0 && _speech.Dequeue();
+        public void Reset() { }
+        public void Dispose() { }
+    }
+
+    /// <summary>Fresh-stream behaviour of GigaAM: no leading blank on the first text of a stream; the tail of an utterance comes with the flush.</summary>
+    private sealed class FreshStreamInner(string?[] texts, params string?[] tails) : IStreamingSpeechRecognizer
+    {
+        private readonly Queue<string?> _texts = new(texts);
+        private readonly Queue<string?> _tails = new(tails);
+        public int SampleRate => 16000;
+        public int ChunkSamples => 1600;
+        public string? ProcessAudio(float[] chunk) => _texts.Count > 0 ? _texts.Dequeue() : null;
+        public string? Flush() => _tails.Count > 0 ? _tails.Dequeue() : null;
+        public void Dispose() { }
+    }
+
+    private static GatedUtteranceRecognizer Gated(string?[] texts, string?[] tails, params bool[] speech) =>
+        new(new VadSpeechRecognizer(new FreshStreamInner(texts, tails), new ScriptedGate(speech), preSpeechMs: 0, hangoverMs: 100, allowDisable: false));
+
+    [Fact]
+    public void Gated_ShouldJoinTheSentencesOfSeveralPausesWithASpaceInTheTranscript()
+    {
+        // speech, speech, pause, speech, pause, speech: three utterances, each written from a fresh stream (no leading blank)
+        var recognizer = Gated(["We lit the lantern", " and walked home", "The studio did not devote any effort", "Where did you come from"],
+            ["."], true, true, false, true, false, true);
+        var factoryChoice = RecognitionPipelineFactory.Create(recognizer);
+        Assert.IsType<UtterancePipeline>(factoryChoice);
+
+        var committed = new List<string>();
+        for (var i = 0; i < 6; i++)
+        {
+            var step = factoryChoice.Process(GateBatch);
+            if (step.IsUtteranceCommit)
+                committed.Add(step.Committed!);
+        }
+        var flushed = factoryChoice.Flush();
+        if (flushed.IsUtteranceCommit)
+            committed.Add(flushed.Committed!);
+
+        Assert.Equal(
+            ["We lit the lantern and walked home.", "The studio did not devote any effort", "Where did you come from"], committed);
+        Assert.Equal("We lit the lantern and walked home. The studio did not devote any effort Where did you come from", factoryChoice.CommittedText);
+    }
+
+    [Fact]
+    public void Gated_ShouldTypeASpaceBetweenTheSentencesOfTwoUtterances()
+    {
+        var recognizer = Gated(["We lit the lantern", " and walked home.", "The studio did not devote any effort."], [], true, true, false, true, false);
+        var pipeline = new UtterancePipeline(recognizer);
+        var feed = new LiveTextFeed();
+        var typed = new System.Text.StringBuilder();
+        string? last = null;
+
+        void Raise()
+        {
+            var text = PartialPostProcessing.Execute(pipeline.StableText);
+            if (text.Length == 0 || text == last)
+                return;
+            last = text;
+            typed.Append(feed.Next(text, canType: true));
+        }
+
+        for (var i = 0; i < 5; i++)
+        {
+            pipeline.Process(GateBatch);
+            Raise();
+        }
+        pipeline.Flush();
+        Raise();
+        typed.Append(feed.Next(FinalPostProcessing.Execute(pipeline.CommittedText), canType: true));
+
+        Assert.Equal("We lit the lantern and walked home. The studio did not devote any effort.", typed.ToString());
     }
 }
