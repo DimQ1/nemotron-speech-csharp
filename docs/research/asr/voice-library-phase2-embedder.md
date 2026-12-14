@@ -26,7 +26,8 @@ calls (min where it says so); read ratios inside one table, not absolute values 
 7. **WebGPU, CAM++**: no benefit for the live use. Latency is flat 19 to 20 ms for any window length (CPU 17 / 37 / 70 ms for 1 / 3 / 5 s), and the CPU time per call stays 21 ms (CPU 19 / 42 / 76).
    Only batches (8 windows: 49 ms and 55 ms CPU against 123 ms and 376 ms CPU on 4 CPU threads) and windows of 5 s and more gain. **Default: CPU.**
 8. **WebGPU, TitaNet**: large 16x faster (3 s: 10 ms against 164 ms) and 25x less CPU time (7 against 178 ms per call); small 4.7x faster (8 against 37 ms). **TitaNet-large default: WebGPU when allowed; small: CPU.**
-9. The streaming diarizer on WebGPU (fp32 graph) is a big win that is **not wired**: RTF 0.035 and 0.03 cores of CPU, against 0.11 and 0.35 for the INT8 graph on the CPU (same 22 turns), see section 7.
+9. The streaming diarizer on WebGPU (fp32 graph) is a big win: RTF 0.035 and 0.03 cores of CPU, against 0.11 and 0.35 for the INT8 graph on the CPU (same 22 turns), see section 7. It is now wired with the same guard (section 10).
+11. **Section 10 (scope B2): ASR encoder + diarizer + embedder can share one WebGPU in ONE process** when every WebGPU call goes through one process-wide lock (`WebGpuScheduler`): 0 crashes in 21 long runs against 5 of 5 crashes within 3 s without it.
 10. In the live pipeline (Parakeet + diarizer + 1 CAM++ window per second) the optimised embedder is indistinguishable from phase 1: 0.053 to 0.063 busy s per audio s (phase 1: 0.056 to 0.070); the ASR run-to-run
     spread (5.3 to 5.5 cores alone) is larger than the cost of the embedder.
 
@@ -159,7 +160,9 @@ TitaNet-small costs like CAM++; TitaNet-large is 4 to 5x CAM++ on the CPU: one 3
 `new InferenceSession` is wrapped: any failure -> CPU session, one warning, `WebGpuProcessGate.ReportFailure` closes WebGPU for the process; a run that fails later moves the model to the CPU for good; the crash marker is armed before the session exists, disarmed after 4 successful runs or on a clean dispose.
 Measurements ran **only in child processes with a time limit** (`tools/SpeakerEmbedBench/gpu-child.ps1`, private marker folder `F:\nemotron-speech\phase2\webgpu-state`, files only); the tests use fakes (`ISpeakerGpu`, a hand-encoded ONNX graph, no plugin in the test process). No crash, no hang, no timeout occurred in about 20 child runs. Device loss was not induced.
 
-**Who wins the GPU.** `WebGpuProcessGate` allows one WebGPU user per process. The speaker embedder is a **secondary** user: `WebGpuProcessGate.TryAcquireSecondary` refuses when the gate is held and, new, **for the rest of the process once the ASR asked for WebGPU**
+> **Superseded by section 10:** the text below describes the first design (`exclusive`: one WebGPU user per process, the ASR wins). It is still available as `SPEECHLIB_WEBGPU_SHARING=exclusive`, but the default is now the serialised sharing of section 10.
+
+**Who wins the GPU (exclusive mode).** `WebGpuProcessGate` allows one WebGPU user per process. The speaker embedder is a **secondary** user: `WebGpuProcessGate.TryAcquireSecondary` refuses when the gate is held and, new, **for the rest of the process once the ASR asked for WebGPU**
 (`NemotronProviderPolicy.Decide` now calls `Gate.DeclarePrimaryInterest()` for every non-low-power WebGPU request, whether or not the encoder got the gate). So the ASR encoder can never lose its GPU to an embedder that was created first, and an embedder created while the ASR is on WebGPU runs on the CPU, with the reason in `Provider.Reason`.
 Across processes the gate does not apply (measured below: two processes sharing the GPU were fine, as in the Nemotron research). Tests: `Unit_WebGpuProcessGateTests` (secondary role), `Unit_SpeakerEmbedderEngineTests` (policy, guarded creation, fallback, marker, lease).
 
@@ -215,7 +218,7 @@ With the CAM++ embedder on WebGPU the whole process used 6.19 to 6.24 cores per 
 `SpeakerEmbedderOptions.ExecutionProvider = "auto"` resolves to `SpeakerModelProfile.RecommendedProvider` (`cpu`, `cpu`, `webgpu`) and falls back to the CPU quietly. A History enrolment job (some dozens of windows) can pass `webgpu` explicitly for CAM++ and gets 3x less wall time and 7x less CPU time per batch, once; no setting is needed for it.
 The default stays `cpu` for `ExecutionProvider = null`.
 
-## 7. The streaming diarizer on WebGPU (not wired)
+## 7. The streaming diarizer on WebGPU (measured here, wired in section 10)
 
 `SpeakerEmbedBench diar` in a child, `ncpp_v3_streaming`, 4 threads, spinning off, 100.8 s Russian 4-speaker file fed in 0.1 s blocks unpaced:
 
@@ -226,8 +229,7 @@ The default stays `cpu` for `ExecutionProvider = null`.
 | fp32 (399 MB) | CPU | 22.8 s | 0.226 | 78.4 s = 0.78 | 22 |
 | **fp32** | **WebGPU** | **3.5 s** | **0.035** | **3.1 s = 0.03** | 22 |
 
-The fp32 graph on the discrete GPU takes 0.03 cores instead of 0.35 and answers 3x faster, with the same turn count (DER against the CPU run **unmeasured**). It is not wired because `DiarizationModel.Load` goes through `ExecutionProviderSelector`
-without the discrete-adapter check, the crash marker, the gate (it would have to be a secondary user as well) or the run-time fallback, and because it needs the fp32 download (399 MB instead of 105 MB; INT8 is slower on WebGPU). That guard is the same code as the embedder's (`SpeakerEmbedderGpuPolicy` / `ISpeakerGpu`) and is the next step if the CPU cost of live labels matters.
+The fp32 graph on the discrete GPU takes 0.03 cores instead of 0.35 and answers 3x faster, with the same turn count (frame-level comparison in section 10.8). INT8 is slower on WebGPU (many operators fall back to the CPU), so WebGPU needs the fp32 download (399 MB instead of 105 MB).
 
 ## 8. The live pipeline with the optimised embedder
 
@@ -243,10 +245,104 @@ Method of `live-diarization-phase1.md` section 2 (`SpeakerIdBench combined`, 101
 Busy seconds per audio second: embedder 0.053 / 0.063 on the CPU (53 / 63 ms per 3 s window; phase 1 probe: 0.056 to 0.070), 0.058 / 0.048 on WebGPU; diarizer 0.151 to 0.195 (phase 1: 0.156 to 0.176); ASR 0.50 to 0.59. Nothing fell behind (end lag 0.0 to 0.2 s, RTF 1.000 to 1.002).
 The differences between rows are inside the ASR's own run-to-run spread (5.27 to 5.49 alone), as in phase 1; the shared machine (other agents' jobs) prevents a finer reading. Conclusion: **the optimised embedder does not change the live cost**, which was already small; the diarizer's CPU time (section 7) and the ASR dominate.
 
+## 10. ASR + diarizer + embedder on ONE WebGPU (scope B2)
+
+Maintainer request: the ASR **and** the diarizer/embedder on WebGPU, "ASR wins" only as the last resort. Three variants were tested in child processes (`tools/WebGpuShare`, `run-share.ps1`: time limit, exit code, private crash-marker folder, files only, no device loss induced).
+Workload: Nemotron INT4 c056 encoder (webgpu:hp) + `StreamingDiarizer` fp32 `ncpp_v3_streaming` (4 CPU threads, spinning off) + `SpeakerEmbedder` CAM++ on WebGPU (one 3 s window per second), all on separate threads over the 101.8 s Russian 4-speaker file, looped.
+Unpaced = as fast as it goes (maximum overlap, the crash hunt); paced = audio at 1x (real-time lag).
+
+### 10.1 Why it crashed, and the design
+
+The crash of two concurrent WebGPU recognizers (`docs/research/nemotron-webgpu.md`) is a **concurrent use of the plugin's one shared Dawn context**: the child's stderr says `webgpu_context.cc ... WebGPU device error: [CommandEncoder] is already finished`, and every session of a process uses the same `WebGpuContext` (the plugin makes no device per session; an `OrtEpDevice` choice only picks the adapter). Not the number of sessions.
+Hypothesis: serialise every call into the plugin (session creation, warm-up, every `Run`) and any number of sessions can coexist. Implemented as `WebGpuScheduler` (SpeechLib.Providers, internal): one lock, a waiting **primary** call (the ASR encoder) goes before every waiting **secondary** call (diarizer step, embedder); no preemption (a started run finishes). `WebGpuProcessGate` became the register of users, not an exclusive owner.
+A lock is enough; a dedicated GPU thread was not needed (the plugin does not care which thread calls, one at a time: measured).
+
+### 10.2 Crash and hang table (one process, three WebGPU users)
+
+| variant | what | runs | audio per run | crashes | hangs | exit codes |
+|---|---|---|---|---|---|---|
+| no synchronisation (`SPEECHLIB_WEBGPU_SHARING=free`, control) | ASR + diarizer + embedder, unpaced, created together | 5 | 305 s | **5** | 0 | 0xC0000409 x4, 0xC0000374 x1, after 2 to 3 s |
+| **serialised**, unpaced, created together | same | 12 | 305 s | **0** | 0 | 0 x 12 |
+| serialised, unpaced, diarizer + embedder created 6 s **after** the ASR started (the live case) | same | 6 | 204 s | 0 | 0 | 0 x 6 |
+| serialised, paced 1x, created together | same | 3 (+3 later) | 204 s | 0 | 0 | 0 x 6 |
+| serialised, paced 1x, created 8 s after the ASR | same | 3 | 102 s | 0 | 0 | 0 x 3 |
+| serialised, paced 1x, ASR encoder on the CPU, diarizer + embedder on WebGPU | | 1 | 102 s | 0 | 0 | 0 |
+| serialised, paced 1x, diarizer + embedder only | | 1 | 102 s | 0 | 0 | 0 |
+| exclusive (old design), ASR + diarizer + embedder | the gate refuses the two helpers, CPU with the reason | 1 | 102 s | 0 | 0 | 0 |
+
+Serialised total: **21 runs, about 70 minutes of audio per component, 0 crashes, 0 hangs**; the crash marker file was gone after every run. This is strong evidence, not a proof (a different GPU/driver/plugin version is **unmeasured**): the crash marker, the `EP_FAIL` fallback and the run-time fallback stay in place, and `SPEECHLIB_WEBGPU_SHARING=exclusive` brings the old behaviour back.
+
+### 10.3 Lag, latency, CPU, memory (paced 1x, serialised, all three on WebGPU; 6 runs of 102 or 204 s)
+
+| | alone on WebGPU | all three, one process (serialised) | exclusive (ASR on GPU, helpers on CPU) | two processes (ASR in one, diarizer + embedder in the other) |
+|---|---|---|---|---|
+| ASR real-time lag, worst | 0.11 s | 0.07 to 0.32 s | 0.16 s | 0.07 to 0.08 s |
+| ASR encoder chunk latency p50 / p95 (ms) | 44 / 63 | 34 to 40 / 46 to 63 | 42 / 58 | 34 / 46 to 50 |
+| diarizer worst lag | | 0.20 to 0.29 s | 0.23 s (CPU INT8) | 0.23 to 0.25 s |
+| diarizer feed, p95 (ms) | | 28 to 33 | 123 (CPU INT8) | 28 |
+| embedding (3 s window) p50 / p95 (ms) | | 22 to 28 / 52 to 67 | 46 / 57 (CPU) | 22 / 45 to 50 |
+| process CPU, cores per audio second | 0.13 | **0.17 to 0.22** | 0.56 | 0.10 + 0.06 = 0.16 |
+| peak working set | 498 MB | 573 to 712 MB | 747 MB | 510 + 560 = 1070 MB |
+
+(Unpaced, all three at once: ASR RTF 0.10 to 0.16, diarizer RTF 0.11 to 0.17, embedder p50 110 to 170 ms while it waits for the lock: nothing falls behind at real time.) The scheduler lock is waited for 30 to 37 times per 100 s (5.5 to 7.5 s in total, 380 calls), the ASR's worst wait is one diarizer step (about 200 ms in the worst case, 0.07 to 0.32 s lag).
+CPU: the ASR plus the diarizer plus the embedder cost 0.17 to 0.22 cores per audio second on WebGPU against 0.56 with the helpers on the CPU (fp32 GPU diarizer 0.03 against 0.35 for INT8 on the CPU).
+
+### 10.4 Two processes (variant 2), prototype
+
+`tools/WebGpuShare host|worker`: the host feeds the file to a worker process (the same exe in mode `worker`) over stdin/stdout frames (`[type][length][payload]`, audio as float32, turns and 192-float vectors back).
+- **Crash-freedom**: ASR in one process and diarizer + embedder in another, both on WebGPU, real time: 3/3 runs exit 0 (the earlier Nemotron research and the 6.3 measurements say the same).
+- **IPC**: round trip of a 0.1 s audio block p50 0.13 ms, p95 28 ms (that is the diarizer step itself); the host used 0.5 s of CPU and 43 MB per 102 s. The embedding round trip (CPU, 1 thread in the worker) p50 34 ms, p95 41 ms.
+- **Startup**: worker ready after 1.9 to 2.0 s (both models loaded).
+- **Memory**: the worker's peak working set 548 MB; models and the ONNX/WebGPU runtime exist twice (total about 1.07 GB against 0.6 GB for one process).
+- **Worker crash**: the worker was killed at 30.0 s; the host saw the closed pipe at 30.10 s, stayed alive, exit code of the worker -1; a real app would pause the labels with the reason and queue the offline run after Stop (as the lag fallback of phase 1 does). In the same-process variant a native crash of the plugin takes the whole app (and the recording) down; the crash marker only protects the next start.
+- **Feasibility reasoning (unmeasured here)**: Windows unpackaged: a child process of the app folder is trivial. MSIX Store package: the head is full trust (`runFullTrust`), a worker exe in the package folder can be started with `Process.Start` and inherits the package identity (not tried: no signed package was built). Linux and macOS: `Process.Start` of a helper next to the app, the same way the macOS app already runs its Swift audio helper; WebGPU itself is unverified on both. Phones: out of scope.
+- Cost of the design: a protocol with versioning, audio duplicated through a pipe, two model loads, lifecycle and crash supervision, a worker exe in every package.
+
+### 10.5 Chosen design and why
+
+**Variant 1, serialised in one process**, because it is stable in 21 runs, keeps one model load, one memory footprint and one process, costs the ASR 0.07 to 0.32 s of worst lag against 0.11 s alone (inside the 0.5 s commit lag of the recognizer), and needs only a lock. Variant 2 has the better isolation (ASR lag 0.08 s, a plugin crash does not kill the app) but doubles memory (+450 MB), needs an IPC layer and a worker in every package: keep it as the answer if serialised sharing ever shows a crash on another GPU/driver. Variant 3 (ASR keeps the GPU, helpers on the CPU) is what `exclusive` mode still does, and what happens automatically after any WebGPU failure in the process.
+Nothing about the ASR changed in behaviour: the encoder still takes its gate first (one recognizer with WebGPU per process; the History offline job still gets the CPU), the warm-up, the marker and the `EP_FAIL` fallback are the same code; only its `Run` and its session creation go through the scheduler.
+
+### 10.6 What the library offers (exact names)
+
+- `DiarizationModelOptions.ExecutionProvider`: `null`/`cpu` (default), `webgpu` (`webgpu:hp`), `auto` (same request, a refusal is quiet); `DiarizationModelOptions.WebGpuModelFolder`; result `DiarizationModel.Provider : DiarizationProvider(Requested, Effective, Adapter, Reason, Precision)`.
+- `DiarizationModelLocator.Choose(roots, preferredFolder) : DiarizationModelChoice(Cpu, WebGpu, WebGpuReason)` and `DiarizationModelChoice.Configure(options)`.
+- `SpeakerEmbedderOptions.ExecutionProvider` `cpu | webgpu | auto`, `SpeakerEmbedder.Provider`.
+- Rules of the guard (`GuardedWebGpuPolicy`): low-power adapter refused; plugin missing or no adapter; no discrete adapter; stale crash marker (until `SPEECHLIB_WEBGPU_RETRY=1`); a missing fp32 graph (checked before the gate is taken); the gate (one encoder, a failure anywhere closes WebGPU for the process; in `exclusive` mode the ASR keeps priority and one secondary at a time); session creation failure (`EP_FAIL`) -> CPU graph; a failed run -> the model moves to the CPU graph (INT8 for the diarizer) for good, one warning, marker and lease given back.
+  Every refusal is a one-line `Reason` that already names the graph the CPU uses, e.g. `the speech recognizer in this process uses WebGPU and keeps priority; the INT8 graph runs on the CPU`.
+- Tests with fakes only (`Unit_DiarizationWebGpuTests`, `Unit_SpeakerEmbedderEngineTests`, `Unit_WebGpuSchedulerTests`, `Unit_WebGpuProcessGateTests`): provider choice, every reason, folder/precision choice, scheduler exclusion and priority, run-time fallback with the stream going on, counted crash marker.
+
+### 10.7 Recommendation (defaults)
+
+| component | default | why |
+|---|---|---|
+| diarizer | **`auto`** once the fp32 graph is installed (otherwise the INT8 CPU graph, quietly) | 0.03 cores instead of 0.35, same turns; costs the 399 MB download |
+| CAM++ / TitaNet-small embedder | `auto` = CPU | no gain on the GPU |
+| TitaNet-large embedder | `auto` = WebGPU | 16x faster, 25x less CPU time |
+| sharing mode | serialised (default); `exclusive` only as a field fallback via the environment | section 10.2 |
+
+`auto` for the diarizer means: ask for WebGPU if `Choose(...).WebGpuInstalled`, take it when the guard allows, say nothing when it does not, and keep the INT8 graph on the CPU otherwise.
+
+### 10.8 Accuracy: the GPU diarizer gives the CPU's turns
+
+`WebGpuShare turns`: three 4-speaker conversations through the INT8 CPU graph, the fp32 CPU graph and the fp32 WebGPU graph (streaming feed in 0.1 s blocks). Per-channel activity in 10 ms frames, the difference to the INT8 CPU run as a share of its speech (a DER-equivalent without a reference; the three files are synthetic conversations of the spike):
+
+| file | turns int8-cpu / fp32-cpu / fp32-webgpu | speech (channel-seconds) | frame difference fp32-cpu to int8 | frame difference fp32-webgpu to int8 | webgpu vs fp32-cpu |
+|---|---|---|---|---|---|
+| cv_ru_03 | 22 / 22 / 22 | 79.6 / 79.5 / 79.5 | 0.07 s = 0.09 % | 0.07 s = 0.09 % | identical |
+| cv_en_00 | 26 / 26 / 26 | 70.5 / 70.5 / 70.5 | 0.17 s = 0.24 % | 0.17 s = 0.24 % | identical |
+| cv_ru_05 | 27 / 27 / 27 | 97.5 / 97.5 / 97.5 | 0.02 s = 0.02 % | 0.02 s = 0.02 % | identical |
+
+Same turn counts, a difference of at most 0.24 % of the speech, and the WebGPU turns equal the fp32 CPU turns at the 10 ms resolution. A scored DER against a reference was not run here (`tools/converters/NemotronDiarization` has the DER table: INT8 and fp32 within 0.5 points).
+
+### 10.9 The real app (parent's UIA run, for the record)
+
+Nemotron INT4 ASR on WebGPU + diarizer + embedder on WebGPU in one app process, 108 s real-time recording: no crash, the same names, process CPU 0.33 cores (1.8 cores with everything on the CPU); Parakeet on the CPU with the speaker models on WebGPU also ran crash-free.
+
 ## 9. Open or unmeasured
 
 - TitaNet thresholds (placeholder); TitaNet identification/EER on the large library is the research agent's section 12.
 - INT8 on the section 11 cells (not run, see 4.5); static INT8 with a better calibration or QAT is not tried.
-- DER of the diarizer on WebGPU against the CPU; wiring the guarded GPU diarizer; phones and other adapters (AMD, Apple, the Intel iGPU is refused by design: **unmeasured** for the embedder).
+- A scored DER of the GPU diarizer (section 10.8 compares turns only); another GPU/driver/plugin version for the serialised sharing (one machine, plugin 0.4.0 / ORT 1.30); the MSIX/Linux/macOS worker feasibility (reasoned, not tried); phones and other adapters (AMD, Apple, the Intel iGPU is refused by design: **unmeasured** for the embedder).
 - Level normalisation of TitaNet probes; resident memory of the embedder on CPU and GPU; battery.
 - Timings were taken on a shared machine (see the noise warning); the live table has two repeats only.

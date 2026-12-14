@@ -1,6 +1,8 @@
 // WebGpuShare - several WebGPU users in one process.
 //   multi --wav f.wav --components asr,diar,embed [--asr <nemotron dir>] [--diar <diarization folder>] [--embed <speaker model folder>]
 //         [--loops 2] [--paced] [--late 5 (create diar/embed 5 s after the ASR started)] [--sequential-create] [--ep-asr webgpu:hp] [--ep-diar webgpu] [--ep-embed webgpu]
+//   turns  --wav f.wav --diar <diarization folder>   the same file through the INT8 CPU graph, the fp32 CPU graph and the fp32 WebGPU graph (one after the other, offline-style feed):
+//          turns, speech seconds and the frame-level difference of the per-channel activity (10 ms frames; a DER-equivalent against the INT8 CPU run).
 //   host   --wav f.wav --diar <folder> --embed <folder> [--ep webgpu] [--paced] [--kill-after 30]   TWO processes: this process feeds the file to a worker
 //          process (this exe, mode 'worker') that runs the diarizer + embedder; segments and vectors come back over the pipes.
 //   Every component runs on its own thread over the same file (looped). Unpaced = as fast as it goes (maximum overlap, the crash hunt);
@@ -14,6 +16,7 @@ var a = Args.Parse(args);
 return a.Cmd switch
 {
     "multi" => Multi(a),
+    "turns" => Turns(a),
     "worker" => Worker.Run(a),
     "host" => Host.Run(a),
     _ => Usage(),
@@ -21,7 +24,7 @@ return a.Cmd switch
 
 static int Usage()
 {
-    Console.WriteLine("commands: multi | worker | host (see the header of Program.cs)");
+    Console.WriteLine("commands: multi | turns | worker | host (see the header of Program.cs)");
     return 1;
 }
 
@@ -42,6 +45,39 @@ static float[] ReadWav(string p)
         pos += 8 + len;
     }
     throw new InvalidDataException("no data chunk");
+}
+
+static int Turns(Args a)
+{
+    var wav = ReadWav(a.Req("wav"));
+    var folder = a.Req("diar");
+    var runs = new List<(string Name, IReadOnlyList<SpeakerTurn> Turns, string Provider)>();
+    foreach (var (name, ep, precision) in new[] { ("int8-cpu", "cpu", DiarizationPrecision.Int8), ("fp32-cpu", "cpu", DiarizationPrecision.Fp32), ("fp32-webgpu", "webgpu", DiarizationPrecision.Auto) })
+    {
+        using var model = DiarizationModel.Load(new DiarizationModelOptions { ModelFolder = folder, Precision = precision, Threads = 4, DisableThreadSpinning = true, ExecutionProvider = ep });
+        using var diar = new StreamingDiarizer(model, new StreamingDiarizerOptions { Preset = DiarizationPreset.NcppV3Streaming });
+        for (int i = 0; i < wav.Length; i += 1600) diar.Feed(wav.AsSpan(i, Math.Min(1600, wav.Length - i)));
+        diar.Flush();
+        runs.Add((name, diar.GetTurns(), $"{model.Provider.Effective}/{model.Provider.Precision}"));
+    }
+    int frames = wav.Length / 160 + 1;
+    bool[][] Activity(IReadOnlyList<SpeakerTurn> turns)
+    {
+        var act = Enumerable.Range(0, 8).Select(_ => new bool[frames]).ToArray();
+        foreach (var t in turns)
+            for (int f = (int)(t.Start * 100); f < Math.Min(frames, (int)(t.End * 100)); f++) act[t.Speaker][f] = true;
+        return act;
+    }
+    var reference = Activity(runs[0].Turns);
+    double speech = reference.Sum(c => c.Count(x => x)) / 100.0;
+    foreach (var (name, turns, provider) in runs)
+    {
+        var act = Activity(turns);
+        double xor = 0, own = act.Sum(c => c.Count(x => x)) / 100.0;
+        for (int k = 0; k < 8; k++) for (int f = 0; f < frames; f++) if (act[k][f] != reference[k][f]) xor++;
+        Console.WriteLine($"{name,-12} {provider,-12} turns={turns.Count,3} speech(channel-seconds)={own,6:F1}  frame difference to int8-cpu {xor / 100.0,6:F2} s = {100 * xor / 100.0 / speech,5:F2} % of its speech");
+    }
+    return 0;
 }
 
 static int Multi(Args a)
