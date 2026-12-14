@@ -184,7 +184,7 @@ public sealed partial class HistorySettingsPage : Page
         VoicesModelRow.Visibility = VoicesModelDivider.Visibility = hasModel ? Visibility.Visible : Visibility.Collapsed;
         Fill(VoicesModelCombo, _voiceModels.Select(m => m.Title), Math.Max(0, _voiceModels.ToList().FindIndex(m => m.Id == active?.Id)));
         VoicesModelCombo.IsEnabled = voices.Enabled && _voiceModels.Count > 1;
-        VoicesModelDetail.Text = active is null ? "" : active.Thresholds.IsMeasured ? "" : Loc.T("Voices.Settings.Unverified");
+        VoicesModelDetail.Text = VoiceUi.ModelDetail(active);
         VoicesModelDetail.Visibility = VoicesModelDetail.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var status = service.Status;

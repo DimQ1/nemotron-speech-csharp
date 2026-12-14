@@ -84,6 +84,26 @@ public static class VoiceUi
         _ => null,
     };
 
+    /// <summary>
+    /// One sentence under the model choice: what the model is good for and what it costs (from the spike's measurements; CAM++ is the default, the
+    /// hybrid is the "more accurate, about twice the CPU" choice). Empty for a model this app does not know.
+    /// </summary>
+    public static string ModelNote(SpeakerModelProfile? profile) => profile?.Id switch
+    {
+        "campplus-zh-en-advanced" => Loc.T("Voices.Model.CamPlus.Note"),
+        "campp-titanet-s-hybrid" => Loc.T("Voices.Model.Hybrid.Note"),
+        "titanet-small" => Loc.T("Voices.Model.TitaNetSmall.Note"),
+        "titanet-large" => Loc.T("Voices.Model.TitaNetLarge.Note"),
+        _ => "",
+    };
+
+    /// <summary>The note of <paramref name="profile"/>, plus the "thresholds not measured yet" sentence for a model nobody measured.</summary>
+    public static string ModelDetail(SpeakerModelProfile? profile)
+    {
+        var note = ModelNote(profile);
+        return profile is { Thresholds.IsMeasured: false } ? (note + " " + Loc.T("Voices.Settings.Unverified")).Trim() : note;
+    }
+
     /// <summary>The report of a re-enrolment.</summary>
     public static string ReenrolText(VoiceReenrolReport report) =>
         Loc.F("Voices.Reenrol.Done", report.People, report.Recordings, report.NoAudio);
