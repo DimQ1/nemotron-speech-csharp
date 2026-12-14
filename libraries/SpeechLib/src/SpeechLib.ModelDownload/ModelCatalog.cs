@@ -111,7 +111,7 @@ public static class ModelCatalog
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
             Research: new ModelResearch(new WerMetrics(7.89, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md"),
-            QuantizationFolder: "int4-int8"),
+            QuantizationFolder: "int4-int8-v2"), // revision 2 (punctuation); int4-int8 on HF is revision 1, kept for old downloads
         // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, cache-aware streaming, plain ONNX Runtime) ─
         // Measured 2026-12-14 on an idle CPU, tools/WerEval gigaam --streaming --vad --future 640, CV17 TEST, 250 clips x 9 languages (en ru de es fr it nl pt pl):
         // WER = total over the nine languages (strict normaliser; Russian with yo folded into e: 3.77 % INT4, 3.58 % INT8), RTF = whole run. The raw head would be
