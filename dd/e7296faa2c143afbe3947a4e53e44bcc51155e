@@ -1,0 +1,57 @@
+apps/NemotronSpeech/src/NemotronSpeech/AppOptions.cs
+  s_94617e18fc90e6::t_44dfe758543231 9,19-21,67-73
+apps/NemotronSpeech/src/NemotronSpeech/Program.cs
+  s_94617e18fc90e6::t_049e47b327be0b 9,43-44,47-49,141-156
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/LiveRecordingPlan.cs
+  s_94617e18fc90e6::t_760abd81178446 112,121
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/InstalledAsrModels.cs
+  s_94617e18fc90e6::t_2abac1257b7c85 12,26-27
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelPathResolver.cs
+  s_94617e18fc90e6::t_23842e87ebec55 165,210-214
+libraries/SpeechLib/src/SpeechLib/Audio/VadSpeechRecognizer.cs
+  s_94617e18fc90e6::t_65928fa75998ef 20,30-33,38-39,41,48-50,145
+libraries/SpeechLib/src/SpeechLib/ModelFormats/GigaAmModelDetector.cs
+  s_94617e18fc90e6::t_50b4d0e82fb3e9 30-68
+libraries/SpeechLib/tests/SpeechLib.Tests/E2E_GigaAmTests.cs
+  s_94617e18fc90e6::t_5163da6d649c23 1-202
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_GigaAmPauseGateTests.cs
+  s_94617e18fc90e6::t_2ba69d2a44559c 1-71
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_GigaAmTests.cs
+  s_94617e18fc90e6::t_5df08048c98370 1-433
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_VadSpeechRecognizerTests.cs
+  s_94617e18fc90e6::t_700d0dc86312a7 194-218
+tools/WerEval/Program.cs
+  s_94617e18fc90e6::t_7d9118b6cc8789 13,48,55,76,89,98,115,166,183-184,192-193,411,427-430
+tools/converters/GigaAmMultilingual/export_streaming.py
+  s_94617e18fc90e6::t_fe40625bc84def 117
+tools/converters/GigaAmMultilingual/quantize_encoder.py
+  s_94617e18fc90e6::t_c87217d8aeeb56 1-90
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmPauseGate.cs
+  s_ed25ada7a8ae8e::t_8d94defd36e6f0 1-45
+libraries/SpeechLib/src/SpeechLib.Providers/RecognizerFactory.cs
+  s_ed25ada7a8ae8e::t_189e2ed80394d0 80-83,86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dde7296faa2c143afbe3947a4e53e44bcc51155e",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_ed25ada7a8ae8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a55485a417dfa56b4",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
