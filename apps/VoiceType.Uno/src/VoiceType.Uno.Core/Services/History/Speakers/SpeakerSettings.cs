@@ -52,6 +52,25 @@ public sealed class SpeakerSettings
 
     private VoiceLibrarySettings _voices = new();
 
+    /// <summary>The compute used when none is stored: the processor (the graphics card is opt-in, see <see cref="Compute"/>).</summary>
+    public const string DefaultCompute = "cpu";
+
+    /// <summary>
+    /// Where the diarizer and the voice model run: <c>cpu</c>, <c>auto</c> (the graphics card where the measurements say it pays off) or
+    /// <c>webgpu</c> (always try it). Null = <see cref="DefaultCompute"/>. Only a desktop with a discrete adapter honours the graphics card;
+    /// everything else runs on the processor and says why. A change while recording waits for Stop (DeferredSettingsApplier).
+    /// </summary>
+    public string? Compute { get; set; }
+
+    /// <summary>The stored compute as one of <c>cpu</c> / <c>auto</c> / <c>webgpu</c>; phones always get <c>cpu</c>.</summary>
+    public string EffectiveCompute(bool isPhone)
+    {
+        if (isPhone)
+            return "cpu";
+        var value = Compute?.Trim().ToLowerInvariant();
+        return value is "cpu" or "auto" or "webgpu" ? value : DefaultCompute;
+    }
+
     /// <summary>Model threads; 0 = the platform default (<see cref="DesktopThreads"/> / <see cref="PhoneThreads"/>).</summary>
     public int Threads { get; set; }
 

@@ -90,6 +90,37 @@ public static class SettingsText
 
     public static string ComputeTitle(string? stored) => ComputeOptions.First(o => o.Value == NormalizeCompute(stored)).Title;
 
+    // ── Compute of speaker detection and voice recognition (Settings > History > Speakers) ──
+
+    public const string SpeakerComputeCpu = "cpu";
+    public const string SpeakerComputeAuto = "auto";
+    public const string SpeakerComputeGpu = "webgpu";
+
+    /// <summary>The compute used when nothing is stored (<see cref="SpeakerSettings.DefaultCompute"/>).</summary>
+    public const string SpeakerComputeDefault = SpeakerSettings.DefaultCompute;
+
+    /// <summary>Compute for the diarizer and the voice model: <c>cpu</c>, <c>auto</c> (the graphics card where it pays off), <c>webgpu</c>.</summary>
+    public static IReadOnlyList<SettingsOption> SpeakerComputeOptions =>
+    [
+        new(SpeakerComputeCpu, Loc.T("SpeakerCompute.Cpu.Title"), Loc.T("SpeakerCompute.Cpu.Detail")),
+        new(SpeakerComputeAuto, Loc.T("SpeakerCompute.Auto.Title"), Loc.T("SpeakerCompute.Auto.Detail")),
+        new(SpeakerComputeGpu, Loc.T("SpeakerCompute.Gpu.Title"), Loc.T("SpeakerCompute.Gpu.Detail")),
+    ];
+
+    /// <summary>The option a stored value selects; anything unknown is the default.</summary>
+    public static string NormalizeSpeakerCompute(string? stored) =>
+        SpeakerComputeOptions.FirstOrDefault(o => string.Equals(o.Value, stored?.Trim(), StringComparison.OrdinalIgnoreCase))?.Value
+        ?? SpeakerComputeDefault;
+
+    public static string SpeakerComputeTitle(string? stored) =>
+        SpeakerComputeOptions.First(o => o.Value == NormalizeSpeakerCompute(stored)).Title;
+
+    /// <summary>
+    /// The row exists only where the graphics card can work: a desktop head (never Android or iOS) with a discrete adapter. Elsewhere the
+    /// stored value is ignored and the processor is used.
+    /// </summary>
+    public static bool SpeakerComputeAvailable(bool isMobile, bool hasDiscreteGpu) => !isMobile && hasDiscreteGpu;
+
     /// <summary>Short form for the section subtitle: <c>CPU</c>, <c>GPU</c>, <c>GPU (power saving)</c>, <c>CPU (by model)</c> (the model files choose no provider: it runs on the processor).</summary>
     public static string ComputeShort(string? stored) => NormalizeCompute(stored) switch
     {

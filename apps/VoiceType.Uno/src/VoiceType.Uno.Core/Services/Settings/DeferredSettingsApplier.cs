@@ -29,6 +29,9 @@ public sealed class DeferredSettingsApplier
     /// <summary>The compute the user chose that waits for Stop, or null.</summary>
     public string? PendingExecutionProvider => _pending?.ExecutionProvider;
 
+    /// <summary>The speaker-detection compute the user chose that waits for Stop, or null.</summary>
+    public string? PendingSpeakerCompute => _pending?.SpeakerCompute;
+
     /// <summary>Raised when <see cref="HasPending"/> changes.</summary>
     public event Action? PendingChanged;
 
@@ -98,11 +101,19 @@ public sealed class DeferredSettingsApplier
             PendingChanged?.Invoke();
     }
 
-    /// <summary>What reloads the speech model from this page: the compute. (The model itself is switched on the Models page.)</summary>
-    private readonly record struct HeavyValues(string ExecutionProvider)
+    /// <summary>
+    /// What reloads a model from these pages: the speech compute and the speaker compute (the diarizer and the voice model are created
+    /// from it when a recording starts or a job runs, and WebGPU is shared with the speech model). The model itself is switched on the Models page.
+    /// </summary>
+    private readonly record struct HeavyValues(string ExecutionProvider, string SpeakerCompute)
     {
-        public static HeavyValues From(AppSettings s) => new(SettingsText.NormalizeCompute(s.ExecutionProvider));
+        public static HeavyValues From(AppSettings s) =>
+            new(SettingsText.NormalizeCompute(s.ExecutionProvider), SettingsText.NormalizeSpeakerCompute(s.History.Speakers.Compute));
 
-        public void CopyTo(AppSettings s) => s.ExecutionProvider = ExecutionProvider;
+        public void CopyTo(AppSettings s)
+        {
+            s.ExecutionProvider = ExecutionProvider;
+            s.History.Speakers.Compute = SpeakerCompute;
+        }
     }
 }
