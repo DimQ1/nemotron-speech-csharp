@@ -1,0 +1,33 @@
+tools/converters/GigaAmMultilingual/export_streaming.py
+  s_94617e18fc90e6::t_e4b4b3d69846f2 1-145
+tools/converters/GigaAmMultilingual/gigaam_step.py
+  s_ed25ada7a8ae8e::t_bdcf71991339de 1-214
+tools/converters/GigaAmMultilingual/ort_stream.py
+  s_ed25ada7a8ae8e::t_5698bfa3b4d512 1-121
+tools/converters/GigaAmMultilingual/upstream.py
+  s_ed25ada7a8ae8e::t_2922f81182c69b 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "58e0becd3a7786d7b4414a9b43887865fc1bdbc8",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_ed25ada7a8ae8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a55485a417dfa56b4",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
