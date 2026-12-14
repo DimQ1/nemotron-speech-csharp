@@ -92,6 +92,33 @@ public static class ModelCatalog
             Research: new ModelResearch(new WerMetrics(8.56, 5.71, 11.19), new SpeedMetrics(0.428), Cv17, "build/wer-reports/parakeet-ultra-int4-compact-20261204.md"),
             QuantizationFolder: "int4-compact"),
 
+        // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, cache-aware streaming, plain ONNX Runtime) ─
+        // No WER/RTF figures yet: the TEST table (250 clips per language) is still to be measured, see docs in the File Map row.
+        new(
+            CommercialName: "GigaAM Multilingual v2",
+            RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
+            Tagline: "21 languages, light on memory",
+            Description: "GigaAM-Multilingual v2 by SberDevices: 21 languages with punctuation and capital letters. Live text in short steps, compact 4-bit download.",
+            SizeBytes: 521_330_629,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: "0.64s",
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(Dataset: Cv17),
+            QuantizationFolder: "int4"),
+        new(
+            CommercialName: "GigaAM Multilingual v2",
+            RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
+            Tagline: "21 languages, 8-bit precision",
+            Description: "The 8-bit build of GigaAM-Multilingual v2: a larger download and about twice the memory of the 4-bit one.",
+            SizeBytes: 906_425_690,
+            Precision: ModelPrecision.Int8,
+            ContextWindow: "0.64s",
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(Dataset: Cv17),
+            QuantizationFolder: "int8"),
+
         // ── Nemotron 3.5 ASR (RNN-T, ONNX Runtime, streaming) ──
         new(
             CommercialName: "Nemotron 3.5 ASR",
