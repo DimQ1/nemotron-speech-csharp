@@ -175,3 +175,66 @@ junction, files only (no microphone, no speakers, no screenshots). Scripts and l
 | Forget / Delete all | Voices sheet: Find duplicates says `No two people have alike voices.`; **Forget the voice of Eve** asks, then 3 to 2 people, the recording's link to Eve is gone, typed names stay; **Delete all voices** asks (`All 2 remembered voices ...`), the file and the `voices/` folder are gone, voice links removed, names given by recognition removed (`Speaker N` again) |
 | Real mouse click regression (d2b5518) | **not verified**: see section 11 |
 
+| GPU in the real app (section 8) | Compute = Graphics card, Parakeet INT4 on the CPU, live labels + voice names, 108 s real time: the compute row is shown (discrete adapter found), enrolment through the GPU embedder works (about 8 s with model load), live names `Mark` / `Anna` appear, runs `r1:live` and `r2:job` both record `executionProvider WebGpu`, the status line reads `Running on the graphics card: speaker detection, voice recognition (NVIDIA GeForce RTX 5070 Ti Laptop GPU).`, no crash marker left, exit code 0; the CPU run of the same file gives the same names and the line `Running on the processor.` |
+| **ASR and speakers all on WebGPU in the real app** | Nemotron INT4 ASR `webgpu:hp` + diarizer + embedder on WebGPU, one process, 108 s real time: no crash, same names live and after Stop; **process CPU 0.33 cores** (34 s over 104 s) against **1.8 cores** (188 s over 104 s) with Nemotron and the speaker models on the CPU, and about 5.5 cores with Parakeet on the CPU (ASR-dominated, the 0.3 core of the diarizer is inside the noise there) |
+
+## 10. Optimisation and GPU: tables and recommendation
+
+Full tables, methods and caveats are in `voice-library-phase2-embedder.md` (measured on this machine, Intel Core Ultra 7 255HX + RTX 5070 Ti Laptop, ONNX Runtime 1.30, WebGPU plugin
+0.4.0, **shared with other agents during the runs**, so read ratios). The numbers that decide:
+
+**Embedder on the CPU** (CAM++, 3 s window, 1 thread unless said): fbank 1.9 to 1.1 ms with a float real FFT (1 to 3 % of the embedding, vectors identical, cosine 1.00000000);
+threads 1 / 2 / 4: 42 / 33 / 26 ms p25 with 47 / 58 / 63 ms of CPU time; batching equal windows helps only with 4 threads (-22 % per window); windows under 0.5 s return null before any work.
+**INT8 CAM++ rejected**: dynamic INT8 is not faster in ORT 1.30 (44 against 35 ms), cosine to fp32 0.946, EER 4.17 / 0.85 (ru / en) against 3.75 / 1.13, minDCF 0.248 / 0.095 against 0.222 / 0.075; static INT8 is broken (cosine 0.32 / 0.78). The section 11 cells at L = 100 / 300 were not run (nothing to gain).
+**TitaNet** works in C# (NeMo mel port, cosine 1.0000000 to the Python reference on 9 clips, both sizes).
+
+**Embedder on WebGPU** (p25 ms for 1 / 3 / 5 s; CPU 1 thread): CAM++ 17 / 37 / 70 on the CPU, 19 / 19.5 / 19.8 on WebGPU (flat, no gain for single windows; a batch of 8 windows 49 ms against 123 ms on 4 CPU threads);
+TitaNet-small 19 / 37 / 59 against 7.3 / 8.0 / 8.8; TitaNet-large 40 / 164 / 274 against 8.4 / 10.1 / 12.5 (16x faster, 25x less CPU time).
+**Diarizer on WebGPU** (fp32 graph): RTF 0.035 and 0.03 cores against 0.11 and 0.35 cores for INT8 on the CPU; the same turns (22/22/22, 26/26/26, 27/27/27 on three files, WebGPU identical to fp32 CPU at 10 ms resolution, scored DER not run).
+
+**One process, three WebGPU users** (the maintainer's question): the old crashes are concurrent calls into the plugin's one shared Dawn context, not the number of sessions. `WebGpuScheduler` serialises every session creation, warm-up and Run behind one lock, the ASR encoder first:
+
+| variant | runs | crashes | hangs |
+|---|---|---|---|
+| no synchronisation (control), unpaced 305 s | 5 | 5 (0xC0000409 x4, 0xC0000374 x1, after 2 to 3 s) | 0 |
+| **serialised**, unpaced, created together, 305 s | 12 | 0 | 0 |
+| serialised, diarizer + embedder created 6 s after the ASR (the live case), 204 s | 6 | 0 | 0 |
+| serialised, paced 1x (102 / 204 s), together or 8 s late, helpers-only, ASR-CPU variants | 11 | 0 | 0 |
+| two processes (ASR | diarizer + embedder), paced | 3 | 0 | 0 |
+
+| paced 1x | ASR alone on WebGPU | all three, one process | helpers on the CPU (old rule) | two processes |
+|---|---|---|---|---|
+| ASR worst lag | 0.11 s | 0.07 to 0.32 s | 0.16 s | 0.07 to 0.08 s |
+| diarizer feed p95 | | 28 to 33 ms | 123 ms (CPU INT8) | 28 ms |
+| embedding p50 / p95 | | 22 to 28 / 52 to 67 ms | 46 / 57 ms | 22 / 45 to 50 ms |
+| process CPU, cores per audio s | 0.13 | **0.17 to 0.22** | 0.56 | 0.16 |
+| peak working set | 498 MB | 573 to 712 MB | 747 MB | 1070 MB (two processes) |
+
+**Chosen: variant 1, serialised sharing in one process** (stable, one model load, one memory footprint, a lock). Two processes (prototype `tools/WebGpuShare host|worker`: startup 2 s,
+IPC p50 0.13 ms, host 0.5 s CPU and 43 MB per 102 s, a killed worker is noticed in 0.1 s and the host keeps going) isolate a native plugin crash from the recording but double the memory and need a worker exe in every package;
+it stays the plan B if serialised sharing ever crashes on another GPU or driver. MSIX / Linux / macOS feasibility of the worker is reasoned, not tried. The crash marker, the EP_FAIL fallback and the "WebGPU closed for the rest of the process after a failure" rule apply to all three users.
+
+**Live pipeline on the CPU** (ASR + live labels + CAM++ window per second, phase 1 method): embedder busy time 0.053 to 0.063 s per audio second (phase 1: 0.056 to 0.070): the optimised embedder does not change the live cost (ASR alone 5.49 / 5.27 cores, + diarizer 6.12 / 6.08, + CAM++ 5.40 / 6.14; phase 1 A / B: 5.47 / 5.72, 6.20 / 5.57, 6.45 / 5.52; run-to-run spread of the ASR alone is larger than the embedder).
+
+**Recommendation**
+
+| component | default now | recommended | why |
+|---|---|---|---|
+| speaker compute setting | `cpu` | keep `cpu` as the stored default; offer `auto`, and flip the default to `auto` after one more GPU/driver has run the serialised sharing | all evidence is one GPU, plugin 0.4.0, ORT 1.30: 21 runs, 0 crashes is strong but not a proof |
+| diarizer with `auto` / `webgpu` | INT8 CPU | fp32 on WebGPU when the 399 MB graph is installed and a discrete card exists; otherwise INT8 CPU, quietly | 0.03 against 0.35 cores, same turns |
+| CAM++ and TitaNet-small | CPU | CPU even under `auto` | no gain on the GPU for single windows; the GPU only helps batches (History enrolment) |
+| TitaNet-large | CPU | WebGPU under `auto` | 16x faster |
+| INT8 CAM++ | - | rejected | not faster, worse EER |
+
+## 11. Open, unmeasured, not done
+
+- **Real mouse click regression (fix d2b5518: Record and Stop after leaving Settings) was NOT run.** The console session was locked (`LogonUI` running, `quser` idle time over 9 minutes); UI Automation `Invoke` works in a locked session, but `SetCursorPos` + `mouse_event` reach nothing (the cursor moved, even `Open menu` did not react, with and without the Settings round trip). Needs a run at an unlocked desktop (`F:\nemotron-speech\phase2\uia\s6_clicks.ps1`, `UIA_SMALL=1`).
+- TitaNet thresholds are placeholders (`IsMeasured=false`, intercept 0.51 = CAM++ + 0.03 from spike section 7); section 12 of the spike (research/titanet-eval) had no results when this was written. The UI says so in Settings when TitaNet is selected. TitaNet in the real app was not run (no `titanet-*-onnx` folder in the app's model root; library-level parity and unit tests only).
+- Cross-session / cross-device identification is still unmeasurable with Common Voice (spike 9): all accept rates are upper bounds. Probes longer than 8 s (the offline run uses up to 30 s of speech, capped at 8 s for the threshold) and the +0.015 long-probe bonus are **not evaluated**.
+- "Recent people first" tier, margin rule, s-norm: not built (as decided). Libraries above 300 people are not tested (the design ceiling); 300 people load and match in tests in well under a second.
+- No catalog entry or download for CAM++ or TitaNet (the models are discovered in `<models root>/diarization/`; copying a folder is enough); our own ONNX conversion and the HF publication of the CAM++ weights are open (spike section 2).
+- Phones: the voice library is not offered on Android differently from the History speaker features (live names need live labels, which are desktop-only); no device test. The GPU compute row is never offered on Android or iOS.
+- Voice enrolment needs the recording's audio: after the retention (30 days) or the storage cap deletes it, only the vectors already in the library remain; "Add again from History" reports the recordings without audio.
+- A scored DER of the GPU diarizer; the MSIX worker; other GPU vendors (the Intel iGPU is refused by design).
+- Enrolment from a speaker with under 10 s of speech was verified by unit tests, not through the UI.
+- A "maybe X?" suggestion produced by the real recognition was verified by unit tests; the UIA run injected the suggestion into the manifest to test Yes and No (all three recognised speakers were above the accept threshold on the same-voice test file).
