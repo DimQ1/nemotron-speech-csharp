@@ -10,9 +10,9 @@ import spkid_common as S
 ap = argparse.ArgumentParser(); ap.add_argument("--models", default=",".join(S.MODELS)); ap.add_argument("--threads", type=int, default=4)
 a = ap.parse_args()
 files = sorted((S.ROOT / "cv").glob("*/*.wav"))
-(S.ROOT / "emb").mkdir(exist_ok=True)
+S.EMB.mkdir(parents=True, exist_ok=True)
 for name in a.models.split(","):
-    out = S.ROOT / "emb" / f"{name}.npz"
+    out = S.EMB / f"{name}.npz"
     cache = dict(np.load(out)) if out.exists() else {}
     todo = [f for f in files if f"{f.parent.name}/{f.stem}" not in cache]
     if not todo: continue

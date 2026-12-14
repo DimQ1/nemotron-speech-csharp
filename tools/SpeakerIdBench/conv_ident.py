@@ -65,6 +65,7 @@ def main():
     ap.add_argument("--models", default="campplus_zh_en_adv,wespeaker_resnet34,titanet_small")
     ap.add_argument("--n-ru", type=int, default=8); ap.add_argument("--n-en", type=int, default=4)
     ap.add_argument("--snr", type=float, default=None, help="add pink noise at this SNR (dB) to the conversation; enrollment stays clean")
+    ap.add_argument("--no-b", action="store_true", help="skip comparison point B (Sortformer 512-d) and reuse the cached conv/<name>_diar.npz when present (the TitaNet study)")
     ap.add_argument("--out", default=str(S.ROOT / "conv_ident.json")); ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args()
     sel = json.load(open(S.ROOT / "cv" / "selected.json")); cross = set(sel["cross"])
@@ -78,9 +79,9 @@ def main():
     byc["ru"] = {c: f for c, f in byc["ru"].items() if len(f) >= 8}
     byc["en"] = {c: f for c, f in byc["en"].items() if len(f) >= 2}
     (S.ROOT / "conv").mkdir(exist_ok=True)
-    dz = dc.OnnxDiarizer(DIAR_DIR / "diar_step.int8.onnx", DIAR_DIR / "diar_frontend.onnx", threads=a.threads)
+    dz = None
     models = {m: S.SpeakerModel(m, a.threads) for m in a.models.split(",")}
-    embs = {m: np.load(S.ROOT / "emb" / f"{m}.npz") for m in models}
+    embs = {m: np.load(S.EMB / f"{m}.npz") for m in models}
     rng = random.Random(7)
     results = []
     plan = [("ru", i) for i in range(a.n_ru)] + [("en", i) for i in range(a.n_en)]
@@ -94,8 +95,13 @@ def main():
             audio = (audio + pink_noise(len(audio), np.random.default_rng(100 + i)) * np.sqrt(np.mean(audio ** 2)) * 10 ** (-a.snr / 20)).astype(np.float32)
         name = f"cv_{lang}_{i:02d}" + (f"_snr{a.snr:g}" if a.snr is not None else "")
         sf.write(S.ROOT / "conv" / f"{name}.wav", audio, S.SR, subtype="PCM_16")
-        P, CE, P80 = diarize(dz, audio)
-        np.savez_compressed(S.ROOT / "conv" / f"{name}_diar.npz", P=P, CE=CE, P80=P80)
+        dnpz = S.ROOT / "conv" / f"{name}_diar.npz"
+        if a.no_b and dnpz.exists():
+            z = np.load(dnpz); P, CE, P80 = z["P"], z["CE"], z["P80"]
+        else:
+            if dz is None: dz = dc.OnnxDiarizer(DIAR_DIR / "diar_step.int8.onnx", DIAR_DIR / "diar_frontend.onnx", threads=a.threads)
+            P, CE, P80 = diarize(dz, audio)
+            np.savez_compressed(dnpz, P=P, CE=CE, P80=P80)
         T = len(P)
         ref = np.zeros((T, 4), bool)
         for st, du, s in vad:
@@ -108,11 +114,12 @@ def main():
             z = embs[m]
             return {c: S.l2n(S.l2n(np.stack([z[f"{lang}/{f.stem}"] for f in pool[c][:n_enrol[lang]]])).mean(0)) for c in lib_ids}
         EV = {m: enrol_vec(m) for m in models}
-        for c in lib_ids:
-            key = (lang, c)
-            if key not in enrolB:
-                enrolB[key] = enrol_vec_B(dz, np.concatenate([mt.trim(S.load_wav(f)) for f in pool[c][:n_enrol[lang]]]))
-        EB = np.stack([enrolB[(lang, c)] for c in lib_ids]); EBmu = EB.mean(0)
+        if not a.no_b:
+            for c in lib_ids:
+                key = (lang, c)
+                if key not in enrolB:
+                    enrolB[key] = enrol_vec_B(dz, np.concatenate([mt.trim(S.load_wav(f)) for f in pool[c][:n_enrol[lang]]]))
+            EB = np.stack([enrolB[(lang, c)] for c in lib_ids]); EBmu = EB.mean(0)
         for ch in range(8):
             excl = act[:, ch] & (act.sum(1) == 1)
             if excl.sum() < 100: continue
@@ -133,6 +140,8 @@ def main():
                     r[m] = dict(top4=int(np.argmax(s[:4]) == owner), top20=int(np.argmax(s) == owner), top_score=round(float(s.max()), 3), margin=round(float(np.sort(s)[-1] - np.sort(s)[-2]), 3),
                                 score_true=round(float(s[owner]), 3),
                                 top_other=round(float(np.delete(s, owner).max()), 3))  # best wrong person: the score of a channel whose speaker is NOT enrolled
+                if a.no_b:
+                    row["id"][str(n)] = r; continue
                 # method B: probability-weighted mean of the 512-d chunk embeddings over the same exclusive frames (80 ms grid)
                 f80 = np.unique(sel_fr // 8)
                 f80 = f80[f80 < len(CE)]

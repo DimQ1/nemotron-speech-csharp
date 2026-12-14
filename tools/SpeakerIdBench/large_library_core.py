@@ -43,7 +43,7 @@ class Pool:
         sg = [c for c in cl if sel[lang][c]["kind"] == "single"]
         # s-norm cohort: a slice of the DEV single-clip people is taken out of the impostor pool (never evaluated, never
         # in a library) and its 2 s windows are the cohort of BOTH sides; en 1/3 of the DEV singles, ru 1/2
-        self.cohort = np.zeros((0, 192), np.float32)
+        self.cohort = np.zeros((0, 0), np.float32)  # dimension-free (192 for one model, 384 for a fused pair)
         if side == "dev":
             m = 3 if lang == "en" else 2
             coh = [c for c in sg if (zlib.crc32(c.encode()) // 2) % m == 0]
@@ -72,10 +72,10 @@ class Pool:
     def n_probes(self, n, cond): return len(self.probes[(n, cond)][1])
 
 
-def load(lang, big):
+def load(lang, big, emb_dir=None):
     sel = json.load(open(big / "selected.json"))
     emb = {}
-    for f in sorted((big / "emb").glob(f"{lang}_s*.npz")):
+    for f in sorted((Path(emb_dir) if emb_dir else big / "emb").glob(f"{lang}_s*.npz")):
         emb.update(dict(np.load(f)))
     return {s: Pool(lang, s, sel, emb) for s in ("dev", "test")}
 

@@ -13,7 +13,7 @@ from eval_ident import client_clips
 ap = argparse.ArgumentParser(); ap.add_argument("--models", default="campplus_zh_en_adv,titanet_small,wespeaker_resnet34"); a = ap.parse_args()
 sel = json.load(open(S.ROOT / "cv" / "selected.json")); cross = set(sel["cross"])
 for name in a.models.split(","):
-    z = np.load(S.ROOT / "emb" / f"{name}.npz")
+    z = np.load(S.EMB / f"{name}.npz")
     for lang, k in (("ru", 3), ("en", 1)):
         A, B = [], []
         for c, f in client_clips(lang).items():

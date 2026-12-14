@@ -5,7 +5,7 @@ Per client (selected.json order, shard = index % --shards):
   probes: windows of exactly N s of speech (N = 2, 3, 5; at most 2 per N, non-overlapping from the start) cut from the
           concatenation of the speech-only PROBE audio (en: clips 2-3, ru: clips 4-5, single: its only clip),
           each embedded clean and with 10 dB pink noise (same recipe and seeding as eval_ident.py).
-Output <root>/big/emb/<lang>_s<shard>.npz with keys  <client>|enr  and  <client>|w<N>|<k>|clean|snr10 .
+Output <emb-dir>/<lang>_s<shard>.npz (default <root>/big/emb; the TitaNet study uses <root>/titanet/emb/<model>) with keys  <client>|enr  and  <client>|w<N>|<k>|clean|snr10 .
 A client whose audio is not all there yet is retried until <root>/big/dl.done exists (download finished).
   python embed_big.py --shard 0 --shards 3
 """
@@ -22,16 +22,18 @@ NS = (2, 3, 5); MAXW = 2; SNR = 10.0
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--shard", type=int, default=0); ap.add_argument("--shards", type=int, default=1)
     ap.add_argument("--root", default=str(S.ROOT)); ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--model", default="campplus_zh_en_adv"); ap.add_argument("--emb-dir", default=None)
     a = ap.parse_args()
     big = Path(a.root) / "big"; sel = json.load(open(big / "selected.json"))
-    mod = S.SpeakerModel("campplus_zh_en_adv", a.threads)
-    (big / "emb").mkdir(exist_ok=True)
+    mod = S.SpeakerModel(a.model, a.threads)
+    emb_dir = Path(a.emb_dir) if a.emb_dir else big / "emb"
+    emb_dir.mkdir(parents=True, exist_ok=True)
     for lang in ("en", "ru"):
-        out = big / "emb" / f"{lang}_s{a.shard}.npz"
+        out = emb_dir / f"{lang}_s{a.shard}.npz"
         cache = dict(np.load(out)) if out.exists() else {}
         clients = [c for i, c in enumerate(sorted(sel[lang])) if i % a.shards == a.shard]
         done = set()  # clients finished in ANY shard file (other shards may be writing: a half-written file is ignored)
-        for f in (big / "emb").glob(f"{lang}_s*.npz"):
+        for f in emb_dir.glob(f"{lang}_s*.npz"):
             try: done |= {k.split("|")[0] for k in np.load(f).files if k.endswith("|enr") or k.endswith("|bad")}
             except Exception: pass
         pending = [c for c in clients if c not in done and f"{c}|enr" not in cache and f"{c}|bad" not in cache]

@@ -62,7 +62,7 @@ def main():
     rng = np.random.default_rng(0)
     res = {}
     for name in a.models.split(","):
-        z = np.load(S.ROOT / "emb" / f"{name}.npz")
+        z = np.load(S.EMB / f"{name}.npz")
         keep = [c for c in clips if c[0] in z.files]
         keys = [c[0] for c in keep]; lang = [c[1] for c in keep]; client = [c[2] for c in keep]
         X = np.stack([z[k] for k in keys])
