@@ -87,6 +87,13 @@ public sealed record SpeakerModelProfile(
 {
     /// <summary>The vector space: vectors are comparable only when this is equal, e.g. <c>campplus-zh-en-advanced@1</c>.</summary>
     public string Space => Id + "@" + Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// What <c>SpeakerEmbedderOptions.ExecutionProvider = "auto"</c> asks for: <c>cpu</c> or <c>webgpu</c> (the guarded request: a discrete
+    /// card, no crash marker, the ASR encoder not on WebGPU; otherwise the CPU, quietly). From the measurements of
+    /// <c>docs/research/asr/voice-library-phase2-embedder.md</c>: CAM++ gains nothing on the GPU, TitaNet-large is 16x faster and uses 25x less CPU time.
+    /// </summary>
+    public string RecommendedProvider { get; init; } = "cpu";
 }
 
 /// <summary>The models the app knows. CAM++ is the default; TitaNet is an alternative found only when its folder exists.</summary>
@@ -100,7 +107,7 @@ public static class SpeakerModelProfiles
     /// <summary>NVIDIA TitaNet-large, 192 dimensions, NeMo mel front end.</summary>
     public static SpeakerModelProfile TitaNetLarge { get; } = new(
         "titanet-large", 1, SpeakerEmbeddingModelLocator.TitaNetLargeFolderName, "NVIDIA TitaNet large", 192,
-        SpeakerFeatureKind.NemoMel, SpeakerThresholdRule.TitaNetPlaceholder);
+        SpeakerFeatureKind.NemoMel, SpeakerThresholdRule.TitaNetPlaceholder) { RecommendedProvider = "webgpu" };
 
     /// <summary>NVIDIA TitaNet-small, 192 dimensions, NeMo mel front end.</summary>
     public static SpeakerModelProfile TitaNetSmall { get; } = new(

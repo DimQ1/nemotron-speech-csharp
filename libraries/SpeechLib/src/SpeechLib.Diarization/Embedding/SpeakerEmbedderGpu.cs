@@ -95,7 +95,7 @@ public sealed record SpeakerEmbedderProvider(string Requested, string Effective,
 internal static class SpeakerEmbedderGpuPolicy
 {
     /// <summary>The decision; a returned lease belongs to the caller.</summary>
-    public static (SpeakerEmbedderProvider Info, WebGpuDeviceInfo? Device, IDisposable? Lease) Decide(string? requested, ISpeakerGpu gpu)
+    public static (SpeakerEmbedderProvider Info, WebGpuDeviceInfo? Device, IDisposable? Lease) Decide(string? requested, ISpeakerGpu gpu, bool quiet = false)
     {
         var request = WebGpuRequest.TryParse(requested);
         var name = string.IsNullOrWhiteSpace(requested) ? "cpu" : requested.Trim();
@@ -104,7 +104,8 @@ internal static class SpeakerEmbedderGpuPolicy
 
         (SpeakerEmbedderProvider, WebGpuDeviceInfo?, IDisposable?) Refuse(string reason)
         {
-            gpu.Log($"  Warning: WebGPU not used for the speaker-embedding model ({reason}); using CPU.");
+            if (!quiet)
+                gpu.Log($"  Warning: WebGPU not used for the speaker-embedding model ({reason}); using CPU.");
             return (new SpeakerEmbedderProvider(name, "cpu", null, reason), null, null);
         }
 

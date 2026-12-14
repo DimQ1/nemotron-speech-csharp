@@ -7,6 +7,8 @@
 //             ms per embedding (front end + graph), process CPU seconds per call, median over --repeat runs.
 //   batch     --folder f --wav long.wav [--threads 1,2,4] [--seconds 3] [--sizes 1,2,4,8,16] [--repeat 20]
 //             one graph run for N equal-length windows against N single runs; max vector difference.
+//   diar      --diar <diarization folder> --wav conv.wav [--ep cpu|webgpu] [--precision int8|fp32] [--threads 4] [--preset ncpp_v3_streaming]
+//             StreamingDiarizer unpaced: wall RTF and process CPU seconds per audio second (WebGPU only in a child: gpu-child.ps1 -Command diar).
 //   gpu-child --folder f --wav long.wav [--seconds 1,3,5] [--repeat 30] [--hold-asr-gate]
 //             WebGPU run, ALWAYS started through gpu-child.ps1 (child process, time limit). Prints the provider that was really used.
 using System.Diagnostics;
@@ -22,6 +24,7 @@ switch (args.Length > 0 ? args[0] : "")
     case "cost": return Cost(a);
     case "batch": return Batch(a);
     case "gpu-child": return Cost(a);
+    case "diar": return Diar(a);
     default:
         Console.WriteLine("commands: parity | fbank | cost | batch | gpu-child (see the header of Program.cs)");
         return 1;
@@ -47,6 +50,7 @@ static float[] ReadWav(string p)
 }
 
 static double Median(List<double> v) { v.Sort(); return v[v.Count / 2]; }
+static double Best(List<double> v) { v.Sort(); return v[Math.Max(0, v.Count / 10)]; }   // 10th percentile: the noise-robust 'quiet machine' value
 
 static double Cosine(float[] x, float[] y)
 {
@@ -101,9 +105,15 @@ static int FbankCmp(Args a)
             var e1 = emb.Embed(seg)!.Vector;
             // the legacy features through the same graph: the embedding the first production version gave
             var e0 = emb.EmbedFeatures(fl, fl.Length / 80, seg.Length).Vector;
-            cos = $" embedding cosine legacy-vs-new {Cosine(e0, e1):F8}";
+            var tg = new List<double>(); var tt = new List<double>();
+            for (int r = 0; r < Math.Min(repeat, 40); r++)
+            {
+                var sw = Stopwatch.StartNew(); emb.EmbedFeatures(fl, fl.Length / 80, seg.Length); tg.Add(sw.Elapsed.TotalMilliseconds);
+                sw.Restart(); emb.Embed(seg); tt.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            cos = $" embedding cosine legacy-vs-new {Cosine(e0, e1):F8}  graph {Median(tg):F2} ms  => legacy total {Median(tl) + Median(tg):F2} ms, new total (Embed) {Median(tt):F2} ms";
         }
-        Console.WriteLine($"audio {sec,4}s  legacy {Median(tl),7:F3} ms  new {Median(tn),7:F3} ms  speedup {Median(tl) / Median(tn),5:F2}x  max feature diff {maxd:E2}{cos}");
+        Console.WriteLine($"audio {sec,4}s  legacy {Median(tl),7:F3} ms  new {Median(tn),7:F3} ms  speedup {Median(tl) / Median(tn),5:F2}x (p10 {Best(tl):F3} / {Best(tn):F3})  max feature diff {maxd:E2}{cos}");
     }
     return 0;
 }
@@ -113,6 +123,7 @@ static int Cost(Args a)
     var wav = ReadWav(a.Req("wav"));
     int repeat = int.Parse(a.Get("repeat") ?? "30");
     string? ep = a.Get("ep");
+    int batch = int.Parse(a.Get("batch") ?? "1");   // windows per call (EmbedBatch); the numbers are per CALL, divide by --batch for per window
     foreach (int th in (a.Get("threads") ?? "1").Split(',').Select(int.Parse))
     {
         using var e = SpeakerEmbedder.Load(new SpeakerEmbedderOptions { ModelFolder = a.Req("folder"), Threads = th, ExecutionProvider = ep });
@@ -120,18 +131,43 @@ static int Cost(Args a)
         foreach (double sec in (a.Get("seconds") ?? "1,3,5").Split(',').Select(double.Parse))
         {
             var seg = wav.AsSpan(16000, (int)(sec * 16000)).ToArray();
-            for (int w = 0; w < 5; w++) e.Embed(seg);
-            var ms = new List<double>(); var cpu = new List<double>();
+            var windows = Enumerable.Range(0, batch).Select(i => wav.AsSpan(16000 + i * 4000, seg.Length).ToArray()).ToList();
+            void Once() { if (batch == 1) e.Embed(seg); else e.EmbedBatch(windows); }
+            for (int w = 0; w < 5; w++) Once();
+            var ms = new List<double>();
             var proc = Process.GetCurrentProcess();
+            proc.Refresh(); var c0 = proc.TotalProcessorTime; var wall0 = Stopwatch.StartNew();
             for (int r = 0; r < repeat; r++)
             {
-                proc.Refresh(); var c0 = proc.TotalProcessorTime;
-                var sw = Stopwatch.StartNew(); e.Embed(seg); ms.Add(sw.Elapsed.TotalMilliseconds);
-                proc.Refresh(); cpu.Add((proc.TotalProcessorTime - c0).TotalMilliseconds);
+                var sw = Stopwatch.StartNew(); Once(); ms.Add(sw.Elapsed.TotalMilliseconds);
             }
-            Console.WriteLine($"threads={th} audio={sec,4}s  median {Median(ms),7:F2} ms  p90 {ms[(int)(ms.Count * 0.9)],7:F2} ms  process CPU {Median(cpu),7:F1} ms/call  effective={e.Provider.Effective}");
+            double wallMs = wall0.Elapsed.TotalMilliseconds; proc.Refresh();
+            double cpuMs = (proc.TotalProcessorTime - c0).TotalMilliseconds / repeat;   // CPU over the whole loop: the per-call clock is 15.6 ms coarse
+            ms.Sort();
+            Console.WriteLine($"threads={th} audio={sec,4}s  min {ms[0],7:F2}  p25 {ms[ms.Count / 4],7:F2}  median {ms[ms.Count / 2],7:F2}  p90 {ms[(int)(ms.Count * 0.9)],7:F2} ms  process CPU {cpuMs,7:F1} ms/call  batch={batch} effective={e.Provider.Effective}");
         }
     }
+    return 0;
+}
+
+static int Diar(Args a)
+{
+    var wav = ReadWav(a.Req("wav"));
+    var precision = (a.Get("precision") ?? "int8").ToLowerInvariant() == "fp32" ? DiarizationPrecision.Fp32 : DiarizationPrecision.Int8;
+    var presetKey = a.Get("preset") ?? "ncpp_v3_streaming";
+    var preset = Enum.GetValues<DiarizationPreset>().First(p => DiarizationConfig.ConfigKey(p) == presetKey);
+    using var diar = StreamingDiarizer.Create(
+        new DiarizationModelOptions { ModelFolder = a.Req("diar"), Precision = precision, Threads = int.Parse(a.Get("threads") ?? "4"), DisableThreadSpinning = true, ExecutionProvider = a.Get("ep") },
+        new StreamingDiarizerOptions { Preset = preset });
+    diar.Feed(wav.AsSpan(0, 16000)); // warm-up (the first run builds the graph on a GPU)
+    var proc = Process.GetCurrentProcess();
+    proc.Refresh(); var c0 = proc.TotalProcessorTime;
+    var sw = Stopwatch.StartNew();
+    for (int s = 16000; s < wav.Length; s += 1600) diar.Feed(wav.AsSpan(s, Math.Min(1600, wav.Length - s)));
+    diar.Flush();
+    double wall = sw.Elapsed.TotalSeconds; proc.Refresh(); double cpu = (proc.TotalProcessorTime - c0).TotalSeconds;
+    double audio = (wav.Length - 16000) / 16000.0;
+    Console.WriteLine($"diarizer {presetKey} {precision} ep={a.Get("ep") ?? "cpu"}  audio {audio:F1}s  wall {wall:F1}s  RTF {wall / audio:F3}  process CPU {cpu:F1}s = {cpu / audio:F2} cores-of-audio  turns {diar.GetTurns().Count}");
     return 0;
 }
 
@@ -162,7 +198,7 @@ static int Batch(Args a)
                 worst = Math.Min(worst, Cosine(single, batch[i]!.Vector));
                 maxd = Math.Max(maxd, single.Zip(batch[i]!.Vector).Max(p => Math.Abs(p.First - p.Second)));
             }
-            Console.WriteLine($"threads={th} window={sec}s N={n,2}  batch {Median(tb),8:F2} ms ({Median(tb) / n,6:F2}/window)  sequential {Median(ts),8:F2} ms ({Median(ts) / n,6:F2}/window)  min cosine {worst:F8} max diff {maxd:E1}");
+            Console.WriteLine($"threads={th} window={sec}s N={n,2}  batch p10 {Best(tb),8:F2} ms ({Best(tb) / n,6:F2}/window) median {Median(tb) / n,6:F2}  sequential p10 {Best(ts),8:F2} ms ({Best(ts) / n,6:F2}/window) median {Median(ts) / n,6:F2}  min cosine {worst:F8} max diff {maxd:E1}");
         }
     }
     return 0;

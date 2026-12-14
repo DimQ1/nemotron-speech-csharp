@@ -57,6 +57,7 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
     private readonly int _threads;
     private readonly bool _channelsFirst;
     private readonly ISpeakerGpu _gpu;
+    private readonly bool _quiet;
     private InferenceSession _session = null!;
     private string _input = "";
     private string? _lengthInput;
@@ -69,15 +70,16 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
     // while the native call still uses its handle (0xC0000005, found by the speaker-id spike next to a second ORT session).
     private readonly RunOptions _runOptions = new();
 
-    public OnnxSpeakerEmbeddingEngine(string modelPath, int threads, SpeakerFeatureKind features, string? requestedProvider = null, ISpeakerGpu? gpu = null)
+    public OnnxSpeakerEmbeddingEngine(string modelPath, int threads, SpeakerFeatureKind features, string? requestedProvider = null, ISpeakerGpu? gpu = null, bool quietFallback = false)
     {
         _modelPath = modelPath;
         _threads = Math.Max(1, threads);
         _channelsFirst = features == SpeakerFeatureKind.NemoMel;
         _gpu = gpu ?? PluginSpeakerGpu.Instance;
+        _quiet = quietFallback;
         Provider = SpeakerEmbedderProvider.Cpu;
 
-        var (info, device, lease) = SpeakerEmbedderGpuPolicy.Decide(requestedProvider, _gpu);
+        var (info, device, lease) = SpeakerEmbedderGpuPolicy.Decide(requestedProvider, _gpu, quietFallback);
         Provider = info;
         _lease = lease;
         try
@@ -159,7 +161,8 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
 
     private void GiveUpWebGpu(string reason)
     {
-        _gpu.Log($"  Warning: WebGPU failed for the speaker-embedding model ({reason}); using CPU.");
+        if (!_quiet)
+            _gpu.Log($"  Warning: WebGPU failed for the speaker-embedding model ({reason}); using CPU.");
         _gpu.ReportFailure(reason);
         Disarm();
         _lease?.Dispose();
@@ -255,7 +258,9 @@ public sealed class SpeakerEmbedderOptions
     /// Execution provider: <c>cpu</c> (default) or <c>webgpu</c> (also <c>webgpu:hp</c>). WebGPU is used only on a discrete graphics card,
     /// when no earlier process died on it, when the ASR encoder did not ask for it in this process (it keeps priority) and when the
     /// session can be created; in every other case the model runs on the CPU and <see cref="SpeakerEmbedder.Provider"/> says why.
-    /// Anything else is the CPU. See <c>docs/research/asr/voice-library-phase2-embedder.md</c> for the measured benefit (none for CAM++).
+    /// <c>auto</c> asks for what the model's profile recommends (<see cref="SpeakerModelProfile.RecommendedProvider"/>: the CPU for CAM++ and
+    /// TitaNet-small, WebGPU for TitaNet-large) and falls back to the CPU without a warning. Anything else is the CPU.
+    /// See <c>docs/research/asr/voice-library-phase2-embedder.md</c> for the measured benefit.
     /// </summary>
     public string? ExecutionProvider { get; set; }
 }
@@ -307,8 +312,12 @@ public sealed class SpeakerEmbedder : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         if (!SpeakerEmbeddingModelLocator.TryValidate(options.ModelFolder, out var descriptor, out var error))
             throw new DiarizationModelException(error);
+        var requested = options.ExecutionProvider;
+        bool auto = string.Equals(requested?.Trim(), "auto", StringComparison.OrdinalIgnoreCase);
+        if (auto)
+            requested = descriptor.Profile.RecommendedProvider;
         return new SpeakerEmbedder(descriptor,
-            new OnnxSpeakerEmbeddingEngine(descriptor.ModelPath, options.Threads, descriptor.Features, options.ExecutionProvider));
+            new OnnxSpeakerEmbeddingEngine(descriptor.ModelPath, options.Threads, descriptor.Features, requested, quietFallback: auto));
     }
 
     /// <summary>

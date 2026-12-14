@@ -55,6 +55,16 @@ public sealed class Unit_SpeakerModelProfileTests : IDisposable
     }
 
     [Fact]
+    public void RecommendedProvider_ShouldBeTheCpuExceptForTitaNetLarge()
+    {
+        // Measured (docs/research/asr/voice-library-phase2-embedder.md): CAM++ and TitaNet-small gain little or nothing on WebGPU, TitaNet-large 16x.
+        Assert.Equal("cpu", SpeakerModelProfiles.CamPlus.RecommendedProvider);
+        Assert.Equal("cpu", SpeakerModelProfiles.TitaNetSmall.RecommendedProvider);
+        Assert.Equal("webgpu", SpeakerModelProfiles.TitaNetLarge.RecommendedProvider);
+        Assert.Equal("cpu", SpeakerModelProfiles.Resolve("my-model", SpeakerFeatureKind.WeSpeaker, 256).RecommendedProvider);
+    }
+
+    [Fact]
     public void Resolve_ShouldMatchTheFolderNameAndGiveUnknownModelsTheirOwnSpace()
     {
         Assert.Same(SpeakerModelProfiles.CamPlus, SpeakerModelProfiles.Resolve("campplus-zh-en-advanced-onnx", SpeakerFeatureKind.ThreeDSpeaker, 192));

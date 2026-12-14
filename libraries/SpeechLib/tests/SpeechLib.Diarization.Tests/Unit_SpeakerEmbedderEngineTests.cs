@@ -20,10 +20,10 @@ public sealed class Unit_SpeakerEmbedderEngineTests : IDisposable
         try { Directory.Delete(_dir, true); } catch (IOException) { }
     }
 
-    private SpeakerEmbedder Embedder(string? provider = null, ISpeakerGpu? gpu = null)
+    private SpeakerEmbedder Embedder(string? provider = null, ISpeakerGpu? gpu = null, bool quiet = false)
     {
         var d = new SpeakerEmbeddingModelDescriptor(_dir, _model, "tiny", 80, SpeakerFeatureKind.ThreeDSpeaker, 1);
-        return new SpeakerEmbedder(d, new OnnxSpeakerEmbeddingEngine(_model, 1, SpeakerFeatureKind.ThreeDSpeaker, provider, gpu));
+        return new SpeakerEmbedder(d, new OnnxSpeakerEmbeddingEngine(_model, 1, SpeakerFeatureKind.ThreeDSpeaker, provider, gpu, quiet));
     }
 
     private static float[] Noise(int samples, int seed)
@@ -181,6 +181,20 @@ public sealed class Unit_SpeakerEmbedderEngineTests : IDisposable
         using var e = Embedder("webgpu", gpu);
         Assert.Equal("cpu", e.Provider.Effective);
         Assert.Contains("no discrete", e.Provider.Reason);
+    }
+
+    [Fact]
+    public void Provider_ShouldRefuseQuietlyForAnAutoRequestAndWithAWarningForAnExplicitOne()
+    {
+        var quiet = new FakeGpu { UnavailableReason = "plugin not found" };
+        using (var e = Embedder("webgpu", quiet, quiet: true))
+            Assert.Equal("cpu", e.Provider.Effective);
+        Assert.Empty(quiet.Log);
+
+        var loud = new FakeGpu { UnavailableReason = "plugin not found" };
+        using (var e = Embedder("webgpu", loud))
+            Assert.Equal("cpu", e.Provider.Effective);
+        Assert.Contains(loud.Log, l => l.Contains("plugin not found"));
     }
 
     [Fact]

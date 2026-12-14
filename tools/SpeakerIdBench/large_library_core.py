@@ -72,10 +72,10 @@ class Pool:
     def n_probes(self, n, cond): return len(self.probes[(n, cond)][1])
 
 
-def load(lang, big):
+def load(lang, big, emb_dir="emb"):
     sel = json.load(open(big / "selected.json"))
     emb = {}
-    for f in sorted((big / "emb").glob(f"{lang}_s*.npz")):
+    for f in sorted((big / emb_dir).glob(f"{lang}_s*.npz")):
         emb.update(dict(np.load(f)))
     return {s: Pool(lang, s, sel, emb) for s in ("dev", "test")}
 

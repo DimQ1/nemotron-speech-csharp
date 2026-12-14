@@ -96,14 +96,16 @@ def main():
     ap.add_argument("--libs", default=",".join(map(str, C.LIBS))); ap.add_argument("--lens", default="2,3,5")
     ap.add_argument("--check-rules", default="0.46,0.06;0.47,0.06;0.48,0.06", help="candidate rules a,b;a,b evaluated on TEST as T(L)=a+b*log10(L), suggest = T-0.055")
     ap.add_argument("--draws-scale", type=float, default=1.0); ap.add_argument("--no-variants", action="store_true")
+    ap.add_argument("--emb-dir", default="emb", help="embeddings folder under <root>/big (phase 2: another model's set)")
     a = ap.parse_args()
     big = C.S.ROOT / "big"
     libs_req = [int(x) for x in a.libs.split(",")]; lens = [int(x) for x in a.lens.split(",")]
+    C.LENS = tuple(lens)
     for L in C.DRAWS: C.DRAWS[L] = max(10, int(C.DRAWS[L] * a.draws_scale))
     results = {}
     for lang in a.langs.split(","):
         t0 = time.time()
-        pools = C.load(lang, big)
+        pools = C.load(lang, big, a.emb_dir)
         ne = {s: len(p.elig) for s, p in pools.items()}
         libs = [L for L in libs_req if L <= min(ne.values())]
         info = dict(elig_dev=ne["dev"], elig_test=ne["test"], single_dev=len(pools["dev"].single), single_test=len(pools["test"].single),

@@ -128,6 +128,9 @@ MODELS = {
     "campplus_zh_en_adv": dict(file="3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx", kind="3dspeaker", out="embedding"),
     "campplus_en_voxceleb": dict(file="3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx", kind="3dspeaker", out="embedding"),
     "titanet_small": dict(file="nemo_en_titanet_small.onnx", kind="titanet", out="embs"),
+    # voice library phase 2: quantised CAM++ (absolute paths: ROOT / "models" / <absolute> is the absolute path)
+    "campplus_zh_en_adv_int8dyn": dict(file="F:/nemotron-speech/phase2/quant/campplus_int8_dynamic.onnx", kind="3dspeaker", out="embedding"),
+    "campplus_zh_en_adv_int8sta": dict(file="F:/nemotron-speech/phase2/quant/campplus_int8_static.onnx", kind="3dspeaker", out="embedding"),
 }
 
 
