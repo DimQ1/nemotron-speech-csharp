@@ -1,0 +1,131 @@
+AGENTS.md
+  s_94617e18fc90e6::t_24538bc63e438c 178
+apps/NemotronSpeech/src/NemotronSpeech/AppOptions.cs
+  s_94617e18fc90e6::t_cf5da6cafe40da 9,19-21,67-73
+apps/NemotronSpeech/src/NemotronSpeech/Program.cs
+  s_94617e18fc90e6::t_2a0c5b80041ca1 9,43-44,47-49,141-156
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Models.json
+  s_94617e18fc90e6::t_69a2936d760a6a 118-121
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Models.json
+  s_94617e18fc90e6::t_d3e4c138c1f305 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Models.json
+  s_94617e18fc90e6::t_c584c74861b640 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Models.json
+  s_94617e18fc90e6::t_9cebcb4be8b1e3 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Models.json
+  s_94617e18fc90e6::t_c34b942c0082cc 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Models.json
+  s_94617e18fc90e6::t_a619a3a192cdc2 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Models.json
+  s_94617e18fc90e6::t_6146084a6ee9ec 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Models.json
+  s_94617e18fc90e6::t_1a72149c5ff7c6 103-106
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Models.json
+  s_94617e18fc90e6::t_8d24ac147c8d2a 103-106
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Models.json
+  s_94617e18fc90e6::t_c68ff04f6779b6 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Models.json
+  s_94617e18fc90e6::t_70c86cb0c8464f 112-115
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Models.json
+  s_94617e18fc90e6::t_6e770f762d4dff 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Models.json
+  s_94617e18fc90e6::t_4353526fd2afa6 112-115
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Models.json
+  s_94617e18fc90e6::t_9a108a17d1cfd6 106-109
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Models.json
+  s_94617e18fc90e6::t_b92589dcf911d4 112-115
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Models.json
+  s_94617e18fc90e6::t_c699172e3ba4fd 103-106
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/LiveRecordingPlan.cs
+  s_94617e18fc90e6::t_36bab5f41ee8a7 112,121
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/InstalledAsrModels.cs
+  s_94617e18fc90e6::t_91571dd135b56e 12,26-27
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelPathResolver.cs
+  s_94617e18fc90e6::t_f3cccfab0d833c 165,210-214
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/RecognitionService.cs
+  s_94617e18fc90e6::t_d05b1a0da9b362 160-166
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelCatalog.cs
+  s_94617e18fc90e6::t_5a7927f3709027 112-137
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmEngine.cs
+  s_94617e18fc90e6::t_685750715538b0 1-313
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmLanguages.cs
+  s_94617e18fc90e6::t_f25d16f73a8ba1 1-43
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmModelConfig.cs
+  s_94617e18fc90e6::t_16496ab09cb8d8 1-173
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmOnnxStepModel.cs
+  s_94617e18fc90e6::t_f14905ef7c52ea 1-140
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmPauseGate.cs
+  s_94617e18fc90e6::t_32184ac3fadd47 1-56
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmRecognizer.cs
+  s_94617e18fc90e6::t_ef35481e3c5f34 1-273
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmStreamingMel.cs
+  s_94617e18fc90e6::t_7dd65cad8aecdc 1-189
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmVocabulary.cs
+  s_94617e18fc90e6::t_6e3c97514f4857 1-62
+libraries/SpeechLib/src/SpeechLib.Providers/LanguageMapper.cs
+  s_94617e18fc90e6::t_1a181da756d111 48-65
+libraries/SpeechLib/src/SpeechLib.Providers/RecognizerFactory.cs
+  s_94617e18fc90e6::t_b864f06adf13b0 3,14,24,32-33,40-44,50-55,80-83,86,93-96,198-200
+libraries/SpeechLib/src/SpeechLib/Audio/VadSpeechRecognizer.cs
+  s_94617e18fc90e6::t_6c1db1f4626319 20-21,31-38,43-45,47-48,55-57,75-77,139-141,158
+libraries/SpeechLib/src/SpeechLib/ModelFormats/GigaAmModelDetector.cs
+  s_94617e18fc90e6::t_2bc631b3738bb8 1-69
+libraries/SpeechLib/src/SpeechLib/ModelFormats/ModelFolderScanner.cs
+  s_94617e18fc90e6::t_a03492212adc0c 8,22
+libraries/SpeechLib/tests/SpeechLib.Tests/E2E_GigaAmTests.cs
+  s_94617e18fc90e6::t_e3fe177214ed18 1-202
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_GigaAmPauseGateTests.cs
+  s_94617e18fc90e6::t_81ecda11dddde2 1-71
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_GigaAmTests.cs
+  s_94617e18fc90e6::t_2095c8aa2ad6d5 1-433
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_VadSpeechRecognizerTests.cs
+  s_94617e18fc90e6::t_d923a9e60a2fc6 142-158,211-235
+tools/WerEval/Program.cs
+  s_94617e18fc90e6::t_444317d8a158e7 13,17-18,39,48,55,76,88-92,101,118-127,173,190-191,199-200,313-315,418,434-438
+tools/converters/GigaAmMultilingual/README.md
+  s_94617e18fc90e6::t_3186ef35de6096 1-88
+tools/converters/GigaAmMultilingual/export_streaming.py
+  s_94617e18fc90e6::t_8e8cdf4b9f3e3a 1-145
+tools/converters/GigaAmMultilingual/gigaam_step.py
+  s_94617e18fc90e6::t_cc1be7f6656ba2 1-214
+tools/converters/GigaAmMultilingual/ort_stream.py
+  s_94617e18fc90e6::t_9191cf8a45471d 1-121
+tools/converters/GigaAmMultilingual/quantize_encoder.py
+  s_94617e18fc90e6::t_29443a9088e585 1-90
+tools/converters/GigaAmMultilingual/requirements.txt
+  s_94617e18fc90e6::t_56f1e3e42c86fc 1-15
+tools/converters/GigaAmMultilingual/upstream.py
+  s_94617e18fc90e6::t_360cbf7bd5560c 1-43
+tools/converters/GigaAmMultilingual/verify/cmp_hyp.py
+  s_94617e18fc90e6::t_9fe739fc6222ce 1-17
+tools/converters/GigaAmMultilingual/verify/gcommon.py
+  s_94617e18fc90e6::t_e6c4bb1834e0aa 1-32
+tools/converters/GigaAmMultilingual/verify/parity_onnx.py
+  s_94617e18fc90e6::t_c515112a70ce0b 1-45
+tools/converters/GigaAmMultilingual/verify/score.py
+  s_94617e18fc90e6::t_0c67c02c088f50 1-98
+tools/converters/GigaAmMultilingual/verify/show_diff.py
+  s_94617e18fc90e6::t_c1fac280003dc0 1-18
+tools/converters/GigaAmMultilingual/verify/test_step_torch.py
+  s_94617e18fc90e6::t_3ef206659a606e 1-49
+tools/converters/GigaAmMultilingual/verify/torch_ref.py
+  s_94617e18fc90e6::t_3b8835c6aa3b4f 1-40
+tools/converters/GigaAmMultilingual/verify/wercommon.py
+  s_94617e18fc90e6::t_aa60388902dbca 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "45734e1114a1857c6e5ca05e57aa5338bce1caca",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
