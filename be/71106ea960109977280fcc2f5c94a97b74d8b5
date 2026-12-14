@@ -1,0 +1,33 @@
+AGENTS.md
+  s_94617e18fc90e6::t_4b61ee307996f6 168
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/SpeakerCompute.json
+  s_94617e18fc90e6::t_3a99f4dabc3adc 1-21
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Settings/SpeakerComputeReport.cs
+  s_94617e18fc90e6::t_dccdf09f45705e 1-98
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml
+  s_94617e18fc90e6::t_df1375a542b074 283-299
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml.cs
+  s_94617e18fc90e6::t_5aa9c2aa2f5bd8 5-6,104,112-163
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/SpeakerComputeSupport.cs
+  s_94617e18fc90e6::t_85f5b697c688e3 1-27
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Voices/SpeakerComputeSettingsTests.cs
+  s_94617e18fc90e6::t_abd11a5dd2853f 1-119
+docs/research/asr/voice-library-phase2.md
+  s_94617e18fc90e6::t_82ce2e8bbad10a 1-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be71106ea960109977280fcc2f5c94a97b74d8b5",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
