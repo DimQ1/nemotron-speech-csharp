@@ -22,10 +22,20 @@ public sealed class DiarizationModelOptions
     public int Threads { get; set; } = 4;
 
     /// <summary>
-    /// Requested execution provider, routed through <c>ExecutionProviderSelector.Apply</c>: unknown or unavailable
-    /// providers (for example a stale persisted "cuda") fall back to CPU. null or "cpu" means CPU.
+    /// Requested execution provider. <c>null</c> or <c>cpu</c> = CPU (default). <c>webgpu</c> (also <c>webgpu:hp</c>) = the guarded WebGPU path:
+    /// a discrete graphics card, no stale crash marker, the process gate (the ASR encoder keeps priority; see <c>WebGpuProcessGate</c>), the fp32
+    /// step graph (<see cref="WebGpuModelFolder"/> or <see cref="ModelFolder"/> must have <c>diar_step.onnx</c>), a guarded session, and a
+    /// run-time fallback; anything that is not met runs the graph of <see cref="ModelFolder"/> on the CPU and says why in
+    /// <see cref="DiarizationModel.Provider"/>. <c>auto</c> = the same request, but a refusal is quiet (no console warning). Other values
+    /// (a stale persisted "cuda") go through <c>ExecutionProviderSelector.Apply</c> and fall back to CPU.
     /// </summary>
     public string? ExecutionProvider { get; set; }
+
+    /// <summary>
+    /// Folder that holds the fp32 step graph for a WebGPU run (<c>nemotron-3-diarization-onnx-fp32</c> or the full folder); null = look for
+    /// <c>diar_step.onnx</c> in <see cref="ModelFolder"/>. <see cref="DiarizationModelLocator.Choose"/> finds it.
+    /// </summary>
+    public string? WebGpuModelFolder { get; set; }
 
     /// <summary>
     /// Sets <c>session.intra_op.allow_spinning=0</c> (and inter-op) on both sessions: ONNX Runtime's workers park between

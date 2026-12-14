@@ -51,7 +51,7 @@ internal sealed class WebGpuCrashMarker : IWebGpuCrashMarker
     private readonly int _processId = Environment.ProcessId;
     private long _startTicks;
     private readonly object _sync = new();
-    private bool _armed;
+    private int _armCount;
 
     /// <summary>Markers in <paramref name="directory"/>.</summary>
     /// <param name="directory">The folder; created when the marker is first armed.</param>
@@ -98,11 +98,11 @@ internal sealed class WebGpuCrashMarker : IWebGpuCrashMarker
                     $"process={_processId.ToString(CultureInfo.InvariantCulture)}\n" +
                     $"{StartedKey}{_startTicks.ToString(CultureInfo.InvariantCulture)}\n" +
                     $"written={DateTime.UtcNow:O}\n");
-                _armed = true;
             }
             catch (Exception e) when (IsStoreFailure(e))
             {
             }
+            _armCount++;   // counted even when the file could not be written: Disarm must stay balanced
         }
     }
 
@@ -111,10 +111,10 @@ internal sealed class WebGpuCrashMarker : IWebGpuCrashMarker
     {
         lock (_sync)
         {
-            if (!_armed)
+            if (_armCount == 0)
                 return;
-            _armed = false;
-            TryDelete(PathFor(_processId));
+            if (--_armCount == 0)   // several WebGPU users of one process (ASR encoder, diarizer, embedder): the file goes with the last one
+                TryDelete(PathFor(_processId));
         }
     }
 
