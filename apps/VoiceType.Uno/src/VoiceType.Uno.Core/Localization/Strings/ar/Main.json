@@ -79,6 +79,7 @@
   "Main.Transcript.HeaderSpeakers.other": "النص · {0} متحدث",
   "Main.Transcript.HeaderSpeakersLoading": "النص · جارٍ تحميل تسميات المتحدثين",
   "Main.Speakers.Pending": "المتحدث بعد ~1 ث",
+  "Main.Speakers.Overlap": "{0} + {1} (في الوقت نفسه)",
   "Main.Speakers.PausedBanner": "توقفت تسميات المتحدثين مؤقتًا: لا يستطيع هذا الحاسوب مواكبة النموذجين معًا. ستُضاف أسماء المتحدثين بعد الإيقاف.",
   "Main.Speakers.FailedBanner": "تسميات المتحدثين متوقفة في هذا التسجيل. ستُضاف أسماء المتحدثين بعد الإيقاف.",
   "Main.Speakers.Stopped": "توقفت تسميات المتحدثين: {0}",

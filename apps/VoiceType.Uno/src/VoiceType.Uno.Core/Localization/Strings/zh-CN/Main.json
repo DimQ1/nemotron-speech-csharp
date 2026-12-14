@@ -64,6 +64,7 @@
   "Main.Transcript.HeaderSpeakers.other": "转写 · {0} 位说话人",
   "Main.Transcript.HeaderSpeakersLoading": "转写 · 正在加载说话人标签",
   "Main.Speakers.Pending": "约 1 秒后显示说话人",
+  "Main.Speakers.Overlap": "{0} + {1}（同时说话）",
   "Main.Speakers.PausedBanner": "说话人标签已暂停：这台电脑无法同时运行两个模型。停止后会补上说话人。",
   "Main.Speakers.FailedBanner": "本次录音的说话人标签已关闭。停止后会补上说话人。",
   "Main.Speakers.Stopped": "说话人标签已停止：{0}",

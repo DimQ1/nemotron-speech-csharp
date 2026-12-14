@@ -1,30 +1,44 @@
 using System.Globalization;
 using SpeechLib.Diarization;
+using SpeechLib.Models;
 
 namespace VoiceType.Uno.History;
 
-/// <summary>A committed phrase of the live transcript and the speaker it was given.</summary>
+/// <summary>A stretch of a committed phrase of the live transcript and the speaker(s) it was given. A phrase with a speaker change inside is several lines.</summary>
 /// <param name="Index">Segment index (the same index the saved transcript and the speaker layer use).</param>
-/// <param name="Channel">Diarizer channel 0..7; -1 = not labelled (yet, or the frames named nobody).</param>
+/// <param name="Channel">Diarizer channel 0..7; -1 = not labelled (yet, or the frames named nobody). With overlap the channel of the lower number.</param>
 /// <param name="Number">Arrival number for "Speaker N" (1-based, in order of first appearance); 0 when <paramref name="Channel"/> is -1.</param>
 /// <param name="Color">Palette index 0..7 (the arrival number minus one); -1 when unlabelled.</param>
-public sealed record LiveSpeakerLine(int Index, double Start, double End, string Text, int Channel, int Number, int Color)
+/// <param name="OtherChannel">The second speaker while two talk at once (the one with the higher number), else -1.</param>
+/// <param name="IsDecided">The diarizer has covered the phrase: an unlabelled line that is decided will never get a label (nobody was speaking).</param>
+public sealed record LiveSpeakerLine(
+    int Index, double Start, double End, string Text, int Channel, int Number, int Color,
+    int OtherChannel = -1, int OtherNumber = 0, int OtherColor = -1, bool IsDecided = false)
 {
     public bool IsLabelled => Channel >= 0;
+
+    public bool HasOverlap => OtherChannel >= 0;
 }
 
 /// <summary>
 /// Gives committed phrases a speaker once the diarization frontier has passed them (design §10.7: "a committed phrase gets its
-/// speaker when the diarization frames cover its end"). One label per phrase, decided once and never taken back: the
-/// channel with the largest share of the phrase's words, by <see cref="SpeakerLayerBuilder"/> (the same algorithm that builds the
-/// saved layer, so the live view and History agree). Not thread-safe; the session serializes calls.
+/// speaker when the diarization frames cover its end"). The words of a phrase are labelled one by one by <see cref="SpeakerAssigner"/> (the
+/// algorithm that builds the saved layer, so the live view and History agree) and cut into stretches by <see cref="LiveTurnSplitter"/>: a
+/// speaker change inside a phrase makes two lines, two speakers at once one line with both. Decided once and never taken back, so what was
+/// shown stays: the cut is stored as word counts, and a later edit at the end of the phrase text (a mark that moves in) joins the last stretch.
+/// Not thread-safe; the session serializes calls.
 /// </summary>
 public sealed class LiveSpeakerLabeler
 {
-    private readonly Dictionary<int, int> _channelByIndex = [];
+    private sealed record Stretch(int WordCount, double Start, int Channel, int OtherChannel);
+
+    private readonly Dictionary<int, List<Stretch>> _stretchesByIndex = [];
     private readonly Dictionary<int, int> _numberByChannel = [];
-    private readonly HashSet<int> _decided = [];
     private readonly SpeakerAssignmentOptions _assign = new();
+    private readonly LiveTurnOptions _turns;
+    private int _lastChannel = -1; // the speaker of the last decided stretch: a phrase nobody could be named for inherits it, as in the saved layer
+
+    public LiveSpeakerLabeler(LiveTurnOptions? turns = null) => _turns = turns ?? new LiveTurnOptions();
 
     /// <summary>Distinct channels labelled so far.</summary>
     public int SpeakerCount => _numberByChannel.Count;
@@ -37,7 +51,7 @@ public sealed class LiveSpeakerLabeler
     /// </summary>
     /// <param name="segments">The committed phrases so far (their text may still change at the edges: a leading mark moves to the previous one).</param>
     /// <param name="timeline">The probabilities so far; null before the model is loaded (nothing is labelled).</param>
-    /// <returns>One line per phrase, in order.</returns>
+    /// <returns>The lines in order: one per phrase, more for a phrase with a speaker change inside.</returns>
     /// <param name="arrival">
     /// Channels in order of their first turn (<see cref="LiveDiarizationStage.ArrivalOrder"/>); a speaker's number is his place in it, as in
     /// the stored run. Null or a channel not in it yet: the next free number.
@@ -50,20 +64,91 @@ public sealed class LiveSpeakerLabeler
         var lines = new List<LiveSpeakerLine>(segments.Count);
         foreach (var segment in segments)
         {
-            if (timeline is not null && !_decided.Contains(segment.Index) && (final || segment.End <= frontierSeconds))
+            if (timeline is not null && !_stretchesByIndex.ContainsKey(segment.Index) && (final || segment.End <= frontierSeconds))
                 Decide(segment, timeline, arrival);
 
-            if (_channelByIndex.TryGetValue(segment.Index, out var channel) && channel >= 0)
-            {
-                var number = _numberByChannel[channel];
-                lines.Add(new LiveSpeakerLine(segment.Index, segment.Start, segment.End, segment.Text, channel, number, ColorOf(number)));
-            }
+            if (_stretchesByIndex.TryGetValue(segment.Index, out var stretches))
+                AddLines(lines, segment, stretches);
             else
-            {
                 lines.Add(new LiveSpeakerLine(segment.Index, segment.Start, segment.End, segment.Text, -1, 0, -1));
-            }
         }
         return lines;
+    }
+
+    private void AddLines(List<LiveSpeakerLine> lines, TranscriptSegment segment, List<Stretch> stretches)
+    {
+        var words = TextTokens.SplitWords(segment.Text);
+        var next = 0;
+        for (var i = 0; i < stretches.Count; i++)
+        {
+            var stretch = stretches[i];
+            var count = i == stretches.Count - 1 ? words.Count - next : Math.Min(stretch.WordCount, words.Count - next);
+            if (count <= 0)
+            {
+                if (lines.Count == 0 || lines[^1].Index != segment.Index)
+                    lines.Add(new LiveSpeakerLine(segment.Index, segment.Start, segment.End, segment.Text, -1, 0, -1, IsDecided: true));
+                continue;
+            }
+            var text = string.Join(' ', words.Skip(next).Take(count));
+            next += count;
+            var end = i + 1 < stretches.Count ? stretches[i + 1].Start : segment.End;
+            var start = i == 0 ? segment.Start : stretch.Start;
+            lines.Add(Line(segment.Index, start, Math.Max(end, start), text, stretch));
+        }
+    }
+
+    private LiveSpeakerLine Line(int index, double start, double end, string text, Stretch stretch)
+    {
+        if (stretch.Channel < 0)
+            return new LiveSpeakerLine(index, start, end, text, -1, 0, -1, IsDecided: true);
+        var number = _numberByChannel[stretch.Channel];
+        if (stretch.OtherChannel < 0)
+            return new LiveSpeakerLine(index, start, end, text, stretch.Channel, number, ColorOf(number), IsDecided: true);
+
+        // Two speakers: the one with the lower number first, so "Speaker 1 + Speaker 2" reads the same wherever it appears.
+        var otherNumber = _numberByChannel[stretch.OtherChannel];
+        return number <= otherNumber
+            ? new LiveSpeakerLine(index, start, end, text, stretch.Channel, number, ColorOf(number), stretch.OtherChannel, otherNumber, ColorOf(otherNumber), true)
+            : new LiveSpeakerLine(index, start, end, text, stretch.OtherChannel, otherNumber, ColorOf(otherNumber), stretch.Channel, number, ColorOf(number), true);
+    }
+
+    private void Decide(TranscriptSegment segment, SpeakerActivityTimeline timeline, IReadOnlyList<int>? arrival)
+    {
+        var textWords = TextTokens.SplitWords(segment.Text);
+        var timed = segment.Words.Count == textWords.Count && textWords.Count > 0
+            ? segment.Words
+            : TranscriptTimings.Distribute(textWords, segment.Start, Math.Max(segment.End, segment.Start));
+        var words = new List<WordTiming>(textWords.Count);
+        for (var i = 0; i < textWords.Count; i++)
+            words.Add(new WordTiming { Word = textWords[i], StartSeconds = timed[i].Start, EndSeconds = timed[i].End });
+
+        var labels = SpeakerAssigner.AssignWords(timeline, words, _assign);
+        var parts = words.Count == 0 ? [new LivePart(0, 0, -1, -1)] : LiveTurnSplitter.Split(words, labels, _turns);
+        if (parts.Count == 1 && parts[0].Channel < 0 && _lastChannel >= 0)
+            parts = [parts[0] with { Channel = _lastChannel }]; // History's word labels inherit the previous speaker; so does the live screen
+
+        var stretches = new List<Stretch>(parts.Count);
+        foreach (var part in parts)
+        {
+            var start = part.FirstWord == 0 ? segment.Start : words[part.FirstWord].StartSeconds;
+            stretches.Add(new Stretch(part.WordCount, start, part.Channel, part.OtherChannel));
+            Number(part.Channel, arrival);
+            Number(part.OtherChannel, arrival);
+        }
+        _stretchesByIndex[segment.Index] = stretches;
+        if (stretches[^1].Channel >= 0)
+            _lastChannel = stretches[^1].Channel;
+    }
+
+    private void Number(int channel, IReadOnlyList<int>? arrival)
+    {
+        if (channel < 0 || _numberByChannel.ContainsKey(channel))
+            return;
+        var rank = arrival is null ? -1 : IndexOf(arrival, channel);
+        var number = rank >= 0 ? rank + 1 : (_numberByChannel.Count == 0 ? 1 : _numberByChannel.Values.Max() + 1);
+        while (_numberByChannel.ContainsValue(number))
+            number++;
+        _numberByChannel[channel] = number;
     }
 
     private static int IndexOf(IReadOnlyList<int> list, int value)
@@ -73,30 +158,19 @@ public sealed class LiveSpeakerLabeler
                 return i;
         return -1;
     }
-
-    private void Decide(TranscriptSegment segment, SpeakerActivityTimeline timeline, IReadOnlyList<int>? arrival)
-    {
-        _decided.Add(segment.Index);
-        var one = new TranscriptDocument { Segments = [segment] };
-        var layer = SpeakerLayerBuilder.Build(timeline, "live", one, "live", _assign).Document;
-        var channel = layer.Segments.Count > 0 ? layer.Segments[0].Speaker : -1;
-        _channelByIndex[segment.Index] = channel;
-        if (channel >= 0 && !_numberByChannel.ContainsKey(channel))
-        {
-            var rank = arrival is null ? -1 : IndexOf(arrival, channel);
-            var number = rank >= 0 ? rank + 1 : (_numberByChannel.Count == 0 ? 1 : _numberByChannel.Values.Max() + 1);
-            while (_numberByChannel.ContainsValue(number))
-                number++;
-            _numberByChannel[channel] = number;
-        }
-    }
 }
 
-/// <summary>A run of phrases of one speaker, as the transcript shows it under one "● Speaker N · mm:ss" header.</summary>
-/// <param name="Channel">-1 for phrases without a label.</param>
-public sealed record LiveSpeakerTurn(int Channel, int Number, int Color, double StartSeconds, string Text, bool IsPending)
+/// <summary>A run of lines of one speaker (or one pair of speakers), as the transcript shows it under one "● Speaker N · mm:ss" header.</summary>
+/// <param name="Channel">-1 for phrases without a label. With overlap the speaker with the lower number.</param>
+/// <param name="Key">Identity of the turn: the start time in milliseconds of its first line. A decided turn keeps it for good (the translation maps by it).</param>
+/// <param name="OtherChannel">The second speaker while two talk at once (the higher number), else -1.</param>
+public sealed record LiveSpeakerTurn(
+    int Channel, int Number, int Color, double StartSeconds, string Text, bool IsPending,
+    long Key = 0, int OtherChannel = -1, int OtherNumber = 0, int OtherColor = -1)
 {
     public bool IsLabelled => Channel >= 0;
+
+    public bool HasOverlap => OtherChannel >= 0;
 
     /// <summary>"03:20" (hours appear from one hour: "1:03:20").</summary>
     public string Stamp => FormatStamp(StartSeconds);
@@ -110,25 +184,30 @@ public sealed record LiveSpeakerTurn(int Channel, int Number, int Color, double 
     }
 }
 
-/// <summary>Groups labelled phrases into turns for display.</summary>
+/// <summary>Groups labelled lines into turns for display.</summary>
 public static class LiveSpeakerTurns
 {
     /// <summary>
-    /// Consecutive phrases of the same speaker become one turn (one header); unlabelled phrases form their own runs. Phrases
-    /// before <paramref name="firstVisibleIndex"/> (cleared from the view) are left out. <paramref name="waiting"/> marks unlabelled
-    /// runs as "speaker in ~1 s" (the diarizer is still running) instead of "no label".
+    /// Consecutive lines of the same speaker (the same pair of speakers) become one turn (one header); unlabelled lines form their own runs.
+    /// Lines of phrases before <paramref name="firstVisibleIndex"/> (cleared from the view) are left out. <paramref name="waiting"/> marks
+    /// unlabelled runs as "speaker in ~1 s" (the diarizer is still running) instead of "no label".
     /// </summary>
     public static IReadOnlyList<LiveSpeakerTurn> Build(IReadOnlyList<LiveSpeakerLine> lines, int firstVisibleIndex, bool waiting)
     {
         var turns = new List<LiveSpeakerTurn>();
         LiveSpeakerLine? head = null;
         var text = new List<string>();
+        var lastKey = long.MinValue;
 
         void Flush()
         {
             if (head is null)
                 return;
-            turns.Add(new LiveSpeakerTurn(head.Channel, head.Number, head.Color, head.Start, string.Join(' ', text), !head.IsLabelled && waiting));
+            var key = Math.Max((long)Math.Round(head.Start * 1000), lastKey + 1);
+            lastKey = key;
+            turns.Add(new LiveSpeakerTurn(head.Channel, head.Number, head.Color, head.Start, string.Join(' ', text),
+                !head.IsLabelled && !head.IsDecided && waiting,
+                key, head.OtherChannel, head.OtherNumber, head.OtherColor));
             head = null;
             text.Clear();
         }
@@ -137,7 +216,7 @@ public static class LiveSpeakerTurns
         {
             if (line.Index < firstVisibleIndex || string.IsNullOrWhiteSpace(line.Text))
                 continue;
-            if (head is null || head.Channel != line.Channel)
+            if (head is null || head.Channel != line.Channel || head.OtherChannel != line.OtherChannel || head.IsDecided != line.IsDecided)
             {
                 Flush();
                 head = line;

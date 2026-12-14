@@ -61,6 +61,7 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
     private sealed class TurnElement
     {
         private readonly SpeakerSwatch _dot = new() { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center };
+        private readonly SpeakerSwatch _dot2 = new() { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
         private readonly Ellipse _dotted = new()
         {
             Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center,
@@ -79,6 +80,7 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
         {
             var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             header.Children.Add(_dot);
+            header.Children.Add(_dot2);
             header.Children.Add(_dotted);
             header.Children.Add(_title);
             Root = new StackPanel { Spacing = 2, Children = { header, _body } };
@@ -101,8 +103,13 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
             _dotted.Visibility = labelled ? Visibility.Collapsed : Visibility.Visible;
             if (labelled)
                 _dot.ColorIndex = turn.Color;
+            // Two speakers at once: two dots AND both names with a word for it, so the state does not rest on colour alone.
+            _dot2.Visibility = turn.HasOverlap ? Visibility.Visible : Visibility.Collapsed;
+            if (turn.HasOverlap)
+                _dot2.ColorIndex = turn.OtherColor;
+            static string SpeakerName(int number) => Loc.F("Speakers.Directory.DefaultName", number.ToString(Loc.Culture));
             var name = labelled
-                ? Loc.F("Speakers.Directory.DefaultName", turn.Number.ToString(Loc.Culture))
+                ? (turn.HasOverlap ? Loc.F("Main.Speakers.Overlap", SpeakerName(turn.Number), SpeakerName(turn.OtherNumber)) : SpeakerName(turn.Number))
                 : turn.IsPending ? Loc.T("Main.Speakers.Pending") : "";
             _title.Text = name.Length == 0 ? turn.Stamp : $"{name} · {turn.Stamp}";
             _body.Text = turn.Text;
@@ -120,7 +127,11 @@ public sealed partial class LiveSpeakerTurnsView : UserControl
         public void Recolor()
         {
             if (_shown is { IsLabelled: true } turn)
+            {
                 _dot.ColorIndex = turn.Color;
+                if (turn.HasOverlap)
+                    _dot2.ColorIndex = turn.OtherColor;
+            }
         }
     }
 }

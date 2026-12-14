@@ -3,6 +3,7 @@ using SpeechLib.LiteRT;
 using SpeechLib.LiteRT.Native;
 using SpeechLib.Llm;
 using SpeechLib.Translation;
+using VoiceType.Uno.History;
 using VoiceType.Uno.Localization;
 
 namespace VoiceType.Uno.Services;
@@ -13,7 +14,7 @@ namespace VoiceType.Uno.Services;
 /// picks the backend — the in-process Gemma 4 model when it is downloaded, otherwise
 /// an OpenAI-compatible LiteRT-LM server — and reconnects when settings change.
 /// </summary>
-public sealed class TranslationService : IDisposable, IAsyncDisposable
+public sealed class TranslationService : ITranslationFeed, IDisposable, IAsyncDisposable
 {
     public enum BackendKind { Native, Http }
 
@@ -38,6 +39,7 @@ public sealed class TranslationService : IDisposable, IAsyncDisposable
             CreateTranslatorAsync,
             new LiveTranslationOptions { DraftDebounceMs = 80, MaxTailChars = 200 });
         _session.TranslationChanged += text => TranslationChanged?.Invoke(text);
+        _session.TurnsChanged += turns => TurnsChanged?.Invoke(turns);
         // The library reports two fixed English statuses; the interface shows them in its own language.
         _session.StatusChanged += status => StatusChanged?.Invoke(status switch
         {
@@ -65,6 +67,9 @@ public sealed class TranslationService : IDisposable, IAsyncDisposable
     }
 
     public event Action<string>? TranslationChanged;
+
+    /// <summary>The same translation by speaker turn (live speaker labels); raised with <see cref="TranslationChanged"/>.</summary>
+    public event Action<IReadOnlyList<SpeechLib.Translation.TranslatedTurn>>? TurnsChanged;
     public event Action<string>? StatusChanged;
 
     public bool IsConnected => _session.IsLoaded;
@@ -207,6 +212,16 @@ public sealed class TranslationService : IDisposable, IAsyncDisposable
     }
 
     public void Feed(string fullText) => _session.Feed(fullText);
+
+    /// <summary>Feeds the transcript as speaker turns (see <see cref="LiveTranslationSession.FeedTurns"/>).</summary>
+    public void FeedTurns(IReadOnlyList<SpeechLib.Translation.TranslationTurn> turns) => _session.FeedTurns(turns);
+
+    /// <summary>Like <see cref="StartFrom"/> for the turns of the live speaker labels.</summary>
+    public void StartFromTurns(IReadOnlyList<SpeechLib.Translation.TranslationTurn> turns) => _session.StartFromTurns(turns);
+
+    /// <summary>Like <see cref="TranslateAllAsync"/> for the turns of the live speaker labels.</summary>
+    public Task TranslateAllTurnsAsync(IReadOnlyList<SpeechLib.Translation.TranslationTurn> turns, CancellationToken cancellationToken = default) =>
+        _session.TranslateAllTurnsAsync(turns, cancellationToken);
 
     /// <summary>Skips the text already in the transcript: only speech after this point is translated.</summary>
     public void StartFrom(string fullText) => _session.StartFrom(fullText);

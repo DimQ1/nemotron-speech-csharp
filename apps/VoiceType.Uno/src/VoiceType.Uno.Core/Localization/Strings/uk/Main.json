@@ -73,6 +73,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Розшифровка · {0} мовця",
   "Main.Transcript.HeaderSpeakersLoading": "Розшифровка · завантаження позначок мовців",
   "Main.Speakers.Pending": "Мовець за ~1 с",
+  "Main.Speakers.Overlap": "{0} + {1} (одночасно)",
   "Main.Speakers.PausedBanner": "Позначки мовців призупинено: комп’ютер не встигає з обома моделями. Мовці з’являться після зупинки.",
   "Main.Speakers.FailedBanner": "Позначки мовців вимкнено для цього запису. Мовці з’являться після зупинки.",
   "Main.Speakers.Stopped": "Позначки мовців зупинено: {0}",

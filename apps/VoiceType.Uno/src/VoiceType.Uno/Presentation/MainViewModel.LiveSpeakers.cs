@@ -27,6 +27,67 @@ public sealed partial class MainViewModel
 
     private bool IsInjectingText => IsTextInjectionEnabled && IsTextInjectionAvailable;
 
+    // Live translation by speaker turns (phase 1b). The router decides what the translation follows: the turns of the labels while the
+    // transcript card shows them, the plain transcript text in every other case (labels off, manual input, text injection).
+    private LiveTranslationRouter _turnRouter = null!;
+    private IReadOnlyList<SpeechLib.Translation.TranslatedTurn> _translatedTurns = [];
+    private bool _flushTranslationAfterLabels;
+
+    /// <summary>What the translation card draws while it follows the turns: the transcript's turns with their translated text.</summary>
+    [ObservableProperty]
+    private LiveSpeakerSnapshot _translationSnapshot = LiveSpeakerSnapshot.Empty;
+
+    /// <summary>The translation card shows turns with speaker headers (same condition as the transcript card, with translation on).</summary>
+    public bool IsTranslationTurnsVisible => IsTranslationEnabled && IsSpeakerViewVisible;
+
+    public bool IsTranslationPlainVisible => !IsTranslationTurnsVisible;
+
+    private void InitializeTurnTranslation()
+    {
+        _turnRouter = new LiveTranslationRouter(_translation, () => IsTranslationEnabled, () => IsManualInputEnabled, () => IsInjectingText);
+        _translation.TurnsChanged += turns => _scheduler.Post(() =>
+        {
+            _translatedTurns = turns;
+            RebuildTranslationView();
+        });
+    }
+
+    private void RebuildTranslationView() =>
+        TranslationSnapshot = _turnRouter.UsesTurns ? LiveTurnTranslation.ToView(LiveSnapshot, _translatedTurns) : LiveSpeakerSnapshot.Empty;
+
+    /// <summary>Skips what is already in the transcript (translation switched on mid-session, the Clear button).</summary>
+    private void StartTranslationFromCurrent()
+    {
+        if (_turnRouter.CurrentTurns() is { } turns)
+            _translation.StartFromTurns(turns);
+        else
+            _translation.StartFrom(FloatingText ?? "");
+    }
+
+    /// <summary>The recording ended (final result): the translation finishes its last sentences, after the labels are final when it follows them.</summary>
+    private void FlushTranslationAtEnd()
+    {
+        if (!IsTranslationEnabled)
+            return;
+        // The labels decide the last phrases only after Stop (the diarizer is flushed): flushing now would translate them as one pending turn.
+        if (_turnRouter.UsesTurns && IsRecording)
+            _flushTranslationAfterLabels = true;
+        else
+            _ = _translation.FlushAsync();
+    }
+
+    /// <summary>The labels are final (UI thread): the translation takes the final turns and finishes.</summary>
+    private void CompleteTurnTranslation()
+    {
+        _turnRouter.Refresh();
+        RebuildTranslationView();
+        if (!_flushTranslationAfterLabels)
+            return;
+        _flushTranslationAfterLabels = false;
+        if (IsTranslationEnabled)
+            _ = _translation.FlushAsync();
+    }
+
     /// <summary>The switch exists on this platform (not on phones) and the app has a speaker service.</summary>
     public bool IsLiveSpeakerLabelsOffered =>
         SpeakerSettings.LiveLabelsAvailable(PlatformUi.IsAndroidLayout) && App.Services.GetService<ILiveDiarizerFactory>() is not null;
@@ -48,9 +109,7 @@ public sealed partial class MainViewModel
     public void RefreshLiveSpeakerLabelsSwitch() => OnPropertyChanged(nameof(IsLiveSpeakerLabelsEnabled));
 
     /// <summary>The transcript shows turns with speaker headers instead of the plain text field.</summary>
-    public bool IsSpeakerViewVisible =>
-        LiveSnapshot.State != LiveLabelState.Off && !IsManualInputEnabled && !IsInjectingText
-        && (LiveSnapshot.Turns.Count > 0 || LiveSnapshot.Preview.Length > 0 || LiveSnapshot.State is LiveLabelState.Paused or LiveLabelState.Failed);
+    public bool IsSpeakerViewVisible => LiveSnapshot.IsViewVisible(IsManualInputEnabled, IsInjectingText);
 
     public bool IsPlainTranscriptVisible => !IsSpeakerViewVisible;
 
@@ -80,10 +139,21 @@ public sealed partial class MainViewModel
         }
     }
 
-    partial void OnLiveSnapshotChanged(LiveSpeakerSnapshot value) => RaiseSpeakerViewChanged();
+    partial void OnLiveSnapshotChanged(LiveSpeakerSnapshot value)
+    {
+        _turnRouter?.OnSnapshot(value);
+        RaiseSpeakerViewChanged();
+    }
 
     private void RaiseSpeakerViewChanged()
     {
+        if (_turnRouter is not null)
+        {
+            _turnRouter.Refresh();
+            RebuildTranslationView();
+        }
+        OnPropertyChanged(nameof(IsTranslationTurnsVisible));
+        OnPropertyChanged(nameof(IsTranslationPlainVisible));
         OnPropertyChanged(nameof(IsSpeakerViewVisible));
         OnPropertyChanged(nameof(IsPlainTranscriptVisible));
         OnPropertyChanged(nameof(IsSpeakerBannerVisible));
@@ -213,6 +283,7 @@ public sealed partial class MainViewModel
         finally
         {
             live.Dispose(); // the model is unloaded by now (the stage unloads it when it completes)
+            _scheduler.Post(CompleteTurnTranslation); // after the final snapshot, which was posted by CompleteAsync
         }
     }
 

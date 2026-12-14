@@ -73,6 +73,7 @@
   "Main.Transcript.HeaderSpeakers.other": "Расшифровка · {0} диктора",
   "Main.Transcript.HeaderSpeakersLoading": "Расшифровка · загрузка меток дикторов",
   "Main.Speakers.Pending": "Диктор через ~1 с",
+  "Main.Speakers.Overlap": "{0} + {1} (одновременно)",
   "Main.Speakers.PausedBanner": "Метки дикторов приостановлены: компьютер не успевает с обеими моделями. Дикторы появятся после остановки.",
   "Main.Speakers.FailedBanner": "Метки дикторов выключены для этой записи. Дикторы появятся после остановки.",
   "Main.Speakers.Stopped": "Метки дикторов остановлены: {0}",

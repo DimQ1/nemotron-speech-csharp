@@ -25,6 +25,14 @@ public enum LiveLabelState
 public sealed record LiveSpeakerSnapshot(LiveLabelState State, IReadOnlyList<LiveSpeakerTurn> Turns, string Preview, int SpeakerCount)
 {
     public static LiveSpeakerSnapshot Empty { get; } = new(LiveLabelState.Off, [], "", 0);
+
+    /// <summary>
+    /// The transcript (and the translation) show turns with speaker headers instead of plain text: labels are on, nothing is typed by hand or
+    /// into another app, and there is something to show (or the labels stopped, which the banner explains).
+    /// </summary>
+    public bool IsViewVisible(bool manualInput, bool injectingText) =>
+        State != LiveLabelState.Off && !manualInput && !injectingText
+        && (Turns.Count > 0 || Preview.Length > 0 || State is LiveLabelState.Paused or LiveLabelState.Failed);
 }
 
 /// <summary>What the labels left behind when the recording stopped.</summary>
