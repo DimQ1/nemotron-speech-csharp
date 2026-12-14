@@ -1,0 +1,33 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveSpeakerLabeler.cs
+  s_94617e18fc90e6::t_5c101bb9e2547e 3,7,9,12-16,19-20,25-29,33-35,38-40,53,66,69-70,77,79-111,116-128,130-133,135-154,158-164,168-169,182,186-188,195,201-205,214
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveSpeakerSession.cs
+  s_94617e18fc90e6::t_fb086fe63d65b0 28-35
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveTranslationRouter.cs
+  s_94617e18fc90e6::t_1b2e6ccb68a3fc 1-51
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveTurnSplitter.cs
+  s_94617e18fc90e6::t_97a2537b1eb218 1-149
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveTurnTranslation.cs
+  s_94617e18fc90e6::t_37ba6d494c7cfd 1-73
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveSpeakerSessionTests.cs
+  s_94617e18fc90e6::t_14c755dc5daf57 80
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveTurnSplitTests.cs
+  s_94617e18fc90e6::t_d2ef8dd7f06c7f 1-262
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveTurnTranslationTests.cs
+  s_94617e18fc90e6::t_81b6903c555e86 1-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e0757d6e9b5a24d9179f507be0cd817c7abc3400",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
