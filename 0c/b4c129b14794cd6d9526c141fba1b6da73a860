@@ -1,0 +1,71 @@
+docs/research/asr/speaker-identification-spike.md
+  s_978c3cf2d5a1d2::t_afa452d416b419 45,454,938-1379
+tools/SpeakerIdBench/HybridBench.cs
+  s_978c3cf2d5a1d2::t_48a907edcb27cb 1-204
+tools/SpeakerIdBench/Program.cs
+  s_978c3cf2d5a1d2::t_43485c508a5192 7,85-90,92
+tools/SpeakerIdBench/SpeakerIdBench.csproj
+  s_978c3cf2d5a1d2::t_6187a18d6964e2 16-18
+tools/SpeakerIdBench/bench_cost.py
+  s_978c3cf2d5a1d2::t_6ce66b92d6ffe6 10-11,20,22-23
+tools/SpeakerIdBench/build_hybrid.py
+  s_978c3cf2d5a1d2::t_af68eeab84d103 1-292
+tools/SpeakerIdBench/conv_ident.py
+  s_978c3cf2d5a1d2::t_67488f9e4b9717 68,82,84,98-104,117-122,143-144
+tools/SpeakerIdBench/dedupe_big.py
+  s_978c3cf2d5a1d2::t_9e6ce52c18e7ef 1-83
+tools/SpeakerIdBench/dedupe_curve.py
+  s_978c3cf2d5a1d2::t_74ab04ce08f32b 16
+tools/SpeakerIdBench/embed_big.py
+  s_978c3cf2d5a1d2::t_2a2f09b5a44228 8,26,32,70
+tools/SpeakerIdBench/embed_clips.py
+  s_978c3cf2d5a1d2::t_69b87eea5f38f8 13,15
+tools/SpeakerIdBench/embed_shards.sh
+  s_978c3cf2d5a1d2::t_cfa416cecb7486 1-11
+tools/SpeakerIdBench/eval_ident.py
+  s_978c3cf2d5a1d2::t_90fd41a88539ba 64-65
+tools/SpeakerIdBench/eval_verification.py
+  s_978c3cf2d5a1d2::t_52b65d96a6b302 65
+tools/SpeakerIdBench/hybrid_reference.py
+  s_978c3cf2d5a1d2::t_abed38ea815d03 1-26
+tools/SpeakerIdBench/large_library.py
+  s_978c3cf2d5a1d2::t_26802afeb0fa49 99
+tools/SpeakerIdBench/large_library_core.py
+  s_978c3cf2d5a1d2::t_f37962351469ff 46
+tools/SpeakerIdBench/make_fused_emb.py
+  s_978c3cf2d5a1d2::t_567dd27ff7b2b1 1-36
+tools/SpeakerIdBench/op_curve.py
+  s_978c3cf2d5a1d2::t_b4da735610a0c0 20
+tools/SpeakerIdBench/quiet_run.sh
+  s_978c3cf2d5a1d2::t_006d96ce13b1db 1-17
+tools/SpeakerIdBench/run_when_free.sh
+  s_978c3cf2d5a1d2::t_b0785f9f54a394 1-14
+tools/SpeakerIdBench/spkid_common.py
+  s_978c3cf2d5a1d2::t_63b583c5bdc5ee 18-19,65-67,75-76,140-141,143-144
+tools/SpeakerIdBench/titanet_parity.py
+  s_978c3cf2d5a1d2::t_a6daa10bc407a5 1-93
+tools/SpeakerIdBench/titanet_reference.py
+  s_978c3cf2d5a1d2::t_364e87fb7f213c 1-44
+tools/SpeakerIdBench/titanet_tables.py
+  s_978c3cf2d5a1d2::t_cf4c6770ae5f8f 1-99
+tools/SpeakerIdBench/verify_hybrid.py
+  s_978c3cf2d5a1d2::t_96dd2278a740f4 1-37
+tools/SpeakerIdBench/verify_hybrid_big.py
+  s_978c3cf2d5a1d2::t_a1b230f42ce550 1-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0cb4c129b14794cd6d9526c141fba1b6da73a860",
+  "prompts": {},
+  "sessions": {
+    "s_978c3cf2d5a1d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-af1d50d334ab18b28",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
