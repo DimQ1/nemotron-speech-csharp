@@ -72,6 +72,8 @@ class SpeakerModel:
 
     # ---- features -------------------------------------------------------------------------------------
     def features(self, a: np.ndarray) -> np.ndarray:
+        import sys
+        if str(ROOT / "pylib") not in sys.path: sys.path.append(str(ROOT / "pylib"))  # python -I ignores PYTHONPATH
         import kaldi_native_fbank as knf
 
         if self.kind in ("wespeaker", "3dspeaker"):

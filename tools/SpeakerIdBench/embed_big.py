@@ -65,7 +65,7 @@ def main():
                         nz = pink_noise(len(seg), np.random.default_rng(zlib.crc32(key.encode())))
                         cache[key + "|snr10"] = mod.embed(seg + nz * np.sqrt(np.mean(seg ** 2)) * 10 ** (-SNR / 20))
                 pending.remove(c); progressed = True
-                if len(cache) - last_save > 600:
+                if len(cache) - last_save > 120:
                     np.savez(out, **cache); last_save = len(cache); print(lang, a.shard, "left", len(pending), flush=True)
             if pending and not progressed: time.sleep(60)
         np.savez(out, **cache)
