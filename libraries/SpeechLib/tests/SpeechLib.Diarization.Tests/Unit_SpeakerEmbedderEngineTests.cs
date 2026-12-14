@@ -20,7 +20,7 @@ public sealed class Unit_SpeakerEmbedderEngineTests : IDisposable
         try { Directory.Delete(_dir, true); } catch (IOException) { }
     }
 
-    private SpeakerEmbedder Embedder(string? provider = null, ISpeakerGpu? gpu = null, bool quiet = false)
+    private SpeakerEmbedder Embedder(string? provider = null, IGuardedWebGpu? gpu = null, bool quiet = false)
     {
         var d = new SpeakerEmbeddingModelDescriptor(_dir, _model, "tiny", 80, SpeakerFeatureKind.ThreeDSpeaker, 1);
         return new SpeakerEmbedder(d, new OnnxSpeakerEmbeddingEngine(_model, 1, SpeakerFeatureKind.ThreeDSpeaker, provider, gpu, quiet));
@@ -77,59 +77,6 @@ public sealed class Unit_SpeakerEmbedderEngineTests : IDisposable
 
     // ---- guarded WebGPU ----------------------------------------------------------------------------------------------
 
-    private sealed class FakeGpu : ISpeakerGpu
-    {
-        public string? UnavailableReason { get; init; }
-        public IReadOnlyList<WebGpuDeviceInfo> Devices { get; init; } = [new(0, "WebGpuExecutionProvider", "NVIDIA", 0x10DE, 1, true, "RTX test")];
-        public string? StaleMarker { get; init; }
-        public string? Refusal { get; init; }
-        public bool ApplyFails { get; init; }
-        public bool SessionFails { get; init; }
-        public Dictionary<string, string?> Env { get; } = [];
-        public List<string> Log { get; } = [];
-        public int Armed, Disarmed, LeaseTaken, LeaseReleased, Failures;
-        public bool WebGpuSessionRequested;
-
-        public IDisposable? TryAcquire(out string? refusal)
-        {
-            refusal = Refusal;
-            if (Refusal is not null) return null;
-            LeaseTaken++;
-            return new Lease(this);
-        }
-
-        public bool TryApply(SessionOptions options, WebGpuDeviceInfo device, out string? error)
-        {
-            error = ApplyFails ? "cannot append" : null;
-            return !ApplyFails;
-        }
-
-        public void Arm() => Armed++;
-        public void Disarm() => Disarmed++;
-        public void ReportFailure(string reason) => Failures++;
-
-        public InferenceSession CreateSession(string path, SessionOptions options, bool webGpu)
-        {
-            WebGpuSessionRequested |= webGpu;
-            if (webGpu && SessionFails) { using var bad = new InferenceSession([1, 2, 3]); }   // a real OnnxRuntimeException, like EP_FAIL
-            return new InferenceSession(path, options);   // the real session is on the CPU either way
-        }
-
-        void ISpeakerGpu.Log(string message) => Log.Add(message);
-        public string? GetEnvironmentVariable(string name) => Env.GetValueOrDefault(name);
-
-        private sealed class Lease(FakeGpu gpu) : IDisposable
-        {
-            private bool _done;
-            public void Dispose()
-            {
-                if (_done) return;
-                _done = true;
-                gpu.LeaseReleased++;
-            }
-        }
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData("cpu")]
@@ -155,7 +102,7 @@ public sealed class Unit_SpeakerEmbedderEngineTests : IDisposable
         Assert.Equal(1, gpu.Armed);
         Assert.Equal(0, gpu.Disarmed);
 
-        for (int i = 0; i < OnnxSpeakerEmbeddingEngine.RunsUntilProven; i++)
+        for (int i = 0; i < WebGpuUse.RunsUntilProven; i++)
             Assert.NotNull(e.Embed(Noise(16000, i)));
         Assert.Equal(1, gpu.Disarmed);          // proven: the crash marker is gone
 

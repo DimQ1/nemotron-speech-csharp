@@ -335,6 +335,11 @@ internal sealed class NemotronRnntEngine : INemotronChunkEngine
         _active = branch;
     }
 
+    /// <summary>One encoder run; on WebGPU it goes through the process-wide scheduler (the encoder has priority over the speaker models).</summary>
+    private void RunEncoder() =>
+        WebGpuScheduler.Shared.Run(WebGpuPriority.Primary, _sessions.Provider.EncoderOnWebGpu,
+            () => _sessions.Encoder.Run(_runOptions, _inputNames, _inputs, _outputNames, _outputs));
+
     public int DecodeChunk(ReadOnlySpan<float> chunk, ReadOnlySpan<float> lookahead, int chunkIndex, List<NemotronToken> sink)
     {
         if (chunk.Length != _config.ChunkSamples)
@@ -346,7 +351,7 @@ internal sealed class NemotronRnntEngine : INemotronChunkEngine
 
         try
         {
-            _sessions.Encoder.Run(_runOptions, _inputNames, _inputs, _outputNames, _outputs);
+            RunEncoder();
         }
         catch (Exception e) when (_sessions.Provider.EncoderOnWebGpu)
         {
@@ -408,7 +413,7 @@ internal sealed class NemotronRnntEngine : INemotronChunkEngine
     {
         try
         {
-            _sessions.Encoder.Run(_runOptions, _inputNames, _inputs, _outputNames, _outputs);
+            RunEncoder();
             _sessions.EncoderRan();
         }
         catch (Exception e)

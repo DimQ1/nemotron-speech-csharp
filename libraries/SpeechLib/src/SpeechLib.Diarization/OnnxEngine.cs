@@ -45,12 +45,13 @@ internal sealed class OnnxEngine : IDiarizationEngine
         return so;
     }
 
-    public static OnnxEngine Create(DiarizationModelDescriptor descriptor, SessionOptions stepOptions, SessionOptions frontendOptions)
+    public static OnnxEngine Create(DiarizationModelDescriptor descriptor, SessionOptions stepOptions, SessionOptions frontendOptions,
+        Func<string, SessionOptions, InferenceSession>? createStepSession = null)
     {
         InferenceSession? step = null, frontend = null;
         try
         {
-            step = new InferenceSession(descriptor.StepPath, stepOptions);
+            step = createStepSession is null ? new InferenceSession(descriptor.StepPath, stepOptions) : createStepSession(descriptor.StepPath, stepOptions);
             frontend = new InferenceSession(descriptor.FrontendPath, frontendOptions);
             Require(step, "features", "cache_embeds", "chunk_embeds", "probs", "frame_probs");
             Require(frontend, "audio", "log_mel");

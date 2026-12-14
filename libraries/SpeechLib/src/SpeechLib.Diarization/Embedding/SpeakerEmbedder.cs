@@ -50,42 +50,39 @@ internal interface ISpeakerEmbeddingEngine : IDisposable
 /// <summary>The real engine: one ONNX Runtime session and one long-lived <see cref="RunOptions"/>, on the CPU or guarded on WebGPU.</summary>
 internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
 {
-    /// <summary>Runs, the first included, after which WebGPU counts as working and the crash marker is removed.</summary>
-    internal const int RunsUntilProven = 4;
+    internal const string Subject = "the speaker-embedding model";
 
     private readonly string _modelPath;
     private readonly int _threads;
     private readonly bool _channelsFirst;
-    private readonly ISpeakerGpu _gpu;
+    private readonly IGuardedWebGpu _gpu;
     private readonly bool _quiet;
+    private WebGpuUse? _use;
     private InferenceSession _session = null!;
     private string _input = "";
     private string? _lengthInput;
     private string _output = "";
-    private IDisposable? _lease;
-    private bool _armed;
-    private int _runs;
 
     // One RunOptions for the life of the session: a `new RunOptions()` passed inline to Run() can be finalized by the GC
     // while the native call still uses its handle (0xC0000005, found by the speaker-id spike next to a second ORT session).
     private readonly RunOptions _runOptions = new();
 
-    public OnnxSpeakerEmbeddingEngine(string modelPath, int threads, SpeakerFeatureKind features, string? requestedProvider = null, ISpeakerGpu? gpu = null, bool quietFallback = false)
+    public OnnxSpeakerEmbeddingEngine(string modelPath, int threads, SpeakerFeatureKind features, string? requestedProvider = null, IGuardedWebGpu? gpu = null, bool quietFallback = false)
     {
         _modelPath = modelPath;
         _threads = Math.Max(1, threads);
         _channelsFirst = features == SpeakerFeatureKind.NemoMel;
-        _gpu = gpu ?? PluginSpeakerGpu.Instance;
+        _gpu = gpu ?? PluginGuardedWebGpu.Instance;
         _quiet = quietFallback;
-        Provider = SpeakerEmbedderProvider.Cpu;
 
-        var (info, device, lease) = SpeakerEmbedderGpuPolicy.Decide(requestedProvider, _gpu, quietFallback);
-        Provider = info;
-        _lease = lease;
+        var d = GuardedWebGpuPolicy.Decide(requestedProvider, _gpu, quietFallback, Subject);
+        Provider = new SpeakerEmbedderProvider(d.Requested, d.Effective, d.Adapter, d.Reason);
+        if (d.Lease is not null)
+            _use = new WebGpuUse(_gpu, d.Lease, Subject, quietFallback);
         try
         {
-            if (device is not null)
-                OpenOnWebGpu(device);
+            if (d.Device is not null)
+                OpenOnWebGpu(d.Device);
             else
                 Open(CreateOptions(), false);
         }
@@ -118,8 +115,7 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
         string? error;
         if (_gpu.TryApply(options, device, out error))
         {
-            _gpu.Arm();
-            _armed = true;
+            _use!.Arm();
             try
             {
                 Open(options, true);
@@ -161,21 +157,9 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
 
     private void GiveUpWebGpu(string reason)
     {
-        if (!_quiet)
-            _gpu.Log($"  Warning: WebGPU failed for the speaker-embedding model ({reason}); using CPU.");
-        _gpu.ReportFailure(reason);
-        Disarm();
-        _lease?.Dispose();
-        _lease = null;
+        _use?.GiveUp(reason);
+        _use = null;
         Provider = new SpeakerEmbedderProvider(Provider.Requested, "cpu", null, reason);
-    }
-
-    private void Disarm()
-    {
-        if (!_armed)
-            return;
-        _armed = false;
-        _gpu.Disarm();
     }
 
     public float[] Run(float[] features, int frames) => RunCore([features], frames)[0];
@@ -186,9 +170,8 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
     {
         try
         {
-            var result = RunOnce(features, frames);
-            if (_armed && ++_runs >= RunsUntilProven)
-                Disarm();
+            var result = Provider.Effective == "webgpu" ? _gpu.Schedule(() => RunOnce(features, frames)) : RunOnce(features, frames);
+            _use?.RunSucceeded();
             return result;
         }
         catch (OnnxRuntimeException e) when (Provider.Effective == "webgpu")
@@ -239,9 +222,8 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
     {
         _session?.Dispose();
         _runOptions.Dispose();
-        Disarm();          // a clean close: a crash while closing a WebGPU session would have left the marker
-        _lease?.Dispose();
-        _lease = null;
+        _use?.Dispose();   // a clean close: a crash while closing a WebGPU session would have left the marker
+        _use = null;
     }
 }
 
