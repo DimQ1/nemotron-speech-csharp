@@ -454,4 +454,41 @@ public sealed class VoiceServiceTests : IDisposable
         Assert.Equal(annaPerson.Number, after.People.Single(p => p.Id == annaPerson.Id).Number);
         Assert.Equal(people.Count + 1, after.People.Count);                        // the fresh duplicate of Anna was dropped
     }
+
+    [Fact]
+    public void VoiceUi_ShouldDescribeEachStateOfASpeakerRow()
+    {
+        var (id, p0, p1) = Recording(0, 1);
+        VoiceRowState Row(string person) => VoiceUi.Describe(_service, _f.Store.Get(id)!.Manifest, person);
+
+        Assert.Equal(VoiceRowKind.Hidden, Row(p0).Kind);                 // no name yet
+        Name(id, p0, "Anna");
+        Assert.Equal(VoiceRowKind.CanRemember, Row(p0).Kind);
+        _service.CommitEnrol(_service.PrepareEnrol(id, p0), VoiceEnrolDecision.Proceed);
+        Assert.Equal(new VoiceRowState(VoiceRowKind.Remembered, "Anna"), Row(p0));
+
+        Name(id, p0, "Annie");                                            // renamed: the link no longer counts
+        Assert.Equal(VoiceRowKind.CanRemember, Row(p0).Kind);
+
+        _settings.Enabled = false;
+        Assert.Equal(VoiceRowKind.Hidden, Row(p0).Kind);                 // opt-in: nothing while off
+        _settings.Enabled = true;
+
+        _f.Store.Update(id, m => m.Speakers!.VoiceSuggestions = [new VoiceSuggestionInfo { Person = p1, Voice = _library.People[0].Id, Name = "Anna" }]);
+        Assert.Equal(new VoiceRowState(VoiceRowKind.Suggested, "Anna"), Row(p1));
+    }
+
+    [Fact]
+    public void VoiceUi_ShouldMarkRecognisedByVoiceAndUnusableAfterAModelSwitch()
+    {
+        Remember("Anna", 0);
+        var (id, p0, _) = Recording(0, 12);
+        _service.IdentifyRun(id, _f.Store.Get(id)!.Manifest.DiarizationRuns[0].Id);
+        Assert.Equal(VoiceRowKind.Recognised, VoiceUi.Describe(_service, _f.Store.Get(id)!.Manifest, p0).Kind);
+
+        _embedders.Profile = VoiceFakes.Profile("other-model");            // vectors of the old model are unusable
+        Assert.Equal(VoiceRowKind.CanRemember, VoiceUi.Describe(_service, _f.Store.Get(id)!.Manifest, p0).Kind);
+        Assert.Contains("add again", VoiceUi.PersonLine(_library.People[0], "other-model@1"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Not usable", VoiceUi.StatusLine(_service.Status));
+    }
 }

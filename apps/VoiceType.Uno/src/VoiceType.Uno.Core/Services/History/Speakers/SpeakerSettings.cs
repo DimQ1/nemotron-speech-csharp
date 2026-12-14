@@ -44,7 +44,13 @@ public sealed class SpeakerSettings
     public bool LiveLabelsActive(bool isPhone, bool modelInstalled) => LiveLabels && LiveLabelsAvailable(isPhone) && modelInstalled;
 
     /// <summary>The voice library (spike phase 2): remembering voices across recordings. Off by default, local only.</summary>
-    public VoiceLibrarySettings Voices { get; set; } = new();
+    public VoiceLibrarySettings Voices
+    {
+        get => _voices;
+        set => _voices = value ?? new VoiceLibrarySettings();
+    }
+
+    private VoiceLibrarySettings _voices = new();
 
     /// <summary>Model threads; 0 = the platform default (<see cref="DesktopThreads"/> / <see cref="PhoneThreads"/>).</summary>
     public int Threads { get; set; }
@@ -62,7 +68,7 @@ public sealed class SpeakerSettings
     public SpeakerSettings Clone()
     {
         var copy = (SpeakerSettings)MemberwiseClone();
-        copy.Voices = (Voices ?? new VoiceLibrarySettings()).Clone();
+        copy._voices = _voices.Clone();
         return copy;
     }
 }
