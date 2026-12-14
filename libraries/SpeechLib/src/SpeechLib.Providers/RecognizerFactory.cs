@@ -77,9 +77,13 @@ public static class RecognizerFactory
         if (recognizer is ITranslationConfigurable translationConfigurable)
             translationConfigurable.TrySetTranslation(options.TranslationEnabled, options.TranslationLanguage ?? "auto");
 
+        // GigaAM cannot run through a pause in one stream: its gate is the segmentation, always on, and its model is found next to the
+        // model folder.
+        if (isGigaAm)
+            recognizer = GigaAmPauseGate.Wrap(recognizer, options.ModelPath, options.SileroVadPath);
         // Universal Silero VAD gate: recognizers without native VAD
         // or utterance endpointing get the shared external gate.
-        if (recognizer is not IUtteranceStreamingRecognizer &&
+        else if (recognizer is not IUtteranceStreamingRecognizer &&
             recognizer is not IRuntimeConfigurable)
             recognizer = WrapWithVad(recognizer, options.UseVad, options.SileroVadPath);
 

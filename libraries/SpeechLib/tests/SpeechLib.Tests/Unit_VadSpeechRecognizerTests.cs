@@ -191,4 +191,29 @@ public sealed class Unit_VadSpeechRecognizerTests
         // RecordingRecognizer does not implement IRuntimeConfigurable -> false.
         Assert.False(rec.TrySetSearchOptions(5, 1.0));
     }
+
+    [Fact]
+    public void LockedGate_RefusesToBeDisabledAndKeepsSegmenting()
+    {
+        var vad = new FakeVad { Speech = false };
+        var inner = new RecordingRecognizer();
+        using var rec = new VadSpeechRecognizer(inner, vad, allowDisable: false);
+
+        Assert.False(rec.TrySetVad(false));
+        Assert.True(rec.VadEnabled);
+        rec.ProcessAudio(new float[1600]);
+
+        Assert.Empty(inner.Received);   // silence still never reaches the recognizer
+        Assert.True(rec.TrySetVad(true));
+        Assert.Same(inner, rec.Inner);
+    }
+
+    [Fact]
+    public void UnlockedGate_CanStillBeDisabled()
+    {
+        using var rec = new VadSpeechRecognizer(new RecordingRecognizer(), new FakeVad());
+
+        Assert.True(rec.TrySetVad(false));
+        Assert.False(rec.VadEnabled);
+    }
 }

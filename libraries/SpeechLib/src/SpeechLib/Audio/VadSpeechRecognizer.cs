@@ -17,6 +17,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     private readonly List<float> _preSpeech = new();
     private readonly int _preSpeechSamples;
     private readonly int _hangoverWindows;
+    private readonly bool _allowDisable;
     private bool _vadEnabled = true;
     private bool _inSpeech;
     private int _silenceWindows;
@@ -26,17 +27,26 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     /// <param name="vad">The voice-activity detector (owned by this wrapper).</param>
     /// <param name="preSpeechMs">Audio kept before speech onset to preserve the first phoneme.</param>
     /// <param name="hangoverMs">Silence tolerated after speech before gating again (keeps trailing words).</param>
+    /// <param name="allowDisable">
+    /// False for a recognizer that needs the gate to work (GigaAM-Multilingual stops emitting text after a pause inside one stream): the
+    /// gate then is the segmentation, and <see cref="TrySetVad"/> refuses to turn it off.
+    /// </param>
     public VadSpeechRecognizer(
         IStreamingSpeechRecognizer inner,
         IVadFilter vad,
         int preSpeechMs = 250,
-        int hangoverMs = 600)
+        int hangoverMs = 600,
+        bool allowDisable = true)
     {
+        _allowDisable = allowDisable;
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _vad = vad ?? throw new ArgumentNullException(nameof(vad));
         _preSpeechSamples = inner.SampleRate * preSpeechMs / 1000;
         _hangoverWindows = Math.Max(1, hangoverMs / 32); // 32 ms per VAD window
     }
+
+    /// <summary>The recognizer being gated.</summary>
+    public IStreamingSpeechRecognizer Inner => _inner;
 
     /// <inheritdoc />
     public int SampleRate => _inner.SampleRate;
@@ -132,6 +142,7 @@ public sealed class VadSpeechRecognizer : IStreamingSpeechRecognizer, ILanguageC
     /// <inheritdoc />
     public bool TrySetVad(bool enabled)
     {
+        if (!_allowDisable && !enabled) return false;
         if (_vadEnabled == enabled) return true;
         _vadEnabled = enabled;
 

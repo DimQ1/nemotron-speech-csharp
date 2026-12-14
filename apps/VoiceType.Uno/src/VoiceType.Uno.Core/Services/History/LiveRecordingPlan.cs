@@ -109,7 +109,7 @@ public static class LiveRecordingMetadata
     /// <summary>
     /// Recognizer family of a model folder, detected the same way
     /// <c>RecognizerFactory</c> picks the provider: VibeVoice, Qwen3Streaming, Qwen3,
-    /// ParakeetTdt, else Nemotron.
+    /// GigaAm, ParakeetTdt, else Nemotron.
     /// </summary>
     public static string? DetectFamily(string? modelPath)
     {
@@ -118,6 +118,7 @@ public static class LiveRecordingMetadata
         if (SpeechLib.ModelFormats.VibeVoiceModelDetector.IsVibeVoiceAsrModel(modelPath)) return "VibeVoice";
         if (SpeechLib.ModelFormats.Qwen3ModelDetector.IsQwen3AsrStreamingModel(modelPath)) return "Qwen3Streaming";
         if (SpeechLib.ModelFormats.Qwen3ModelDetector.IsQwen3AsrModel(modelPath)) return "Qwen3";
+        if (SpeechLib.ModelFormats.GigaAmModelDetector.IsGigaAmModel(modelPath)) return "GigaAm";
         if (SpeechLib.ModelFormats.ParakeetModelDetector.IsParakeetTdtModel(modelPath)) return "ParakeetTdt";
         return "Nemotron";
     }

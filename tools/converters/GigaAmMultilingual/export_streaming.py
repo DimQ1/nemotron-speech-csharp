@@ -114,7 +114,7 @@ def main():
         "chunk_frames": [4, 8, 16],
         "streaming_defaults": {"future_context_ms": 640},
         "encoder": {
-            "file": "encoder_step.onnx",
+            "file": "encoder_step.onnx", "data": "encoder_step.onnx.data",
             "mel": "mel", "mel_length": "mel_len", "cache_valid": "cache_valid", "language": "language_vector",
             "encoded_length": "encoded_len",
             "caches": [{"name": n, "shape": s} for n, s in zip(step.cache_names, step.cache_shapes)],

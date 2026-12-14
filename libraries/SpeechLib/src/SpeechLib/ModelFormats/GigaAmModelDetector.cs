@@ -27,4 +27,43 @@ public static class GigaAmModelDetector
         catch (IOException) { return false; }
         catch (UnauthorizedAccessException) { return false; }
     }
+
+    /// <summary>
+    /// True when every file the manifest names is present and not empty: the encoder graph (and its weights file when the manifest names one in <c>encoder.data</c>), and the decoder, joint and vocabulary of each head. A folder that is a GigaAM export
+    /// but fails this is a partial download.
+    /// </summary>
+    public static bool IsCompleteGigaAmModel(string? modelDir)
+    {
+        if (!IsGigaAmModel(modelDir)) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(modelDir!, "config.json")));
+            var root = doc.RootElement;
+            var files = new List<string>();
+            if (root.TryGetProperty("encoder", out var encoder) && encoder.TryGetProperty("file", out var file) && file.GetString() is { } name)
+            {
+                files.Add(name);
+                if (encoder.TryGetProperty("data", out var data) && data.GetString() is { Length: > 0 } dataName)
+                    files.Add(dataName);
+            }
+            else
+                return false;
+            if (!root.TryGetProperty("heads", out var heads))
+                return false;
+            foreach (var head in heads.EnumerateObject())
+                foreach (var key in new[] { "decoder", "joint", "vocab" })
+                    if (head.Value.TryGetProperty(key, out var v) && v.GetString() is { } n)
+                        files.Add(n);
+                    else
+                        return false;
+            return files.Count > 0 && files.All(n =>
+            {
+                var path = Path.Combine(modelDir!, n);
+                return File.Exists(path) && new FileInfo(path).Length > 0;
+            });
+        }
+        catch (JsonException) { return false; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
 }

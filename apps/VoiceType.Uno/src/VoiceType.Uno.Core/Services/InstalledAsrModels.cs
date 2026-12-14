@@ -9,6 +9,7 @@ public static class AsrModelFamilies
 {
     public const string ParakeetTdt = "ParakeetTdt";
     public const string Nemotron = "Nemotron";
+    public const string GigaAm = "GigaAm";
     public const string VibeVoice = "VibeVoice";
     public const string Qwen3Asr = "Qwen3Asr";
     public const string Qwen3AsrStreaming = "Qwen3AsrStreaming";
@@ -22,6 +23,8 @@ public static class AsrModelFamilies
             return Qwen3AsrStreaming;
         if (Qwen3ModelDetector.IsQwen3AsrModel(modelPath))
             return Qwen3Asr;
+        if (GigaAmModelDetector.IsGigaAmModel(modelPath))
+            return GigaAm;
         if (ParakeetModelDetector.IsParakeetTdtModel(modelPath))
             return ParakeetTdt;
         return Nemotron;
