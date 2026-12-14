@@ -408,4 +408,50 @@ public sealed class VoiceServiceTests : IDisposable
         Assert.Null(SpeakerNaming.FindConflict(manifest, p1, "Mark"));
         Assert.Equal(new[] { "Anna" }, SpeakerNaming.NamesInUse(manifest).ToArray());
     }
+
+    [Fact]
+    public void ApplyLiveNames_ShouldNameChannelsOfTheSavedLiveRun()
+    {
+        Remember("Anna", 0);
+        var anna = _library.FindByName("Anna")!;
+        var (id, p0, p1) = Recording(0, 12);
+        var run = _f.Store.Get(id)!.Manifest.DiarizationRuns[0].Id;
+
+        _service.ApplyLiveNames(id, run, [new LiveVoiceResult(0, anna.Id, VoiceMatchState.Named, 0.8, 12)]);
+        Assert.Equal("Anna", Person(id, p0).Name);
+        Assert.True(Person(id, p0).VoiceAuto);
+        Assert.Null(Person(id, p1).Name);
+    }
+
+    [Fact]
+    public void IdentifyRun_ShouldKeepTheSameNameAndPersonWhenTheOfflineRunCouldNotCarryThePersonOver()
+    {
+        Remember("Anna", 0);
+        var anna = _library.FindByName("Anna")!;
+        // Truth: Anna (voice 0) talks 0-4, 8-12, 16-20; a stranger (voice 12) 4-8, 12-16, 20-24.
+        var id = _f.CreateRecording(6);
+        File.WriteAllBytes(Path.Combine(_f.Store.TryGetFolder(id)!, "audio.wav"), [0]);
+        var previous = _voices;
+        _voices = rid => rid == id ? (t => (int)(t / 4) % 2 == 0 ? 0 : 12) : previous(rid);
+
+        // r1 (live) is two seconds late: channel 0 = 2-6, 10-14, 18-22 and the live namer called it Anna.
+        var r1 = _f.AddRun(id, 24, (0, 2, 1), (2, 6, 0), (6, 10, 1), (10, 14, 0), (14, 18, 1), (18, 22, 0), (22, 24, 1)).Id;
+        var people = _f.Store.Get(id)!.Manifest.Speakers!.People.Select(p => p.Id).ToList();
+        _service.ApplyLiveNames(id, r1, [new LiveVoiceResult(0, anna.Id, VoiceMatchState.Named, 0.8, 12)]);
+        var annaPerson = _f.Store.Get(id)!.Manifest.Speakers!.People.Single(p => p.Name == "Anna");
+
+        // r2 (offline) is exact; the matcher shares only 50 % of the speech with r1 (below its 60 %), so nobody is carried over.
+        var r2 = _f.AddRun(id, 24, SpeakerFixtures.Alternating(6)).Id;
+        var before = _f.Store.Get(id)!.Manifest.Speakers!;
+        Assert.DoesNotContain(annaPerson.Id, before.Map[r2].Values);
+        Assert.Equal(2, before.People.Count - people.Count);
+
+        _service.IdentifyRun(id, r2);
+
+        var after = _f.Store.Get(id)!.Manifest.Speakers!;
+        Assert.Single(after.People, p => p.Name == "Anna");                       // never two people called Anna
+        Assert.Contains(annaPerson.Id, after.Map[r2].Values);                      // she is in the offline run, as the SAME person
+        Assert.Equal(annaPerson.Number, after.People.Single(p => p.Id == annaPerson.Id).Number);
+        Assert.Equal(people.Count + 1, after.People.Count);                        // the fresh duplicate of Anna was dropped
+    }
 }

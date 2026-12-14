@@ -251,7 +251,7 @@ public sealed class VoiceService
                 target = duplicate.Other;
                 recordingName = target.Name;
                 var manifest = _store.Get(prep.RecordingId)?.Manifest;
-                if (manifest is not null && SpeakerNaming.FindConflict(manifest, prep.PersonId, recordingName) is not null)
+                if (manifest is not null && SpeakerNaming.FindConflict(manifest, prep.PersonId, recordingName, PickRun(manifest)?.Id) is not null)
                     return new VoiceEnrolResult(VoiceEnrolOutcome.NameTakenInRecording, target);
                 Library.AddVectors(target.Id, [vector]);
             }
@@ -332,7 +332,7 @@ public sealed class VoiceService
             if (probes.Count == 0)
                 return [];
 
-            var matches = VoiceMatcher.Identify(probes, Library.People, embedder.Profile, SpeakerNaming.NamesInUse(manifest));
+            var matches = VoiceMatcher.Identify(probes, Library.People, embedder.Profile, SpeakerNaming.NamesInUse(manifest, runId: runId));
             Apply(recordingId, runId, matches);
             return matches;
         }
@@ -365,13 +365,18 @@ public sealed class VoiceService
                 var libraryPerson = match.PersonId is null ? null : Library.Find(match.PersonId);
                 if (libraryPerson is null || match.State == VoiceMatchState.Unknown)
                     continue;
-                if (match.State == VoiceMatchState.Named && SpeakerNaming.FindConflict(m, person.Id, libraryPerson.Name) is null)
+                if (SpeakerNaming.FindConflict(m, person.Id, libraryPerson.Name, runId) is not null)
+                    continue;
+                if (match.State == VoiceMatchState.Named)
                 {
-                    person.Name = libraryPerson.Name;
-                    person.VoiceId = libraryPerson.Id;
-                    person.VoiceAuto = true;
+                    if (!AdoptEarlierPerson(m, runId, person, libraryPerson))
+                    {
+                        person.Name = libraryPerson.Name;
+                        person.VoiceId = libraryPerson.Id;
+                        person.VoiceAuto = true;
+                    }
                 }
-                else if (SpeakerNaming.FindConflict(m, person.Id, libraryPerson.Name) is null)
+                else
                 {
                     (directory.VoiceSuggestions ??= []).Add(new VoiceSuggestionInfo
                     {
@@ -386,6 +391,75 @@ public sealed class VoiceService
     }
 
     /// <summary>
+    /// The same human may already be a person of an earlier run (the live run r1 named him by voice, the offline run could not carry him over).
+    /// Then the channel of this run is given to THAT person, so name, number and colour stay the same across the live and the offline run,
+    /// and the fresh "Speaker N" is dropped when no other channel uses it.
+    /// </summary>
+    private static bool AdoptEarlierPerson(RecordingManifest m, string runId, SpeakerPersonInfo fresh, VoicePerson libraryPerson)
+    {
+        var directory = m.Speakers!;
+        if (!directory.Map.TryGetValue(runId, out var map))
+            return false;
+        var inThisRun = map.Values.ToHashSet(StringComparer.Ordinal);
+        var earlier = directory.People.FirstOrDefault(p =>
+            p.Id != fresh.Id && !inThisRun.Contains(p.Id) && p.VoiceId == libraryPerson.Id
+            && VoiceMath.NormalizeName(p.Name) == VoiceMath.NormalizeName(libraryPerson.Name));
+        if (earlier is null)
+            return false;
+        foreach (var key in map.Where(kv => kv.Value == fresh.Id).Select(kv => kv.Key).ToList())
+            map[key] = earlier.Id;
+        var used = directory.Map.Values.Any(r => r.Values.Contains(fresh.Id)) || directory.Overrides.Any(o => o.Person == fresh.Id);
+        if (!used && fresh.Merged is null)
+            directory.People.Remove(fresh);
+        return true;
+    }
+
+    /// <summary>
+    /// The names the live screen gave to channels (named: a name; suggested: "maybe") go into the saved live run: after Stop the recording
+    /// keeps what the user saw. Same rules as <see cref="IdentifyRun"/>: nobody is renamed, names are unique inside the run.
+    /// </summary>
+    public void ApplyLiveNames(string recordingId, string runId, IReadOnlyList<LiveVoiceResult> results)
+    {
+        if (!IsEnabled || results.Count == 0)
+            return;
+        try
+        {
+            _store.Update(recordingId, m =>
+            {
+                var directory = m.Speakers;
+                if (directory is null || !directory.Map.TryGetValue(runId, out var map))
+                    return;
+                foreach (var result in results)
+                {
+                    if (!map.TryGetValue(result.Channel.ToString(CultureInfo.InvariantCulture), out var personId)
+                        || directory.People.Find(p => p.Id == personId) is not { } person || !string.IsNullOrWhiteSpace(person.Name)
+                        || Library.Find(result.VoiceId) is not { } libraryPerson
+                        || SpeakerNaming.FindConflict(m, personId, libraryPerson.Name, runId) is not null)
+                        continue;
+                    if (result.State == VoiceMatchState.Named)
+                    {
+                        person.Name = libraryPerson.Name;
+                        person.VoiceId = libraryPerson.Id;
+                        person.VoiceAuto = true;
+                    }
+                    else
+                    {
+                        (directory.VoiceSuggestions ??= []).Add(new VoiceSuggestionInfo
+                        {
+                            Person = personId, Voice = libraryPerson.Id, Name = libraryPerson.Name,
+                            Score = Math.Round(result.Score, 3), Seconds = Math.Round(result.Seconds, 1), Run = runId, At = _now(),
+                        });
+                    }
+                }
+            });
+        }
+        catch (Exception ex) when (ex is IOException or KeyNotFoundException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"[VoiceType.Uno] Live voice names were not saved: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// "Yes" to "maybe Anna?": the speaker takes the name (rule c checked) and, when the recording's audio is still there and holds at least
     /// <see cref="MinEnrolSeconds"/> of the speaker, the vectors join Anna's: the library improves with use, bounded.
     /// </summary>
@@ -396,7 +470,7 @@ public sealed class VoiceService
         var suggestion = manifest?.Speakers?.VoiceSuggestions?.Find(s => s.Person == personId);
         if (manifest is null || suggestion is null || Library.Find(suggestion.Voice) is not { } libraryPerson)
             return false;
-        if (SpeakerNaming.FindConflict(manifest, personId, libraryPerson.Name) is not null)
+        if (SpeakerNaming.FindConflict(manifest, personId, libraryPerson.Name, suggestion.Run) is not null)
             return false;
 
         _store.Update(recordingId, m =>
