@@ -247,7 +247,7 @@ What is in the repository:
 
 What does not exist on iOS and is switched off or null: Gemma translation and chat (LiteRtLmSharp has no iOS native), typing into other
 applications, global hotkeys, loopback and mix capture, tray indicator, playback of recordings (`NullAudioPlayer`: the Skia head has no iOS
-output yet). `Microsoft.ML.OnnxRuntime` 1.30.0 ships the iOS xcframework (linked statically, CoreML as a weak framework) through the package's
+output yet). `Microsoft.ML.OnnxRuntime` 1.32.0 ships the iOS xcframework (linked statically, CoreML as a weak framework) through the package's
 own targets; no Mac Catalyst runtime.
 
 What is missing for the next stages (stop after any of them if the product decision D5 changes):

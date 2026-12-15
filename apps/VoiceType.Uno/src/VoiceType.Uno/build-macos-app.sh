@@ -83,8 +83,10 @@ ln -s ../Resources "$APP/Contents/MacOS/Resources"
 # Ad-hoc signature, inside out: every file in Contents/MacOS (a non-Mach-O file keeps its signature in extended
 # attributes, which Finder, ditto and disk images preserve), then the bundle, which seals Info.plist and Resources.
 echo "Signing (ad hoc)"
+# Strip the shipped signature of every file first: libonnxruntime.dylib of ONNX Runtime 1.32 makes `codesign --force` stop with
+# "timestamps differ by 181 seconds - check your system clock" (its linker signature is older than the file); 1.30 did not.
 find "$APP/Contents/MacOS" -type f ! -path "$APP/Contents/MacOS/VoiceType.Uno" -print0 |
-    xargs -0 -n 50 codesign --force --sign - --timestamp=none
+    xargs -0 -n 50 sh -c 'for f; do codesign --remove-signature "$f" 2>/dev/null || true; done; codesign --force --sign - --timestamp=none "$@"' sh
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 

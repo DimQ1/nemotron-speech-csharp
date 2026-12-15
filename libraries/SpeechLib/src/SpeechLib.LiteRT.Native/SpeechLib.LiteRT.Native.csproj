@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <!--
-      The DimQ1/LiteRtLmSharp fork ships LiteRT-LM 0.19.1 / C API 1.0.0 and the reviewed engine fixes.
+      The DimQ1/LiteRtLmSharp fork ships LiteRT-LM 0.20.x (v0.20.1 prebuilts) / C API 1.1.0 and the reviewed engine fixes.
       Managed and runtime packages share the version in nuget-feed/litertlmsharp/Version.props;
       the fetch script and Uno's macOS runtime reference read the same property.
       The root nuget.config restores the public release mirror as a token-free folder feed.

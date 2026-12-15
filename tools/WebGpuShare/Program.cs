@@ -3,6 +3,10 @@
 //         [--loops 2] [--paced] [--late 5 (create diar/embed 5 s after the ASR started)] [--sequential-create] [--ep-asr webgpu:hp] [--ep-diar webgpu] [--ep-embed webgpu]
 //   turns  --wav f.wav --diar <diarization folder>   the same file through the INT8 CPU graph, the fp32 CPU graph and the fp32 WebGPU graph (one after the other, offline-style feed):
 //          turns, speech seconds and the frame-level difference of the per-channel activity (10 ms frames; a DER-equivalent against the INT8 CPU run).
+//   multi also takes --components gemma [--gemma <model.litertlm>] [--gemma-backend gpu|cpu] [--gemma-rounds 3] (Gemma translation on LiteRT-LM in the same process; it keeps
+//          translating en<->ru sentences until the ASR/diar/embed threads are done, at least --gemma-rounds rounds)
+//   translate --gemma <model> [--backend gpu|cpu] [--rounds 2]   en<->ru sentences through the app translator (host + engine): outputs and latencies
+//   sampler   --gemma <model> [--backend cpu|gpu]   a conversation with an explicit Greedy sampler, twice (determinism), and with TopK; the 0.16 "Sampler type: 3 not implemented" quirk
 //   host   --wav f.wav --diar <folder> --embed <folder> [--ep webgpu] [--paced] [--kill-after 30]   TWO processes: this process feeds the file to a worker
 //          process (this exe, mode 'worker') that runs the diarizer + embedder; segments and vectors come back over the pipes.
 //   Every component runs on its own thread over the same file (looped). Unpaced = as fast as it goes (maximum overlap, the crash hunt);
@@ -10,6 +14,7 @@
 using System.Diagnostics;
 using SpeechLib;
 using SpeechLib.Diarization;
+using SpeechLib.LiteRT.Native;
 using SpeechLib.Nemotron;
 
 var a = Args.Parse(args);
@@ -19,8 +24,61 @@ return a.Cmd switch
     "turns" => Turns(a),
     "worker" => Worker.Run(a),
     "host" => Host.Run(a),
+    "translate" => Translate(a),
+    "sampler" => Sampler(a),
     _ => Usage(),
 };
+
+
+
+static int Translate(Args a)
+{
+    var backend = a.Get("backend") ?? "gpu";
+    int rounds = int.Parse(a.Get("rounds") ?? "2");
+    var sw = Stopwatch.StartNew();
+    using var tr = new LiteRTLmNativeTranslator(new LiteRTLmNativeOptions { ModelPath = a.Req("gemma"), Backend = backend, MaxContextTokens = 2048, MaxTokens = 160 });
+    Console.WriteLine($"backend={backend} loaded in {sw.Elapsed.TotalSeconds:F1}s");
+    var lat = new List<double>();
+    for (int r = 0; r < rounds; r++)
+        for (int i = 0; i < Sentences.En.Length; i++)
+            foreach (var (text, to, from) in new[] { (Sentences.En[i], "ru", "en"), (Sentences.Ru[i], "en", "ru") })
+            {
+                var t0 = Stopwatch.GetTimestamp();
+                var res = tr.TranslateAsync(text, to, from).GetAwaiter().GetResult();
+                var ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds; lat.Add(ms);
+                if (r == 0 || r == rounds - 1) Console.WriteLine($"[{r}] {from}>{to} {ms,6:F0} ms | {res}");
+            }
+    lat.Sort();
+    Console.WriteLine($"translations={lat.Count} latency ms p50={lat[lat.Count / 2]:F0} p95={lat[(int)(lat.Count * 0.95)]:F0} max={lat[^1]:F0}");
+    return 0;
+}
+
+static int Sampler(Args a)
+{
+    var backend = a.Get("backend") ?? "cpu";
+    LiteRtLmSharp.LiteRtEngine.SetMinLogLevel(3);
+    using var engine = LiteRtLmSharp.LiteRtEngine.Load(new LiteRtLmSharp.LiteRtEngineOptions { ModelPath = a.Req("gemma"), Backend = LiteRtLmSharp.LiteRtBackend.Parse(backend), MaxNumTokens = 2048 });
+    string Ask(LiteRtLmSharp.LiteRtSamplerParams? sampler)
+    {
+        using var conv = engine.CreateConversation(new LiteRtLmSharp.LiteRtConversationOptions { SystemMessage = "Translate the user's message from English to Russian. Reply with the translation only.", EnableThinking = false, MaxOutputTokens = 96, Sampler = sampler });
+        var t0 = Stopwatch.GetTimestamp();
+        var r = conv.SendAsync(Sentences.En[1]).GetAwaiter().GetResult();
+        return $"{Stopwatch.GetElapsedTime(t0).TotalMilliseconds,6:F0} ms | {r.Text.Trim()}";
+    }
+    foreach (var (name, sampler) in new (string, LiteRtLmSharp.LiteRtSamplerParams?)[]
+    {
+        ("model default #1", null), ("model default #2", null),
+        ("Greedy #1", new LiteRtLmSharp.LiteRtSamplerParams { Strategy = LiteRtLmSharp.LiteRtSamplerType.Greedy }),
+        ("Greedy #2", new LiteRtLmSharp.LiteRtSamplerParams { Strategy = LiteRtLmSharp.LiteRtSamplerType.Greedy }),
+        ("TopK 1 #1", new LiteRtLmSharp.LiteRtSamplerParams { Strategy = LiteRtLmSharp.LiteRtSamplerType.TopK, TopK = 1 }),
+        ("TopP 0.9 t0.3", new LiteRtLmSharp.LiteRtSamplerParams { Strategy = LiteRtLmSharp.LiteRtSamplerType.TopP, TopP = 0.9f, Temperature = 0.3f }),
+    })
+    {
+        try { Console.WriteLine($"{backend} {name,-18} {Ask(sampler)}"); }
+        catch (Exception e) { Console.WriteLine($"{backend} {name,-18} FAILED {e.GetType().Name}: {e.Message}"); }
+    }
+    return 0;
+}
 
 static int Usage()
 {
@@ -90,6 +148,7 @@ static int Multi(Args a)
     Console.WriteLine($"sharing={Environment.GetEnvironmentVariable("SPEECHLIB_WEBGPU_SHARING") ?? "exclusive"} components={string.Join('+', comps)} audio={audioSeconds:F0}s paced={paced}");
 
     var report = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
+    int othersRunning = comps.Count(c => c != "gemma");
     var ready = new CountdownEvent(comps.Length);
     var go = new ManualResetEventSlim(false);
     var threads = new List<Thread>();
@@ -105,6 +164,7 @@ static int Multi(Args a)
         {
             try { body(name); }
             catch (Exception e) { report[name] = $"FAILED {e.GetType().Name}: {e.Message}"; ready.Signal(); }
+            finally { if (name != "gemma") Interlocked.Decrement(ref othersRunning); }
         }) { IsBackground = true, Name = name };
         threads.Add(t);
         t.Start();
@@ -203,6 +263,34 @@ static int Multi(Args a)
         report[name] = $"embed provider={p.Effective} load={load:F1}s embeddings={count} latency ms p50={lat[lat.Count / 2]:F1} p95={lat[(int)(lat.Count * 0.95)]:F1} max={lat[^1]:F1}  wall={wall.Elapsed.TotalSeconds:F1}s" + (p.Reason is null ? "" : $" reason=[{p.Reason}]");
     });
 
+
+    if (comps.Contains("gemma")) Start("gemma", name =>
+    {
+        var sw = Stopwatch.StartNew();
+        using var tr = Create(() => new LiteRTLmNativeTranslator(new LiteRTLmNativeOptions { ModelPath = a.Req("gemma"), Backend = a.Get("gemma-backend") ?? "gpu", MaxContextTokens = 2048, MaxTokens = 160 }));
+        double load = sw.Elapsed.TotalSeconds;
+        string[] en = ["The meeting starts at nine, so please bring the quarterly report with you.", "I think we should postpone the release until the tests are green.", "Could you send me the invoice by the end of the week?", "Yesterday the weather was terrible, but we still went for a walk in the park."];
+        string[] ru = ["Совещание начинается в девять, поэтому возьмите с собой квартальный отчёт.", "Я думаю, нам нужно отложить релиз, пока тесты не станут зелёными.", "Не могли бы вы прислать мне счёт до конца недели?", "Вчера погода была ужасная, но мы всё равно пошли гулять в парк."];
+        var lat = new List<double>(); var samples = new List<string>(); int empty = 0, rounds = 0, minRounds = int.Parse(a.Get("gemma-rounds") ?? "3");
+        ready.Signal(); go.Wait();
+        var wall = Stopwatch.StartNew();
+        while (rounds < minRounds || Volatile.Read(ref othersRunning) > 0)
+        {
+            for (int i = 0; i < en.Length; i++)
+                foreach (var (text, to, from) in new[] { (en[i], "ru", "en"), (ru[i], "en", "ru") })
+                {
+                    var t0 = Stopwatch.GetTimestamp();
+                    var r = tr.TranslateAsync(text, to, from).GetAwaiter().GetResult();
+                    lat.Add(Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
+                    if (string.IsNullOrWhiteSpace(r)) empty++; else if (samples.Count < 4 && rounds == 0) samples.Add($"{from}>{to}: {r.Trim()}");
+                }
+            rounds++;
+            if (rounds >= 200) break;
+        }
+        lat.Sort();
+        report[name] = $"gemma backend={a.Get("gemma-backend") ?? "gpu"} load={load:F1}s translations={lat.Count} empty={empty} latency ms p50={lat[lat.Count / 2]:F0} p95={lat[(int)(lat.Count * 0.95)]:F0} max={lat[^1]:F0} wall={wall.Elapsed.TotalSeconds:F1}s | {string.Join(" || ", samples)}";
+    });
+
     ready.Wait();
     Console.WriteLine("all components loaded; running");
     go.Set();
@@ -228,4 +316,10 @@ sealed class Args
     public string? Get(string k) => _d.GetValueOrDefault(k);
     public string Req(string k) => Get(k) ?? throw new ArgumentException($"--{k} required");
     public bool Has(string k) => _d.ContainsKey(k);
+}
+
+static class Sentences
+{
+    public static readonly string[] En = ["The meeting starts at nine, so please bring the quarterly report with you.", "I think we should postpone the release until the tests are green.", "Could you send me the invoice by the end of the week?", "Yesterday the weather was terrible, but we still went for a walk in the park.", "Our new speech recognizer reaches a word error rate below ten percent on this data."];
+    public static readonly string[] Ru = ["Совещание начинается в девять, поэтому возьмите с собой квартальный отчёт.", "Я думаю, нам нужно отложить релиз, пока тесты не станут зелёными.", "Не могли бы вы прислать мне счёт до конца недели?", "Вчера погода была ужасная, но мы всё равно пошли гулять в парк.", "Наш новый распознаватель речи достигает ошибки менее десяти процентов на этих данных."];
 }
