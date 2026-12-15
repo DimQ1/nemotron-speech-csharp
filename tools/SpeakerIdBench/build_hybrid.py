@@ -272,7 +272,7 @@ def build(variant: str, debug_outputs=False, stft=False):
                      initializer=fb.inits + cam_inits + tn_inits + f.inits)
     m = H.make_model(g, opset_imports=[H.make_opsetid("", OPSET)], producer_name="voicetype-hybrid", ir_version=8)
     H.set_model_props(m, {
-        "description": "3D-Speaker CAM++ zh-en advanced (Apache-2.0) + NVIDIA TitaNet-small (CC-BY-4.0) fused: concat(a, b)/sqrt(2) of the L2-normalised embeddings, L2-normalised",
+        "description": "MODIFIED combined work: 3D-Speaker CAM++ zh-en advanced (Apache-2.0) + NVIDIA TitaNet-small (NVIDIA NeMo, NeMo Toolkit license, Apache-2.0) fused: concat(a, b)/sqrt(2) of the L2-normalised embeddings, L2-normalised. Not endorsed by the original authors; see NOTICE.md next to this file",
         "variant": variant, "output_dim": "384", "sample_rate": "16000"})
     onnx.checker.check_model(m)
     return m
