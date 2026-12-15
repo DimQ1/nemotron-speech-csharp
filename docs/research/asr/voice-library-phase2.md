@@ -30,8 +30,8 @@ aim, **300 the hard ceiling** (design and tests for L <= 300). A recording has a
 | suggest | `T(L) - 0.055` | section 11.5 item 2 |
 | long probe | +0.015 at 5 s or more, linear from 0 at 3 s | section 11.5 item 1, **not evaluated** (the doc says so); a probe over 8 s is capped at 8 s because 10 s and longer probes were not measured (11.6) |
 | minimum speech | 3 s of the speaker's exclusive speech to be named, 2 s to be suggested | section 7 |
-| duplicate voice | centroid against centroid at or above **0.60** | section 7 / 5.5 |
-| same name, different voice | centroid against centroid below **0.45** | section 7, derived, not measured |
+| duplicate voice | centroid against centroid at or above **0.59** (centroids of 10 s and more; 0.54 for one clip) | section 12.8 (**was 0.60** in the first version of this document, section 7 / 5.5: see section 12.3 below) |
+| same name, different voice | centroid against centroid below **0.482** (= the measured 0.582 for enrolments of 10 s and more minus a 0.10 cross-session margin; 0.235 for one clip) | section 12.8 (**was 0.45**, derived, not measured: see section 12.3 below) |
 
 Margin rule: not built (maintainer: not needed). s-norm: not built. "Recent people first": **not built** (needs a recency notion the library does
 not keep; it would be one more tier behind the same rule).
@@ -92,10 +92,10 @@ recording time was considered and rejected: it would store biometric data for pe
 
 ## 5. Duplicate checks (`VoiceDuplicates`, `SpeakerNaming`)
 
-(a) the vector's centroid scores at least 0.60 against **another** person's centroid (pairs the user already called different are skipped): a dialog with
+(a) the vector's centroid scores at least 0.59 (0.60 in the first version, see section 12.3) against **another** person's centroid (pairs the user already called different are skipped): a dialog with
 *same person (merge)* / *different person* / cancel. Merge adds the vector to that person and the speaker in the recording takes the library name;
 "different person" creates the person and stores the answer (`notSame`), so the question is not asked again.
-(b) the name belongs to a library person whose centroid scores below 0.45 against the new vector: *same person, add this voice* / *different person,
+(b) the name belongs to a library person whose centroid scores below 0.482 (0.45 in the first version, see section 12.3) against the new vector: *same person, add this voice* / *different person,
 rename* (opens the rename dialog) / cancel. (a) and (b) can both apply.
 (c) inside **one recording** no two speakers carry the same name: the rename of a speaker (Speakers sheet row or the rename dialog), the merge into a
 library name and recognition all check the people of the layer being edited (`SpeakerNaming.FindConflict`; a person who exists only in an earlier run is
@@ -229,7 +229,7 @@ it stays the plan B if serialised sharing ever crashes on another GPU or driver.
 ## 11. Open, unmeasured, not done
 
 - **Real mouse click regression (fix d2b5518: Record and Stop after leaving Settings) was NOT run.** The console session was locked (`LogonUI` running, `quser` idle time over 9 minutes); UI Automation `Invoke` works in a locked session, but `SetCursorPos` + `mouse_event` reach nothing (the cursor moved, even `Open menu` did not react, with and without the Settings round trip). Needs a run at an unlocked desktop (`F:\nemotron-speech\phase2\uia\s6_clicks.ps1`, `UIA_SMALL=1`).
-- TitaNet thresholds are placeholders (`IsMeasured=false`, intercept 0.51 = CAM++ + 0.03 from spike section 7); section 12 of the spike (research/titanet-eval) had no results when this was written. The UI says so in Settings when TitaNet is selected. TitaNet in the real app was not run (no `titanet-*-onnx` folder in the app's model root; library-level parity and unit tests only).
+- ~~TitaNet thresholds are placeholders~~ replaced by the measured rules of spike sections 12.8 and 13.6 (see section 12 below; `IsMeasured` is true for all four models, the UI still says so only for a model nobody measured). TitaNet-small and -large in the real app were not run (no `titanet-*-onnx` folder in the app's model root); the hybrid was.
 - Cross-session / cross-device identification is still unmeasurable with Common Voice (spike 9): all accept rates are upper bounds. Probes longer than 8 s (the offline run uses up to 30 s of speech, capped at 8 s for the threshold) and the +0.015 long-probe bonus are **not evaluated**.
 - "Recent people first" tier, margin rule, s-norm: not built (as decided). Libraries above 300 people are not tested (the design ceiling); 300 people load and match in tests in well under a second.
 - No catalog entry or download for CAM++ or TitaNet (the models are discovered in `<models root>/diarization/`; copying a folder is enough); our own ONNX conversion and the HF publication of the CAM++ weights are open (spike section 2).
@@ -238,3 +238,85 @@ it stays the plan B if serialised sharing ever crashes on another GPU or driver.
 - A scored DER of the GPU diarizer; the MSIX worker; other GPU vendors (the Intel iGPU is refused by design).
 - Enrolment from a speaker with under 10 s of speech was verified by unit tests, not through the UI.
 - A "maybe X?" suggestion produced by the real recognition was verified by unit tests; the UIA run injected the suggestion into the manifest to test Yes and No (all three recognised speakers were above the accept threshold on the same-voice test file).
+
+## 12. The hybrid profile (CAM++ + TitaNet-small) and measured thresholds for every model
+
+Branch `feat/voice-hybrid-profile` (from master 0cb4c12 = voice library + spike sections 12 and 13). Inputs read, not re-measured: `speaker-identification-spike.md` sections 12 (TitaNet vs CAM++) and 13 (the hybrid),
+the model folder `F:\nemotron-speech\speaker-id\hybrid\campp-titanet-s-hybrid-onnx\` (`model.onnx` 57.6 MB, sha256 `a154b1d7...`, README, NOTICE.md, licences, `profile.json`, `speaker_model.json`, `reference/`).
+
+### 12.1 What was built
+
+| Piece | Where |
+|---|---|
+| `SpeakerFeatureKind.Waveform` (no C# front end: the graph takes `waveform` float32 `[1, N]`, 16 kHz, samples in [-1, 1]; both front ends are inside) | `SpeechLib.Diarization/Embedding/SpeakerEmbeddingModel.cs`; `speaker_model.json` `"features": "waveform"` (or `raw`) |
+| Profile `campp-titanet-s-hybrid` @ 1 (own vector space `campp-titanet-s-hybrid@1`, 384 dimensions; also found by the id the folder declares, `campplus-zh-en-adv+titanet-small-hybrid-v1`), `RecommendedProvider = cpu` | `SpeakerModelProfile.cs` (`SpeakerModelProfiles.Hybrid`) |
+| Discovery: folder `campp-titanet-s-hybrid-onnx` under `<models root>/diarization/`, the same locator as CAM++ and TitaNet (`FindAll` lists CAM++, the hybrid, TitaNet-large, TitaNet-small) | `SpeakerEmbeddingModelLocator.HybridFolderName`; a known folder implies its front end and size even without `speaker_model.json` |
+| Engine: the embedding is read **by name** (`embedding`, then `embs`, a single output whatever its name; several outputs without a known name are refused, never `Keys.First()`: TitaNet's first output is `logits`); **batch 1 only** (a list of windows is run one by one, `EmbedBatch` never feeds `[k, N]`) | `OnnxSpeakerEmbeddingEngine.OutputName`, `RunCore` |
+| Threshold rule per model, all `IsMeasured = true` (section 12.2); `TitaNetPlaceholder` is gone; `SpeakerThresholdRule.Unmeasured` remains for an unknown folder | `SpeakerThresholdRule` |
+| Settings: the model choice (Settings > History > Voices > Voice model) lists the hybrid when its folder exists, with one sentence under it (`Voices.Model.*.Note`, 16 languages): hybrid = "More accurate: names more speakers correctly than CAM++ in every test. Two models in one file (58 MB), about 2x the CPU of CAM++." **CAM++ stays the default**; the hybrid is chosen explicitly (`Voices.ModelId = campp-titanet-s-hybrid`); the maintainer decides when it becomes the default | `VoiceUi.ModelNote/ModelDetail`, `HistorySettingsPage` |
+| Compute: `RecommendedProvider = cpu`, so `auto` keeps the hybrid on the CPU (700 ms on WebGPU against 65 to 76 ms on the CPU, spike 13.5); an explicit `webgpu` still tries it through the guarded path | profile |
+| Switching models keeps the old vectors (each vector carries its space) and shows `Not usable with this model: N` and "Add again from History" (section 3) | unchanged, tested |
+
+### 12.2 Thresholds (3 s probes of exclusive speech; spike 12.8 and 13.6; accept `T(L) = a + b log10(max(L, 20))`)
+
+| model | a | b | suggest | T at L = 20 / 50 / 100 / 300 | duplicate voice, centroids of 10 s and more / one clip | same name, different voice: measured, 10 s and more / one clip |
+|---|---|---|---|---|---|---|
+| CAM++ (default) | 0.48 | 0.060 | T - 0.055 | 0.558 / 0.582 / 0.600 / 0.629 | 0.59 / 0.54 | 0.582 / 0.335 |
+| **CAM++ + TitaNet-small (hybrid)** | 0.455 | 0.062 | T - 0.050 | 0.536 / 0.560 / 0.579 / 0.609 | 0.57 / 0.50 | 0.575 / 0.379 |
+| TitaNet-small | 0.47 | 0.066 | T - 0.055 | 0.556 / 0.582 / 0.602 / 0.633 | 0.58 / 0.51 | 0.521 / 0.388 |
+| TitaNet-large | 0.45 | 0.065 | T - 0.055 | 0.535 / 0.560 / 0.580 / 0.611 | 0.56 / 0.48 | 0.498 / 0.293 |
+
+(Unit tests reproduce every cell: `Unit_HybridProfileTests`.) What these give on TEST people (spike 12.8): 3 s, L = 100, right names / strangers named, hybrid en 93.7 % / 0.21 %, ru with one enrolment clip 88.9 % / 1.20 %; CAM++ 90.4 % / 0.37 % and 83.9 % / 1.37 %;
+10 dB noise hybrid 73.4 / 65.2 % against CAM++ 73.5 / 59.5 %; the hybrid has more right names than CAM++ in all 48 cells of the study (+0.4 to +12.0 points, median +4.7). TitaNet-large is worse than CAM++ in 47 of 48 cells (spike 12.1). **Caveat for every number: Common Voice has one session per speaker,** so
+accept rates and the same-person scores are upper bounds; whether the hybrid's gain survives a change of room and microphone is unknown (spike 12.9).
+
+### 12.3 Reconciliation with the first version of this document (0.60 and 0.45)
+
+- **Duplicate voice: 0.60 became 0.59 (CAM++).** The first version took 0.60 from section 5.5 (15 s centroids: 100 % of same-person pairs caught, 0.00 % of different people flagged on 78 ru people, max different 0.595). Section 12.8 measured the threshold properly on the large library: the smallest 0.01 step that flags at most 0.1 % of different-person pairs on DEV is 0.59 (ru, centroid of 3 clips) and
+  0.54 for one clip; on TEST 99.0 % of duplicates are caught and 0.11 % of different people flagged. The study itself says "the old value stays valid"; the difference is one resolution step, and the measured value is used now. The app enrols from at least 10 s, so the long values apply; a centroid made from less speech (cannot happen through the UI, `PrepareEnrol` demands 10 s) would get the one-clip value
+  (`SpeakerThresholdRule.Duplicate(seconds)`, the shorter of the two centroids' speech decides).
+- **Same name, different voice: 0.45 became 0.482 (CAM++) for long enrolments, 0.235 for one clip.** 0.45 was "derived, not measured". Section 12.8 measured the first percentile of same-person scores for a 3 s probe against the enrolment: **0.582** (10 s and more; a correct assignment falls below it in 1.8 % of the cases, a random other person in 100 %) and **0.335** for one clip. The app does not use these numbers raw:
+  the study says "suggested for real use: minus 0.10" (same-session Common Voice scores are higher than real cross-session ones; with a 0.10 margin a wrong person still raises the question in 95 to 99 %, a correct assignment about 1 %, the real cross-session rate is unmeasured), so the question is asked below the measured value minus `SameNameMargin` = 0.10:
+  CAM++ 0.482 (close to the old 0.45: the old value was in the right place for a long enrolment), hybrid 0.475, TitaNet-small 0.421, TitaNet-large 0.398; one clip 0.235 / 0.279 / 0.288 / 0.193. Both the measured value and the margin are stored in the rule (`SameNameThreshold`, `SameNameMargin`, `SameName(seconds)`).
+- The live namer drops a held name after three rounds below the same-name question threshold for a long enrolment (0.482 for CAM++).
+- Accept, suggest, the 3 s / 2 s speech minimums and the +0.015 bonus for 5 s probes are unchanged for CAM++ (section 2); the other models use the same minimums and bonus (**the +0.015 is not evaluated for any model**).
+
+### 12.4 Parity of the C# embedder with the hybrid's reference
+
+`E2E_HybridEmbedderTests` (skipped without the model: `SPEECHLIB_HYBRID_MODEL` or `campp-titanet-s-hybrid-onnx` under `<models>/diarization`), six reference clips committed under `tests/.../Data/hybrid/` (1, 3, 3, 5, 5 s and a -20 dB clip) against `hybrid_expected.json`
+(the fused vector of the SEPARATE Python pipelines): **cosine 1.00000000 / 0.99999994 (3s_ru_0, worst), max absolute difference 1.7e-6 (1s_ru_0) to 5.3e-7**; the test demands cosine >= 0.99999 and 1e-4. Also tested: the output is read by name, `EmbedBatch` equals single runs, and the dot product of two outputs equals the mean of the two models' cosines (README claim) to 1e-4.
+No-model tests: the waveform engine on a hand-made two-output ONNX graph (`logits` first, `embedding` second: the unit vector must come from `embedding`; batch of 3 = 3 runs of batch 1).
+
+### 12.5 Live cost, CAM++ against the hybrid (phase 1 method)
+
+`SpeakerIdBench combined` (production embedder, `--embed-folder`, CPU, 1 thread), the 101.8 s Russian 4-speaker file, Parakeet INT4 + `StreamingDiarizer` (`ncpp_v3_streaming`, 4 threads, spinning off) + one 3 s window per second, audio at real-time pace, files only,
+the lock held, other processes' CPU about 0. Two repeats each (log `F:\nemotron-speech\phase3\live.log`):
+
+| | repeat 1 | repeat 2 |
+|---|---|---|
+| ASR + diarizer, cores of audio (process CPU) | 5.14 | 5.11 |
+| + CAM++: cores / embedder busy s per audio s / per embedding | 5.07 / 0.046 / 46.5 ms | 5.21 / 0.049 / 49.4 ms |
+| + **hybrid**: cores / embedder busy s per audio s / per embedding | 5.21 / **0.097** / **98.1 ms** | 5.17 / **0.102** / **102.6 ms** |
+
+The embedder alone costs **2.1 times** as much as CAM++ (0.046 to 0.049 against 0.097 to 0.102 busy seconds per audio second; 98 to 103 ms against 47 to 49 ms per 3 s window), as the study says (65 to 76 ms against 34 ms on an idle core). Nothing falls behind (end lag 0.0 s in every run).
+The whole-process figure (cores) differs by 0.0 to 0.14 between the configurations, **inside the run-to-run spread of the ASR** (5.07 to 5.21 with the same pipeline), so the hybrid's extra 0.05 s per audio second (about 0.05 core) cannot be separated from the noise at this level: report the embedder busy time, not the total.
+
+### 12.6 UI Automation of the real app with the hybrid
+
+Same setup as section 9 (DEBUG head, temporary wav-source patch **not committed and reverted**, sandbox data root `F:\nemotron-speech\phase2\sandbox`, hybrid folder **copied into the sandbox models root only**; Parakeet INT4, live labels, voices on, `Voices.ModelId = campp-titanet-s-hybrid`, compute cpu). Script `F:\nemotron-speech\phase2\uia\s8_hybrid.ps1`.
+
+| Step | Result |
+|---|---|
+| Recording 1 (`cv_en_01.wav`, 108 s) | `r1:live` + `r2:job` |
+| Name and remember | `Anna` (30 s), `Mark` (26.5 s), `Eve` (12 s) typed, **Remember this voice** for all three: `library.json` holds each with one vector of space `campp-titanet-s-hybrid@1`, 384 floats (2048 base64 characters) |
+| Recording 2 (the shuffled file, same voices) | **live headers `Mark` (from about 10 s), `Anna`, `Eve`**, unknown voices `Speaker 1` / `Speaker 3`; after Stop the three people are named by voice (`voiceAuto`) with their library links, the fourth is left alone |
+| Model switch | the picker lists `3D-Speaker CAM++ (zh-en)` and `CAM++ + TitaNet-small`; under the hybrid the line says `More accurate: ... about 2x the CPU of CAM++.`; choosing CAM++ shows `The default: small (28 MB) and fast.`, `People remembered: 0. Not usable with this model: 3.` and the hint to add them again, the voices sheet still lists Anna / Eve / Mark with their seconds; choosing the hybrid again restores `People remembered: 3.`; `settings.json` ModelId follows; the library file is unchanged (nothing deleted) |
+
+Not repeated: the duplicate dialogs, Forget and Delete all (model independent, section 9), no real mouse clicks (the console session was locked, section 11).
+
+### 12.7 Not verified here
+
+- Whether the hybrid beats CAM++ across sessions, rooms and microphones (Common Voice has one session per person), and the +0.015 bonus for 5 s probes (not evaluated for any model); the same-name margin of 0.10 is the study's suggestion, its real cross-session effect is unmeasured.
+- TitaNet-small and -large in the real app and in C# parity on the clips of the study (TitaNet-small and -large parity from the earlier phase only); the hybrid on WebGPU (measured by the study as about 10 times slower; not retried).
+- Resident memory of the hybrid session; phones; the hybrid on Android/iOS/macOS/Linux heads (only the Windows desktop head was run).
+- Attribution text of `NOTICE.md` (CAM++ Apache-2.0, TitaNet CC BY 4.0 / NeMo Apache-2.0) is not yet shown in an about screen; the model is not in the app catalog or downloadable (copy the folder into `<models root>/diarization/`); nothing was uploaded to Hugging Face.

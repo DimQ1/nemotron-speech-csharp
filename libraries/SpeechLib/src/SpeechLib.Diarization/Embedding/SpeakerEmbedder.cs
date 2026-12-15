@@ -55,6 +55,7 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
     private readonly string _modelPath;
     private readonly int _threads;
     private readonly bool _channelsFirst;
+    private readonly bool _waveform;
     private readonly IGuardedWebGpu _gpu;
     private readonly bool _quiet;
     private WebGpuUse? _use;
@@ -72,6 +73,7 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
         _modelPath = modelPath;
         _threads = Math.Max(1, threads);
         _channelsFirst = features == SpeakerFeatureKind.NemoMel;
+        _waveform = features == SpeakerFeatureKind.Waveform;
         _gpu = gpu ?? PluginGuardedWebGpu.Instance;
         _quiet = quietFallback;
 
@@ -152,7 +154,24 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
         var names = _session.InputMetadata.Keys.ToList();
         _input = names[0];
         _lengthInput = _channelsFirst && names.Count > 1 ? names[1] : null;
-        _output = _channelsFirst && _session.OutputMetadata.ContainsKey("embs") ? "embs" : _session.OutputMetadata.Keys.First();
+        _output = OutputName(_session.OutputMetadata.Keys);
+    }
+
+    /// <summary>
+    /// The embedding output BY NAME: <c>embedding</c> (the hybrid, CAM++ exports), then <c>embs</c> (TitaNet: its FIRST output is <c>logits</c>, the classifier head).
+    /// A graph with neither name and several outputs is refused; a single output is the embedding whatever it is called.
+    /// </summary>
+    internal static string OutputName(IEnumerable<string> outputs)
+    {
+        var names = outputs.ToList();
+        if (names.Contains("embedding"))
+            return "embedding";
+        if (names.Contains("embs"))
+            return "embs";
+        if (names.Count == 1)
+            return names[0];
+        throw new DiarizationModelException(
+            $"The speaker-embedding graph has outputs [{string.Join(", ", names)}] and none is called 'embedding' or 'embs'.");
     }
 
     private void GiveUpWebGpu(string reason)
@@ -168,6 +187,14 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
 
     private float[][] RunCore(IReadOnlyList<float[]> features, int frames)
     {
+        if (_waveform && features.Count > 1)
+        {
+            // The waveform graph is batch 1 only (its front ends are per utterance): one run per window.
+            var each = new float[features.Count][];
+            for (int i = 0; i < each.Length; i++)
+                each[i] = RunCore([features[i]], frames)[0];
+            return each;
+        }
         try
         {
             var result = Provider.Effective == "webgpu" ? _gpu.Schedule(() => RunOnce(features, frames)) : RunOnce(features, frames);
@@ -187,9 +214,9 @@ internal sealed class OnnxSpeakerEmbeddingEngine : ISpeakerEmbeddingEngine
 
     private float[][] RunOnce(IReadOnlyList<float[]> features, int frames)
     {
-        int batch = features.Count, perItem = KaldiFbank.Bins * frames;
+        int batch = features.Count, perItem = _waveform ? frames : KaldiFbank.Bins * frames;
         // Allocated by ONNX Runtime, not a tensor over the managed array (the spike saw access violations with a moved array).
-        long[] shape = _channelsFirst ? [batch, KaldiFbank.Bins, frames] : [batch, frames, KaldiFbank.Bins];
+        long[] shape = _waveform ? [batch, frames] : _channelsFirst ? [batch, KaldiFbank.Bins, frames] : [batch, frames, KaldiFbank.Bins];
         using var x = OrtValue.CreateAllocatedTensorValue(OrtAllocator.DefaultInstance, TensorElementType.Float, shape);
         var dst = x.GetTensorMutableDataAsSpan<float>();
         for (int i = 0; i < batch; i++)
@@ -240,8 +267,8 @@ public sealed class SpeakerEmbedderOptions
     /// Execution provider: <c>cpu</c> (default) or <c>webgpu</c> (also <c>webgpu:hp</c>). WebGPU is used only on a discrete graphics card,
     /// when no earlier process died on it, when the ASR encoder did not ask for it in this process (it keeps priority) and when the
     /// session can be created; in every other case the model runs on the CPU and <see cref="SpeakerEmbedder.Provider"/> says why.
-    /// <c>auto</c> asks for what the model's profile recommends (<see cref="SpeakerModelProfile.RecommendedProvider"/>: the CPU for CAM++ and
-    /// TitaNet-small, WebGPU for TitaNet-large) and falls back to the CPU without a warning. Anything else is the CPU.
+    /// <c>auto</c> asks for what the model's profile recommends (<see cref="SpeakerModelProfile.RecommendedProvider"/>: the CPU for CAM++, the
+    /// hybrid and TitaNet-small, WebGPU for TitaNet-large) and falls back to the CPU without a warning. Anything else is the CPU.
     /// See <c>docs/research/asr/voice-library-phase2-embedder.md</c> for the measured benefit.
     /// </summary>
     public string? ExecutionProvider { get; set; }
@@ -261,6 +288,7 @@ public sealed class SpeakerEmbedder : IDisposable
     private readonly ISpeakerEmbeddingEngine _engine;
     private readonly KaldiFbank? _fbank;
     private readonly NemoMelFrontEnd? _nemo;
+    private readonly bool _waveform;
     private readonly object _gate = new();
     private bool _disposed;
 
@@ -268,7 +296,9 @@ public sealed class SpeakerEmbedder : IDisposable
     {
         Descriptor = descriptor;
         _engine = engine;
-        if (descriptor.Features == SpeakerFeatureKind.NemoMel)
+        if (descriptor.Features == SpeakerFeatureKind.Waveform)
+            _waveform = true;   // no front end here: the graph computes its features from the raw waveform
+        else if (descriptor.Features == SpeakerFeatureKind.NemoMel)
             _nemo = new NemoMelFrontEnd();
         else
             _fbank = descriptor.Features == SpeakerFeatureKind.WeSpeaker
@@ -348,7 +378,7 @@ public sealed class SpeakerEmbedder : IDisposable
 
     /// <summary>
     /// The features of <paramref name="samples16k"/> as the graph takes them: row-major <c>frames x 80</c> for the Kaldi front ends,
-    /// channels-first <c>80 x frames</c> for TitaNet. Exposed for parity tests.
+    /// channels-first <c>80 x frames</c> for TitaNet, the waveform itself for the hybrid. Exposed for parity tests.
     /// </summary>
     public float[] Features(ReadOnlySpan<float> samples16k)
     {
@@ -372,6 +402,11 @@ public sealed class SpeakerEmbedder : IDisposable
 
     private float[] Compute(ReadOnlySpan<float> samples, out int frames)
     {
+        if (_waveform)
+        {
+            frames = samples.Length;   // for the waveform graph "frames" is the number of samples
+            return samples.ToArray();
+        }
         if (_nemo is not null)
             return _nemo.Compute(samples, out frames);
         var feats = _fbank!.Compute(samples);

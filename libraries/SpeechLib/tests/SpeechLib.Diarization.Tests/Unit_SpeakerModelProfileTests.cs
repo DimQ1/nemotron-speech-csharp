@@ -51,7 +51,7 @@ public sealed class Unit_SpeakerModelProfileTests : IDisposable
         Assert.Same(SpeakerModelProfiles.CamPlus, SpeakerModelProfiles.Default);
         Assert.Equal(SpeakerModelProfiles.All.Count, SpeakerModelProfiles.All.Select(p => p.Space).Distinct().Count());
         Assert.True(SpeakerModelProfiles.CamPlus.Thresholds.IsMeasured);
-        Assert.False(SpeakerModelProfiles.TitaNetLarge.Thresholds.IsMeasured);
+        Assert.True(SpeakerModelProfiles.TitaNetLarge.Thresholds.IsMeasured);
     }
 
     [Fact]

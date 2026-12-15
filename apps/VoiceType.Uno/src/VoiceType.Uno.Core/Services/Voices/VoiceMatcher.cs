@@ -118,7 +118,10 @@ public static class VoiceDuplicates
     /// the space (except pairs the user already called different); (b) against the person who already has this name, when they have
     /// vectors in the space. Both may apply. Nothing is merged or refused here: the caller asks the user.
     /// </summary>
-    public static IReadOnlyList<VoiceIssue> Check(VoiceLibrary library, SpeakerModelProfile profile, string name, float[] centroid)
+    /// <param name="seconds">Speech the new centroid was made from: from <see cref="SpeakerThresholdRule.LongEnrolmentSeconds"/> on the long-enrolment thresholds
+    /// apply (the app enrols from at least 10 s), a shorter one gets the lower one-clip thresholds; the library person's own speech counts too (the shorter of the two).</param>
+    public static IReadOnlyList<VoiceIssue> Check(
+        VoiceLibrary library, SpeakerModelProfile profile, string name, float[] centroid, double seconds = SpeakerThresholdRule.LongEnrolmentSeconds)
     {
         var rule = profile.Thresholds;
         var issues = new List<VoiceIssue>();
@@ -134,7 +137,7 @@ public static class VoiceDuplicates
             if (VoiceLibrary.CentroidOf(person, profile.Space) is not { } c)
                 continue;
             var s = VoiceMath.Cosine(centroid, c);
-            if (s >= rule.DuplicateThreshold && (duplicate is null || s > duplicate.Score))
+            if (s >= rule.Duplicate(Math.Min(seconds, VoiceLibrary.SecondsOf(person, profile.Space))) && (duplicate is null || s > duplicate.Score))
                 duplicate = new VoiceIssue(VoiceIssueKind.SameVoiceOtherName, person, s);
         }
         if (duplicate is not null)
@@ -143,7 +146,7 @@ public static class VoiceDuplicates
         if (named is not null && VoiceLibrary.CentroidOf(named, profile.Space) is { } own)
         {
             var s = VoiceMath.Cosine(centroid, own);
-            if (s < rule.SameNameThreshold)
+            if (s < rule.SameName(Math.Min(seconds, VoiceLibrary.SecondsOf(named, profile.Space))))
                 issues.Add(new VoiceIssue(VoiceIssueKind.SameNameDifferentVoice, named, s));
         }
         return issues;
@@ -161,7 +164,8 @@ public static class VoiceDuplicates
             for (var b = a + 1; b < people.Count; b++)
             {
                 var s = VoiceMath.Cosine(people[a].Centroid!, people[b].Centroid!);
-                if (s >= profile.Thresholds.DuplicateThreshold && !library.IsNotSame(people[a].Person.Id, people[b].Person.Id))
+                var seconds = Math.Min(VoiceLibrary.SecondsOf(people[a].Person, profile.Space), VoiceLibrary.SecondsOf(people[b].Person, profile.Space));
+                if (s >= profile.Thresholds.Duplicate(seconds) && !library.IsNotSame(people[a].Person.Id, people[b].Person.Id))
                     pairs.Add((people[a].Person, people[b].Person, s));
             }
         }

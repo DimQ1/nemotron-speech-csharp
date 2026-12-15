@@ -11,6 +11,11 @@ public enum SpeakerFeatureKind
     WeSpeaker,
     /// <summary>NVIDIA NeMo log-mel (TitaNet): 80 slaney mel bins, centred STFT, per-feature normalisation; the graph takes <c>[1, 80, T]</c> and a length.</summary>
     NemoMel,
+    /// <summary>
+    /// No front end in C#: the graph takes the raw 16 kHz mono waveform <c>[1, N]</c> as float in [-1, 1] and computes its features inside (the CAM++ + TitaNet-small
+    /// hybrid). Batch 1 only: windows are never batched. The embedding is read from the output named <c>embedding</c>.
+    /// </summary>
+    Waveform,
 }
 
 /// <summary>A validated speaker-embedding model folder.</summary>
@@ -24,7 +29,9 @@ public sealed record SpeakerEmbeddingModelDescriptor(
     string Folder, string ModelPath, string ModelId, int Dimension, SpeakerFeatureKind Features, long Bytes)
 {
     /// <summary>The known model this folder is (id, front end and thresholds); an unknown folder gets a placeholder profile.</summary>
-    public SpeakerModelProfile Profile => SpeakerModelProfiles.Resolve(ModelId, Features, Dimension);
+    public SpeakerModelProfile Profile =>
+        SpeakerModelProfiles.ByFolder(Path.GetFileName(Folder.TrimEnd('/', '\\')))
+        ?? SpeakerModelProfiles.Resolve(ModelId, Features, Dimension);
 
     /// <summary>The vector space of this model (<see cref="SpeakerModelProfile.Space"/>): vectors of different spaces are never compared.</summary>
     public string Space => Profile.Space;
@@ -32,7 +39,7 @@ public sealed record SpeakerEmbeddingModelDescriptor(
 
 /// <summary>
 /// Finds and validates a speaker-embedding model folder: <c>model.onnx</c> plus an optional <c>speaker_model.json</c>
-/// (<c>{ "id": "...", "dim": 192, "features": "3dspeaker" | "wespeaker" | "nemo" }</c>). Without the JSON the folder is taken as the
+/// (<c>{ "id": "...", "dim": 192, "features": "3dspeaker" | "wespeaker" | "nemo" | "waveform" }</c>). Without the JSON the folder is taken as the
 /// 3D-Speaker CAM++ zh-en advanced export (the model chosen for the voice library): id = folder name, 192 dimensions.
 /// </summary>
 public static class SpeakerEmbeddingModelLocator
@@ -45,6 +52,9 @@ public static class SpeakerEmbeddingModelLocator
 
     /// <summary>Folder name of the NVIDIA TitaNet-small export.</summary>
     public const string TitaNetSmallFolderName = "titanet-small-onnx";
+
+    /// <summary>Folder name of the CAM++ + TitaNet-small hybrid (one ONNX file with both front ends inside).</summary>
+    public const string HybridFolderName = "campp-titanet-s-hybrid-onnx";
 
     /// <summary>The ONNX file of a folder.</summary>
     public const string ModelFile = "model.onnx";
@@ -121,6 +131,7 @@ public static class SpeakerEmbeddingModelLocator
                     {
                         "wespeaker" => SpeakerFeatureKind.WeSpeaker,
                         "nemo" or "nemomel" => SpeakerFeatureKind.NemoMel,
+                        "waveform" or "raw" => SpeakerFeatureKind.Waveform,
                         "3dspeaker" or null => SpeakerFeatureKind.ThreeDSpeaker,
                         var other => throw new JsonException($"unknown features '{other}'"),
                     };

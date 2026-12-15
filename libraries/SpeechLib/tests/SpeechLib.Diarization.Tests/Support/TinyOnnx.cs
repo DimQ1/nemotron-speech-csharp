@@ -20,6 +20,23 @@ internal static class TinyOnnx
         return Cat(Varint(1, 8), Msg(7, graph), Msg(8, Varint(2, 13)));
     }
 
+    /// <summary>
+    /// A "hybrid-like" graph: <c>waveform[N, T]</c> in, TWO outputs in this order: <c>logits[N, 1] = ReduceMax</c> (the classifier head that TitaNet exposes first)
+    /// and <c>embedding[N, 1] = ReduceMin</c>. A reader that takes the first output gets the wrong number.
+    /// </summary>
+    public static byte[] WaveformTwoOutputs()
+    {
+        var max = Cat(Str(1, "waveform"), Str(2, "logits"), Str(3, "max"), Str(4, "ReduceMax"),
+            Msg(5, Cat(Str(1, "axes"), Varint(20, 7), Varint(8, 1))));
+        var min = Cat(Str(1, "waveform"), Str(2, "embedding"), Str(3, "min"), Str(4, "ReduceMin"),
+            Msg(5, Cat(Str(1, "axes"), Varint(20, 7), Varint(8, 1))));
+        var graph = Cat(Msg(1, max), Msg(1, min), Str(2, "tinywave"),
+            Msg(11, ValueInfo("waveform", [("N", -1), ("T", -1)])),
+            Msg(12, ValueInfo("logits", [("N", -1), (null, 1)])),
+            Msg(12, ValueInfo("embedding", [("N", -1), (null, 1)])));
+        return Cat(Varint(1, 8), Msg(7, graph), Msg(8, Varint(2, 13)));
+    }
+
     private static byte[] ValueInfo(string name, (string? Param, long Value)[] dims)
     {
         var shape = Cat(dims.Select(d => Msg(1, d.Param is null ? Varint(1, d.Value) : Str(2, d.Param))).ToArray());

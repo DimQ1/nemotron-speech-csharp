@@ -194,7 +194,7 @@ public sealed class VoiceDuplicatesTests
     [Fact]
     public void Check_ShouldAcceptTheSameNameWithASimilarVoice()
     {
-        Assert.Empty(VoiceDuplicates.Check(Library(), Profile, "Anna", VoiceFakes.AtCosine(0, 0.5)));   // above 0.45
+        Assert.Empty(VoiceDuplicates.Check(Library(), Profile, "Anna", VoiceFakes.AtCosine(0, 0.5)));   // above 0.482 (0.582 measured minus the 0.10 margin)
         Assert.Empty(VoiceDuplicates.Check(Library(), Profile, "Anna", VoiceFakes.AtCosine(0, 0.95)));
     }
 

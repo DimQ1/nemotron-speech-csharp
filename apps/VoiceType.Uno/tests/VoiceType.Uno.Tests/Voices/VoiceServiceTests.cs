@@ -391,7 +391,7 @@ public sealed class VoiceServiceTests : IDisposable
     public void Status_ShouldSayWhenThresholdsAreUnmeasuredOrTheModelIsMissing()
     {
         _embedders.Profile = new SpeakerModelProfile("t", 1, "t", "t", 16, SpeechLib.Diarization.SpeakerFeatureKind.NemoMel,
-            SpeechLib.Diarization.SpeakerThresholdRule.TitaNetPlaceholder);
+            SpeechLib.Diarization.SpeakerThresholdRule.Unmeasured);
         Assert.False(_service.Status.ThresholdsMeasured);
         _embedders.Profile = null;
         Assert.True(_service.Status.ModelMissing);
