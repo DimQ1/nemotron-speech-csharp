@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Закрити",
+  "Notices.Field.Author": "Автор: {0}",
+  "Notices.Field.Changes": "Зміни: {0}",
+  "Notices.Field.Licence": "Ліцензія: {0}",
+  "Notices.Field.LicenceLink": "Текст ліцензії: {0}",
+  "Notices.Field.Source": "Джерело: {0}",
+  "Notices.Field.Unchanged": "Зміни: немає, файл використовується в опублікованому вигляді.",
+  "Notices.Intro": "VoiceType може завантажувати й запускати наведені нижче моделі. Вони належать своїм авторам і використовуються на умовах зазначених ліцензій. Самі тексти ліцензій подано англійською.",
+  "Notices.Link": "Ліцензії та автори",
+  "Notices.Link.Detail": "Автори та ліцензії моделей, які застосунок може завантажувати й запускати.",
+  "Notices.ModelNotice.Hide": "Сховати це сповіщення",
+  "Notices.ModelNotice.Show": "Показати сповіщення, що надійшло разом із моделлю",
+  "Notices.Section.Exports": "Звідки взято голосові моделі",
+  "Notices.Section.Other": "Моделі розпізнавання мовлення та визначення мовців",
+  "Notices.Section.Voice": "Голосові моделі",
+  "Notices.Status.Installed": "Встановлено на цьому пристрої",
+  "Notices.Status.NotInstalled": "Не завантажено",
+  "Notices.Title": "Ліцензії та сповіщення про сторонні компоненти"
+}

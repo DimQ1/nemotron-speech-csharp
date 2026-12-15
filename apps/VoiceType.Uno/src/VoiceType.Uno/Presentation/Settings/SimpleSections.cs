@@ -118,6 +118,10 @@ internal sealed class GeneralSection : SettingsSectionView
         stack.Children.Add(SettingsRows.SectionHeader(Loc.T("Settings.General.ResetHeader")));
         stack.Children.Add(SettingsRows.Card(
             SettingsRows.LinkRow(SettingsRows.Icon(Symbol.Refresh), Loc.T("Settings.General.Reset.Title"), SettingsText.ResetSubtitle, () => _ = ResetAsync())));
+        // About: the licences and credits of the models the app can download and run.
+        stack.Children.Add(SettingsRows.Card(
+            SettingsRows.LinkRow(SettingsRows.Icon(Symbol.Library), Loc.T("Notices.Title"), Loc.T("Notices.Link.Detail"),
+                () => _ = NoticesDialog.ShowAsync(Ctx.XamlRoot))));
         stack.Children.Add(SettingsRows.Note(Loc.F("Settings.General.VersionNote", AppVersion())));
         return stack;
     }

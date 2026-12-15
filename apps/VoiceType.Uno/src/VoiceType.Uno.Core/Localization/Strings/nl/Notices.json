@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Sluiten",
+  "Notices.Field.Author": "Maker: {0}",
+  "Notices.Field.Changes": "Wijzigingen: {0}",
+  "Notices.Field.Licence": "Licentie: {0}",
+  "Notices.Field.LicenceLink": "Licentietekst: {0}",
+  "Notices.Field.Source": "Bron: {0}",
+  "Notices.Field.Unchanged": "Wijzigingen: geen, het bestand wordt gebruikt zoals gepubliceerd.",
+  "Notices.Intro": "VoiceType kan de onderstaande modellen downloaden en uitvoeren. Ze behoren toe aan hun makers en worden gebruikt onder de getoonde licenties. De licentieteksten zelf zijn in het Engels.",
+  "Notices.Link": "Licenties en makers",
+  "Notices.Link.Detail": "Makers en licenties van de modellen die de app kan downloaden en uitvoeren.",
+  "Notices.ModelNotice.Hide": "Verberg die vermelding",
+  "Notices.ModelNotice.Show": "Toon de vermelding die bij het model hoort",
+  "Notices.Section.Exports": "Waar de stemmodellen vandaan komen",
+  "Notices.Section.Other": "Modellen voor spraakherkenning en sprekerdetectie",
+  "Notices.Section.Voice": "Stemmodellen",
+  "Notices.Status.Installed": "Geïnstalleerd op dit apparaat",
+  "Notices.Status.NotInstalled": "Niet gedownload",
+  "Notices.Title": "Licenties en vermeldingen van derden"
+}

@@ -121,6 +121,16 @@ public partial class App : Application
         }
     }
 
+    /// <summary>The Hugging Face address; a DEBUG build can point it at a local test server (<c>VOICETYPE_HF_BASE_URL</c>), a release build never does.</summary>
+    private static string HubBaseUrl()
+    {
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("VOICETYPE_HF_BASE_URL") is { Length: > 0 } url)
+            return url;
+#endif
+        return "https://huggingface.co";
+    }
+
     private static void PrepareModelStorage()
     {
         try
@@ -188,7 +198,7 @@ public partial class App : Application
                     {
                         IHubTransport transport = WindowsCurlHubTransport.TryCreate()
                             ?? (IHubTransport)new HttpHubTransport(HuggingFaceClient.CreateDefaultHttpClient());
-                        return new ModelDownloadManager(new HuggingFaceClient(transport));
+                        return new ModelDownloadManager(new HuggingFaceClient(transport, HubBaseUrl()));
                     });
 #if VOICE_TYPE_WINDOWS
                     services.AddSingleton<SpeechLib.IAudioSourceFactory, SpeechLib.Audio.NAudio3AudioSourceFactory>();
@@ -327,6 +337,19 @@ public partial class App : Application
                         sp.GetRequiredService<ModelDownloadManager>(),
                         sp.GetRequiredService<SettingsStore>(),
                         OperatingSystem.IsAndroid()));
+                    // Voice models (CAM++, the hybrid): download, check, install, delete over the same queue.
+                    services.AddSingleton<VoiceType.Uno.Voices.IVoiceModelService>(sp => VoiceType.Uno.Voices.VoiceModelService.ForSettings(
+                        sp.GetRequiredService<ModelDownloadManager>(),
+                        sp.GetRequiredService<SettingsStore>(),
+                        sp.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(),
+                        OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
+                    // The small speaker models (diarizer INT8, CAM++, on a desktop the hybrid) arrive on their own in the background:
+                    // no question, quiet retries, and a model the user deleted by hand stays deleted.
+                    services.AddSingleton(sp => SpeakerModelAutoDownloader.ForServices(
+                        sp.GetRequiredService<IDiarizationModelService>(),
+                        sp.GetRequiredService<VoiceType.Uno.Voices.IVoiceModelService>(),
+                        new SettingsSpeakerModelChoices(sp.GetRequiredService<SettingsStore>()),
+                        OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
 
 #if DEBUG
                     // [llm-ui] Debug stand-in with simulated downloads; keep this LAST so a real ILlmModelService wins.
@@ -379,6 +402,7 @@ public partial class App : Application
                 activity.Report(mainViewModel.IsRecording);
         };
         Host.Services.GetRequiredService<JobRunner>().Start();
+        Host.Services.GetRequiredService<SpeakerModelAutoDownloader>().Start();
         if (UpdateService.IsSupported)
             _ = mainViewModel.CheckForUpdatesOnStartAsync(Host.Services.GetRequiredService<UpdateService>());
 

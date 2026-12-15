@@ -253,5 +253,9 @@
   "Models.Storage.MoveButton": "Beim Neustart verschieben",
   "Models.Storage.KeepButton": "Alten Speicherort behalten",
   "Models.Storage.CancelButton": "Abbrechen",
-  "Models.Storage.PendingMoveNote": "Die Modelle werden beim Neustart der App nach {0} verschoben."
+  "Models.Storage.PendingMoveNote": "Die Modelle werden beim Neustart der App nach {0} verschoben.",
+  "Models.Downloads.VoiceModelJob": "Stimmmodell: {0}",
+  "Models.Voices.Header": "Stimmmodelle",
+  "Models.Voices.Intro": "Diese Modelle erkennen Personen an ihrer Stimme (Einstellungen > Verlauf > Stimmen). Eines genügt; CAM++ ist die Vorgabe.",
+  "Models.Voices.Status.Active": "Für Stimmen in Verwendung"
 }

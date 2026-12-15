@@ -38,11 +38,17 @@ public sealed partial class ModelsPage : Page
         }
         if (App.Services.GetService<IDiarizationModelService>() is { } diarization)
             SpeakerModels = new SpeakerModelsViewModel(diarization, dispatcher);
+        if (App.Services.GetService<VoiceType.Uno.Voices.IVoiceModelService>() is { } voices)
+            VoiceModels = new VoiceModelsViewModel(voices, dispatcher);
         Downloads = new DownloadsViewModel(downloads, dispatcher);
         TranslationModel.PropertyChanged += OnTranslationPropertyChanged;
 
         InitializeComponent();
         SpeakerCards.ItemsSource = SpeakerModels?.Cards;
+        VoiceCards.ItemsSource = VoiceModels?.Cards;
+        VoicesSection.Visibility = VoiceModels is null ? Visibility.Collapsed : Visibility.Visible;
+        if (VoiceModels is not null)
+            VoiceModels.PropertyChanged += OnVoiceModelsPropertyChanged;
         if (SpeakerModels is not null)
             SpeakerModels.PropertyChanged += OnSpeakerModelsPropertyChanged;
 
@@ -65,6 +71,9 @@ public sealed partial class ModelsPage : Page
     /// <summary>Speakers tab: the speaker-detection model cards, or null when the service is not registered.</summary>
     public SpeakerModelsViewModel? SpeakerModels { get; }
 
+    /// <summary>Speakers tab: the voice-model cards, or null when the service is not registered.</summary>
+    public VoiceModelsViewModel? VoiceModels { get; }
+
     private void OnJobFinished(DownloadJob job) =>
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -84,6 +93,7 @@ public sealed partial class ModelsPage : Page
         TranslationModel.Refresh();
         LlmModels?.Refresh();
         SpeakerModels?.Refresh();
+        VoiceModels?.Refresh();
     }
 
     public string LlmSharedNote => LlmUiText.SharedModelNote;
@@ -116,6 +126,9 @@ public sealed partial class ModelsPage : Page
         if (SpeakerModels is not null)
             SpeakerModels.PropertyChanged -= OnSpeakerModelsPropertyChanged;
         SpeakerModels?.Detach();
+        if (VoiceModels is not null)
+            VoiceModels.PropertyChanged -= OnVoiceModelsPropertyChanged;
+        VoiceModels?.Detach();
         Models.Detach();
         TranslationModel.Detach();
         Downloads.Detach();
@@ -259,6 +272,7 @@ public sealed partial class ModelsPage : Page
     /// <summary>Speakers tab: install status, the INT8 / FP32 cards (download, cancel, use, delete), licence, where the files live.</summary>
     private void UpdateSpeakersPane()
     {
+        VoiceModels?.Refresh();
         SpeakersIntro.Text = SpeakersModelsUi.Intro;
         SpeakersFacts.Text = SpeakersModelsUi.Facts;
         SpeakersLicence.Text = Loc.F("Models.Speakers.LicenceLine", SpeakersModelsUi.Licence);
@@ -334,6 +348,52 @@ public sealed partial class ModelsPage : Page
     }
 
     private void SpeakersDismissError_Click(object sender, RoutedEventArgs e) => SpeakerModels?.ClearError();
+
+    // ── Voice model cards ─────────────────────────────────────────────────
+
+    private async void VoicePrimary_Click(object sender, RoutedEventArgs e)
+    {
+        if (VoiceModels is not null && (sender as FrameworkElement)?.DataContext is VoiceModelCardViewModel card)
+            await VoiceModels.RunPrimaryAsync(card);
+    }
+
+    /// <summary>"⋯": Delete (confirmed), only for an installed model.</summary>
+    private void VoiceMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (VoiceModels is null || (sender as FrameworkElement)?.DataContext is not VoiceModelCardViewModel card || sender is not FrameworkElement anchor)
+            return;
+
+        var menu = new MenuFlyout();
+        var delete = new MenuFlyoutItem { Text = Loc.T("Models.Menu.Delete"), Icon = new SymbolIcon(Symbol.Delete) };
+        delete.Click += async (_, _) =>
+        {
+            if (await ConfirmDeleteAsync(card.Title, Loc.F("Voices.Model.Delete.Body", DownloadProgressFormatter.FormatBytes(card.Model.SizeBytes))))
+            {
+                VoiceModels.Delete(card);
+                Models.Refresh();
+                _ = StorageBlock.RefreshAsync();
+            }
+        };
+        menu.Items.Add(delete);
+        menu.ShowAt(anchor);
+    }
+
+    private void VoicesDismissError_Click(object sender, RoutedEventArgs e) => VoiceModels?.ClearError();
+
+    private async void VoiceLicences_Click(object sender, RoutedEventArgs e) => await NoticesDialog.ShowAsync(XamlRoot);
+
+    private void OnVoiceModelsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (VoiceModels is null)
+            return;
+        switch (e.PropertyName)
+        {
+            case nameof(VoiceModelsViewModel.ErrorText): VoicesErrorText.Text = VoiceModels.ErrorText; break;
+            case nameof(VoiceModelsViewModel.HasError):
+                VoicesErrorBanner.Visibility = VoiceModels.HasError ? Visibility.Visible : Visibility.Collapsed;
+                break;
+        }
+    }
 
     private static SpeakerModelCardViewModel? SpeakerCardOf(object sender)
         => (sender as FrameworkElement)?.DataContext as SpeakerModelCardViewModel;

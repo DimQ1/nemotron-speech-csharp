@@ -244,5 +244,9 @@
   "Models.Storage.MoveButton": "重启时移动",
   "Models.Storage.KeepButton": "保留原位置",
   "Models.Storage.CancelButton": "取消",
-  "Models.Storage.PendingMoveNote": "模型将在应用重启时移动到 {0}。"
+  "Models.Storage.PendingMoveNote": "模型将在应用重启时移动到 {0}。",
+  "Models.Downloads.VoiceModelJob": "声音模型：{0}",
+  "Models.Voices.Header": "声音模型",
+  "Models.Voices.Intro": "这些模型通过声音识别人物（设置 > 历史记录 > 声音）。一个就够了；默认是 CAM++。",
+  "Models.Voices.Status.Active": "用于声音识别"
 }

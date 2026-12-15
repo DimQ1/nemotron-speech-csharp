@@ -244,5 +244,9 @@
   "Models.Storage.MoveButton": "다시 시작할 때 이동",
   "Models.Storage.KeepButton": "기존 위치 유지",
   "Models.Storage.CancelButton": "취소",
-  "Models.Storage.PendingMoveNote": "앱을 다시 시작할 때 모델이 {0}(으)로 이동합니다."
+  "Models.Storage.PendingMoveNote": "앱을 다시 시작할 때 모델이 {0}(으)로 이동합니다.",
+  "Models.Downloads.VoiceModelJob": "음성 모델: {0}",
+  "Models.Voices.Header": "음성 모델",
+  "Models.Voices.Intro": "이 모델은 목소리로 사람을 알아봅니다(설정 > 기록 > 목소리). 하나면 충분하며 기본값은 CAM++입니다.",
+  "Models.Voices.Status.Active": "목소리에 사용 중"
 }

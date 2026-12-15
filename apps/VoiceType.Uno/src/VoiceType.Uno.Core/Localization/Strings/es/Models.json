@@ -253,5 +253,9 @@
   "Models.Storage.MoveButton": "Mover al reiniciar",
   "Models.Storage.KeepButton": "Mantener la ubicación anterior",
   "Models.Storage.CancelButton": "Cancelar",
-  "Models.Storage.PendingMoveNote": "Los modelos se moverán a {0} cuando se reinicie la aplicación."
+  "Models.Storage.PendingMoveNote": "Los modelos se moverán a {0} cuando se reinicie la aplicación.",
+  "Models.Downloads.VoiceModelJob": "Modelo de voz: {0}",
+  "Models.Voices.Header": "Modelos de voz",
+  "Models.Voices.Intro": "Estos modelos reconocen a las personas por su voz (Ajustes > Historial > Voces). Basta con uno; CAM++ es el predeterminado.",
+  "Models.Voices.Status.Active": "En uso para las voces"
 }

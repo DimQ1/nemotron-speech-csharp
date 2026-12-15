@@ -464,6 +464,75 @@
         </Grid>
       </DataTemplate>
 
+      <!-- One voice model (Speakers tab, under the speaker-detection cards) -->
+      <DataTemplate x:Key="VoiceCardTemplate" x:DataType="presentation:VoiceModelCardViewModel">
+        <Grid>
+          <Border Style="{StaticResource ModelCardStyle}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{x:Bind Title}" Style="{StaticResource CardTitleStyle}" />
+
+              <controls:ChipWrapPanel Spacing="4">
+                <Border Style="{StaticResource ChipStyle}">
+                  <TextBlock Text="{x:Bind SizeChip}" Style="{StaticResource ChipTextStyle}" />
+                </Border>
+                <Border Style="{StaticResource ChipStyle}"
+                        Background="{ThemeResource ModelsHintBrush}" BorderBrush="Transparent"
+                        Visibility="{x:Bind ShowRecommendedChip}">
+                  <TextBlock Text="{l:Tr Key=Models.Chip.Recommended}" Style="{StaticResource ChipTextStyle}" FontWeight="SemiBold" />
+                </Border>
+                <Border Style="{StaticResource ChipStyle}"
+                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                        Visibility="{x:Bind ShowInUseChip, Mode=OneWay}">
+                  <TextBlock Text="{l:Tr Key=Models.Chip.InUse}" Style="{StaticResource ChipTextStyle}"
+                             Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                </Border>
+                <Border Style="{StaticResource ChipStyle}" Visibility="{x:Bind ShowInstalledChip, Mode=OneWay}">
+                  <TextBlock Text="{l:Tr Key=Models.Chip.Installed}" Style="{StaticResource ChipTextStyle}" />
+                </Border>
+              </controls:ChipWrapPanel>
+
+              <TextBlock Text="{x:Bind Description}" Style="{StaticResource SecondaryTextStyle}" />
+
+              <StackPanel Spacing="4" Visibility="{x:Bind ShowProgress, Mode=OneWay}">
+                <ProgressBar Maximum="100" Value="{x:Bind Percent, Mode=OneWay}" />
+                <TextBlock Text="{x:Bind ProgressText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" />
+              </StackPanel>
+
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}"
+                           VerticalAlignment="Center" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1" Content="{x:Bind ActionText, Mode=OneWay}"
+                        Style="{StaticResource AccentActionButtonStyle}"
+                        Click="VoicePrimary_Click"
+                        Visibility="{x:Bind ShowAccentAction, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind PrimaryAutomationName, Mode=OneWay}" />
+                <Button Grid.Column="1" Content="{x:Bind ActionText, Mode=OneWay}"
+                        Style="{StaticResource ActionButtonStyle}"
+                        Click="VoicePrimary_Click"
+                        Visibility="{x:Bind ShowPlainAction, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind PrimaryAutomationName, Mode=OneWay}" />
+                <Button Grid.Column="2" Style="{StaticResource IconButtonStyle}" Width="44" Height="44"
+                        Click="VoiceMore_Click"
+                        Visibility="{x:Bind CanDelete, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind MoreAutomationName}"
+                        ToolTipService.ToolTip="{l:Tr Key=Models.Card.MoreActions}">
+                  <SymbolIcon Symbol="More" />
+                </Button>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="2"
+                  CornerRadius="8" IsHitTestVisible="False"
+                  Visibility="{x:Bind ShowInUseChip, Mode=OneWay}" />
+        </Grid>
+      </DataTemplate>
       <!-- One job (Downloads tab) -->
       <DataTemplate x:Key="DownloadItemTemplate" x:DataType="presentation:DownloadItemViewModel">
         <Border Style="{StaticResource ModelCardStyle}">
@@ -634,7 +703,34 @@
             </ItemsControl.ItemsPanel>
           </ItemsControl>
 
-          <TextBlock x:Name="SpeakersFacts" Style="{StaticResource SecondaryTextStyle}" />
+          <!-- Voice models (the voice library of Settings > History > Voices) -->
+          <StackPanel x:Name="VoicesSection" Spacing="8" Margin="0,16,0,0">
+            <TextBlock Text="{l:Tr Key=Models.Voices.Header}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{l:Tr Key=Models.Voices.Intro}" Style="{StaticResource SecondaryTextStyle}" />
+            <Border x:Name="VoicesErrorBanner" Style="{StaticResource HintBorderStyle}" Visibility="Collapsed">
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="VoicesErrorText" FontSize="13" TextWrapping="Wrap"
+                           Foreground="{ThemeResource ModelsErrorBrush}" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <Button Grid.Column="1" Content="{l:Tr Key=Models.Page.Dismiss}" Style="{StaticResource ActionButtonStyle}" Click="VoicesDismissError_Click" />
+              </Grid>
+            </Border>
+            <ItemsControl x:Name="VoiceCards" ItemTemplate="{StaticResource VoiceCardTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:CardColumnsPanel MinColumnWidth="300" MaxColumns="1" Spacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <Button x:Name="VoiceLicencesButton" Content="{l:Tr Key=Notices.Link}" Style="{StaticResource ActionButtonStyle}"
+                    HorizontalAlignment="Left" Click="VoiceLicences_Click"
+                    AutomationProperties.Name="{l:Tr Key=Notices.Title}" />
+          </StackPanel>
+          <TextBlock x:Name="SpeakersFacts" Style="{StaticResource SecondaryTextStyle}" Margin="0,8,0,0" />
           <TextBlock x:Name="SpeakersLicence" Style="{StaticResource SecondaryTextStyle}" />
           <TextBlock x:Name="SpeakersSource" Style="{StaticResource SecondaryTextStyle}" IsTextSelectionEnabled="True" />
           <TextBlock x:Name="SpeakersPlaceFiles" Style="{StaticResource SecondaryTextStyle}" FontSize="11" IsTextSelectionEnabled="True" />

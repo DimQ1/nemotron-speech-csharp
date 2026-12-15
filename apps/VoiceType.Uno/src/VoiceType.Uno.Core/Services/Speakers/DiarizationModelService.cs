@@ -37,15 +37,18 @@ public interface IDiarizationModelService
     /// <summary>Any state change (any thread).</summary>
     event Action? Changed;
 
-    /// <summary>Queues the download into the shared manager; the model becomes installed after validation.</summary>
+    /// <summary>The user starts the download: queues it into the shared manager (the model becomes installed after validation) and lifts a "deleted by hand" choice.</summary>
     void StartDownload(DiarizationCatalogModel model);
+
+    /// <summary>The app starts the download on its own (<see cref="SpeakerModelAutoDownloader"/>): the same job, but a failure stays quiet and a choice of the user is not touched.</summary>
+    void StartAutomaticDownload(DiarizationCatalogModel model);
 
     void CancelDownload(DiarizationCatalogModel model);
 
     /// <summary>Makes an installed model the one the diarizer uses (INT8 or FP32); persisted in the settings.</summary>
     Task SelectAsync(DiarizationCatalogModel model, CancellationToken cancellationToken = default);
 
-    /// <summary>Removes the model folder (cancels its download first).</summary>
+    /// <summary>Removes the model folder (cancels its download first) and remembers that the user does not want it: it is not downloaded automatically again.</summary>
     void Delete(DiarizationCatalogModel model);
 }
 
@@ -60,6 +63,8 @@ public sealed class DiarizationModelService : IDiarizationModelService, IDisposa
     private readonly Func<string?> _preferredFolder;
     private readonly Func<string?, Task> _savePreferredFolder;
     private readonly bool _isPhone;
+    private readonly ISpeakerModelChoices _choices;
+    private readonly HashSet<string> _automatic = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _lock = new();
     // Formatted when read, so the banner follows a change of the interface language.
     private Func<string>? _lastError;
@@ -69,8 +74,10 @@ public sealed class DiarizationModelService : IDiarizationModelService, IDisposa
         Func<ModelStorageLayout>? layout = null,
         Func<string?>? preferredFolder = null,
         Func<string?, Task>? savePreferredFolder = null,
-        bool isPhone = false)
+        bool isPhone = false,
+        ISpeakerModelChoices? choices = null)
     {
+        _choices = choices ?? NoSpeakerModelChoices.Instance;
         _downloads = downloads ?? throw new ArgumentNullException(nameof(downloads));
         _layout = layout ?? (() => ModelStorageLayout.Current);
         _preferredFolder = preferredFolder ?? (() => null);
@@ -89,7 +96,11 @@ public sealed class DiarizationModelService : IDiarizationModelService, IDisposa
             () => ModelStorageLayout.Resolve(settings.Current),
             () => settings.Current.History.Speakers.ModelFolder,
             folder => settings.MutateAsync(s => s.History.Speakers.ModelFolder = folder),
-            isPhone);
+            isPhone,
+            new SettingsSpeakerModelChoices(settings));
+
+    /// <summary>The key of the user's "deleted by hand" choice (<see cref="ISpeakerModelChoices"/>): one for all diarizer precisions.</summary>
+    public const string DeclinedKey = "diarization";
 
     public event Action? Changed;
 
@@ -147,15 +158,31 @@ public sealed class DiarizationModelService : IDiarizationModelService, IDisposa
             : Loc.T("Models.Progress.Starting");
     }
 
-    public void StartDownload(DiarizationCatalogModel model)
+    public void StartDownload(DiarizationCatalogModel model) => Start(model, automatic: false);
+
+    public void StartAutomaticDownload(DiarizationCatalogModel model) => Start(model, automatic: true);
+
+    private void Start(DiarizationCatalogModel model, bool automatic)
     {
         ArgumentNullException.ThrowIfNull(model);
+        if (!automatic)
+        {
+            // The user wants it: the "deleted by hand" choice is over, and a failure is reported again.
+            _choices.SetDeclined(DeclinedKey, false);
+            lock (_lock)
+                _automatic.Remove(model.Id);
+        }
         var layout = _layout();
         if (model.IsInstalledIn(layout) || _downloads.FindActive(DiarizationModelCatalog.DownloadKey(model)) is not null)
             return;
 
         lock (_lock)
-            _lastError = null;
+        {
+            if (automatic)
+                _automatic.Add(model.Id);
+            else
+                _lastError = null;
+        }
         _downloads.Enqueue(CreateRequest(model, layout));
         RaiseChanged();
     }
@@ -183,6 +210,7 @@ public sealed class DiarizationModelService : IDiarizationModelService, IDisposa
     public void Delete(DiarizationCatalogModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
+        _choices.SetDeclined(DeclinedKey, true);
         CancelDownload(model);
         try
         {
@@ -245,7 +273,11 @@ public sealed class DiarizationModelService : IDiarizationModelService, IDisposa
         {
             var error = job.Error;
             lock (_lock)
-                _lastError = () => Loc.F("Models.Error.DownloadFailed", model.Title, error);
+            {
+                // A download the app started on its own fails quietly; the next round tries again.
+                if (!_automatic.Contains(model.Id))
+                    _lastError = () => Loc.F("Models.Error.DownloadFailed", model.Title, error);
+            }
         }
         RaiseChanged();
     }
