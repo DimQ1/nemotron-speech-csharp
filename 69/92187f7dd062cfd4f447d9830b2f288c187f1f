@@ -1,0 +1,19 @@
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Voices/VoiceEmbedderFactoryTests.cs
+  s_94617e18fc90e6::t_000f8e5642fd2c 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6992187f7dd062cfd4f447d9830b2f288c187f1f",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
