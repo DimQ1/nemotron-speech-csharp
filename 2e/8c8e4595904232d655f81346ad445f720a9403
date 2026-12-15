@@ -1,0 +1,51 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Models.json
+  s_94617e18fc90e6::t_27b9cc081e7d45 213,215
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Models.json
+  s_94617e18fc90e6::t_3924e4a228f457 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Models.json
+  s_94617e18fc90e6::t_967505ad660500 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Models.json
+  s_94617e18fc90e6::t_36c7b9771b1d9c 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Models.json
+  s_94617e18fc90e6::t_5ddbc61bf46677 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Models.json
+  s_94617e18fc90e6::t_837cafeebd83a2 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Models.json
+  s_94617e18fc90e6::t_e29e3721ba611e 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Models.json
+  s_94617e18fc90e6::t_9d295ffc7df8eb 178,180
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Models.json
+  s_94617e18fc90e6::t_d583758c2897a2 178,180
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Models.json
+  s_94617e18fc90e6::t_d9a9353cd6a8d7 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Models.json
+  s_94617e18fc90e6::t_5cdad3f4332c6b 199,201
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Models.json
+  s_94617e18fc90e6::t_c1403734cc0fcf 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Models.json
+  s_94617e18fc90e6::t_e2efbd66074058 199,201
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Models.json
+  s_94617e18fc90e6::t_55176634f96087 185,187
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Models.json
+  s_94617e18fc90e6::t_21c1b032d7cb75 199,201
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Models.json
+  s_94617e18fc90e6::t_5f9405e61cc00b 178,180
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Llm/LlmModelCatalog.cs
+  s_94617e18fc90e6::t_b6c6851a3cfcdc 25,27,31,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2e8c8e4595904232d655f81346ad445f720a9403",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
