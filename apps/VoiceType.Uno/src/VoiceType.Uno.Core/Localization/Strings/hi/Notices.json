@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "बंद करें",
+  "Notices.Field.Author": "रचनाकार: {0}",
+  "Notices.Field.Changes": "बदलाव: {0}",
+  "Notices.Field.Licence": "लाइसेंस: {0}",
+  "Notices.Field.LicenceLink": "लाइसेंस का पाठ: {0}",
+  "Notices.Field.Source": "स्रोत: {0}",
+  "Notices.Field.Unchanged": "बदलाव: कोई नहीं, फ़ाइल जैसी प्रकाशित हुई वैसी ही उपयोग होती है।",
+  "Notices.Intro": "VoiceType नीचे दिए गए मॉडल डाउनलोड करके चला सकता है। ये अपने रचनाकारों के हैं और दिखाए गए लाइसेंस के तहत उपयोग होते हैं। लाइसेंस के पाठ अंग्रेज़ी में हैं।",
+  "Notices.Link": "लाइसेंस और रचनाकार",
+  "Notices.Link.Detail": "उन मॉडलों के रचनाकार और लाइसेंस जिन्हें ऐप डाउनलोड करके चला सकता है।",
+  "Notices.ModelNotice.Hide": "वह सूचना छिपाएँ",
+  "Notices.ModelNotice.Show": "मॉडल के साथ आई सूचना दिखाएँ",
+  "Notices.Section.Exports": "वॉइस मॉडल कहाँ से आते हैं",
+  "Notices.Section.Other": "वाक् पहचान और वक्ता पहचान मॉडल",
+  "Notices.Section.Voice": "वॉइस मॉडल",
+  "Notices.Status.Installed": "इस डिवाइस पर इंस्टॉल है",
+  "Notices.Status.NotInstalled": "डाउनलोड नहीं हुआ",
+  "Notices.Title": "लाइसेंस और तृतीय-पक्ष सूचनाएँ"
+}

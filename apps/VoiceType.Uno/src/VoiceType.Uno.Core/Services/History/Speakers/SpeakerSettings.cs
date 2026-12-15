@@ -77,6 +77,12 @@ public sealed class SpeakerSettings
     /// <summary>Installed model folder to use; null = the first installed one (int8 before fp32).</summary>
     public string? ModelFolder { get; set; }
 
+    /// <summary>
+    /// Speaker models the user deleted by hand (<c>diarization</c>, or a voice model id): the app never downloads them on its own again, until the
+    /// user starts the download by hand (<see cref="VoiceType.Uno.Services.SpeakerModelAutoDownloader"/>).
+    /// </summary>
+    public List<string> DeclinedModels { get; set; } = [];
+
     /// <summary>The mode that applies on this platform.</summary>
     public SpeakerAutoMode Effective(bool isPhone, bool modelInstalled) =>
         AutoAfterStop ?? (!isPhone && modelInstalled ? SpeakerAutoMode.Best : SpeakerAutoMode.Off);
@@ -88,6 +94,7 @@ public sealed class SpeakerSettings
     {
         var copy = (SpeakerSettings)MemberwiseClone();
         copy._voices = _voices.Clone();
+        copy.DeclinedModels = [.. DeclinedModels ?? []];
         return copy;
     }
 }

@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Kapat",
+  "Notices.Field.Author": "Yapımcı: {0}",
+  "Notices.Field.Changes": "Değişiklikler: {0}",
+  "Notices.Field.Licence": "Lisans: {0}",
+  "Notices.Field.LicenceLink": "Lisans metni: {0}",
+  "Notices.Field.Source": "Kaynak: {0}",
+  "Notices.Field.Unchanged": "Değişiklikler: yok, dosya yayımlandığı gibi kullanılır.",
+  "Notices.Intro": "VoiceType aşağıdaki modelleri indirip çalıştırabilir. Bunlar yapımcılarına aittir ve gösterilen lisanslar kapsamında kullanılır. Lisans metinlerinin kendisi İngilizcedir.",
+  "Notices.Link": "Lisanslar ve yapımcılar",
+  "Notices.Link.Detail": "Uygulamanın indirip çalıştırabildiği modellerin yapımcıları ve lisansları.",
+  "Notices.ModelNotice.Hide": "Bu bildirimi gizle",
+  "Notices.ModelNotice.Show": "Modelle birlikte gelen bildirimi göster",
+  "Notices.Section.Exports": "Ses modellerinin kaynağı",
+  "Notices.Section.Other": "Konuşma tanıma ve konuşmacı algılama modelleri",
+  "Notices.Section.Voice": "Ses modelleri",
+  "Notices.Status.Installed": "Bu cihazda yüklü",
+  "Notices.Status.NotInstalled": "İndirilmedi",
+  "Notices.Title": "Lisanslar ve üçüncü taraf bildirimleri"
+}

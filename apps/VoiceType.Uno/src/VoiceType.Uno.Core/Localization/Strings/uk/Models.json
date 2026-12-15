@@ -271,5 +271,9 @@
   "Models.Storage.MoveButton": "Перемістити під час перезапуску",
   "Models.Storage.KeepButton": "Залишити на місці",
   "Models.Storage.CancelButton": "Скасувати",
-  "Models.Storage.PendingMoveNote": "Моделі перемістяться в {0} під час перезапуску застосунку."
+  "Models.Storage.PendingMoveNote": "Моделі перемістяться в {0} під час перезапуску застосунку.",
+  "Models.Downloads.VoiceModelJob": "Голосова модель: {0}",
+  "Models.Voices.Header": "Голосові моделі",
+  "Models.Voices.Intro": "Ці моделі впізнають людей за голосом (Налаштування > Історія > Голоси). Достатньо однієї; за замовчуванням використовується CAM++.",
+  "Models.Voices.Status.Active": "Використовується для голосів"
 }

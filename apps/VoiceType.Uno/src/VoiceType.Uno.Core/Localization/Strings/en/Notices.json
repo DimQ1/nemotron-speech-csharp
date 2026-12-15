@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Close",
+  "Notices.Field.Author": "Author: {0}",
+  "Notices.Field.Changes": "Changes: {0}",
+  "Notices.Field.Licence": "Licence: {0}",
+  "Notices.Field.LicenceLink": "Licence text: {0}",
+  "Notices.Field.Source": "Source: {0}",
+  "Notices.Field.Unchanged": "Changes: none, the file is used as published.",
+  "Notices.Intro": "VoiceType can download and run the models below. They belong to their authors and are used under the licences shown. The licence texts themselves are in English.",
+  "Notices.Link": "Licences and credits",
+  "Notices.Link.Detail": "Credits and licences of the models the app can download and run.",
+  "Notices.ModelNotice.Hide": "Hide that notice",
+  "Notices.ModelNotice.Show": "Show the notice that came with the model",
+  "Notices.Section.Exports": "Where the voice models come from",
+  "Notices.Section.Other": "Speech recognition and speaker detection models",
+  "Notices.Section.Voice": "Voice models",
+  "Notices.Status.Installed": "Installed on this device",
+  "Notices.Status.NotInstalled": "Not downloaded",
+  "Notices.Title": "Licences and third-party notices"
+}

@@ -139,6 +139,25 @@ public sealed class Unit_ModelDownloadManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task FileFilter_SkipsTheFilesItRejects()
+    {
+        var (manager, hub) = Create();
+        hub.Add("u/voice", "model.onnx", 4000);
+        hub.Add("u/voice", "licenses/LICENSE.txt", 200);
+        hub.Add("u/voice", "reference/sample.wav", 9000);
+
+        var request = Request("u/voice") with { FileFilter = f => !f.RepoPath.StartsWith("reference/", StringComparison.Ordinal) };
+        var job = manager.Enqueue(request);
+        var path = await job.Completion;
+
+        Assert.True(File.Exists(Path.Combine(path, "model.onnx")));
+        Assert.True(File.Exists(Path.Combine(path, "licenses", "LICENSE.txt")));
+        Assert.False(Directory.Exists(Path.Combine(path, "reference")));
+        Assert.Equal(2, job.FilesTotal);
+        Assert.Equal(4200, job.TotalBytes);
+    }
+
+    [Fact]
     public async Task SeveralModels_DownloadInParallelWithPerJobAndTotalProgress()
     {
         var (manager, hub) = Create(concurrency: 3);

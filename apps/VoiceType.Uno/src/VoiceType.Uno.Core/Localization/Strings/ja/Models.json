@@ -244,5 +244,9 @@
   "Models.Storage.MoveButton": "再起動時に移動",
   "Models.Storage.KeepButton": "元の場所に残す",
   "Models.Storage.CancelButton": "キャンセル",
-  "Models.Storage.PendingMoveNote": "アプリの再起動時に、モデルは {0} に移動します。"
+  "Models.Storage.PendingMoveNote": "アプリの再起動時に、モデルは {0} に移動します。",
+  "Models.Downloads.VoiceModelJob": "音声モデル：{0}",
+  "Models.Voices.Header": "音声モデル",
+  "Models.Voices.Intro": "これらのモデルは声で人を識別します（設定 > 履歴 > 声）。1つあれば十分で、既定は CAM++ です。",
+  "Models.Voices.Status.Active": "声の認識に使用中"
 }

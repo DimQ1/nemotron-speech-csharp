@@ -253,5 +253,9 @@
   "Models.Storage.MoveButton": "Verplaatsen bij herstart",
   "Models.Storage.KeepButton": "Oude locatie behouden",
   "Models.Storage.CancelButton": "Annuleren",
-  "Models.Storage.PendingMoveNote": "Modellen worden naar {0} verplaatst wanneer de app opnieuw start."
+  "Models.Storage.PendingMoveNote": "Modellen worden naar {0} verplaatst wanneer de app opnieuw start.",
+  "Models.Downloads.VoiceModelJob": "Stemmodel: {0}",
+  "Models.Voices.Header": "Stemmodellen",
+  "Models.Voices.Intro": "Deze modellen herkennen mensen aan hun stem (Instellingen > Geschiedenis > Stemmen). Eén is genoeg; CAM++ is de standaard.",
+  "Models.Voices.Status.Active": "In gebruik voor stemmen"
 }

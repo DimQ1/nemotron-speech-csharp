@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "关闭",
+  "Notices.Field.Author": "作者：{0}",
+  "Notices.Field.Changes": "修改：{0}",
+  "Notices.Field.Licence": "许可证：{0}",
+  "Notices.Field.LicenceLink": "许可证文本：{0}",
+  "Notices.Field.Source": "来源：{0}",
+  "Notices.Field.Unchanged": "修改：无，文件按发布时的原样使用。",
+  "Notices.Intro": "VoiceType 可以下载并运行下列模型。它们归其作者所有，并按所示许可证使用。许可证文本本身为英文。",
+  "Notices.Link": "许可证和作者信息",
+  "Notices.Link.Detail": "应用可下载并运行的模型的作者信息和许可证。",
+  "Notices.ModelNotice.Hide": "隐藏该声明",
+  "Notices.ModelNotice.Show": "显示模型自带的声明",
+  "Notices.Section.Exports": "声音模型的来源",
+  "Notices.Section.Other": "语音识别和说话人检测模型",
+  "Notices.Section.Voice": "声音模型",
+  "Notices.Status.Installed": "已安装在此设备上",
+  "Notices.Status.NotInstalled": "未下载",
+  "Notices.Title": "许可证和第三方声明"
+}

@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "إغلاق",
+  "Notices.Field.Author": "المؤلف: {0}",
+  "Notices.Field.Changes": "التعديلات: {0}",
+  "Notices.Field.Licence": "الترخيص: {0}",
+  "Notices.Field.LicenceLink": "نص الترخيص: {0}",
+  "Notices.Field.Source": "المصدر: {0}",
+  "Notices.Field.Unchanged": "التعديلات: لا شيء، يُستخدم الملف كما نُشر.",
+  "Notices.Intro": "يمكن لـ VoiceType تنزيل النماذج التالية وتشغيلها. هي ملك لمؤلفيها وتُستخدم بموجب التراخيص المبيّنة. نصوص التراخيص نفسها بالإنجليزية.",
+  "Notices.Link": "التراخيص والمؤلفون",
+  "Notices.Link.Detail": "المؤلفون وتراخيص النماذج التي يمكن للتطبيق تنزيلها وتشغيلها.",
+  "Notices.ModelNotice.Hide": "إخفاء ذلك الإشعار",
+  "Notices.ModelNotice.Show": "عرض الإشعار المرفق بالنموذج",
+  "Notices.Section.Exports": "مصدر النماذج الصوتية",
+  "Notices.Section.Other": "نماذج التعرّف على الكلام وكشف المتحدثين",
+  "Notices.Section.Voice": "النماذج الصوتية",
+  "Notices.Status.Installed": "مثبّت على هذا الجهاز",
+  "Notices.Status.NotInstalled": "غير منزّل",
+  "Notices.Title": "التراخيص وإشعارات الجهات الخارجية"
+}

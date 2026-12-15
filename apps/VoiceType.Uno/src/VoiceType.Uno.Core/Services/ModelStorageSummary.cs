@@ -80,6 +80,12 @@ public static class ModelStorageScanner
             count++;
             bytes += ModelStorage.SizeOf(model.Folder);
         }
+        // The voice models (CAM++, the hybrid) live in the same folder and count as speaker models.
+        foreach (var voice in SpeechLib.Diarization.SpeakerEmbeddingModelLocator.FindAll(layout.DiarizationScanRoots))
+        {
+            count++;
+            bytes += ModelStorage.SizeOf(voice.Folder);
+        }
         return new ModelStorageKindLine(ModelKind.Speaker, ModelStorageLayout.DiarizationFolderName, layout.DiarizationDir, count, bytes);
     }
 

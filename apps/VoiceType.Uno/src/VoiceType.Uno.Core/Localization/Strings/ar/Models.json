@@ -289,5 +289,9 @@
   "Models.Storage.MoveButton": "النقل عند إعادة التشغيل",
   "Models.Storage.KeepButton": "الإبقاء في الموقع القديم",
   "Models.Storage.CancelButton": "إلغاء",
-  "Models.Storage.PendingMoveNote": "ستُنقل النماذج إلى {0} عند إعادة تشغيل التطبيق."
+  "Models.Storage.PendingMoveNote": "ستُنقل النماذج إلى {0} عند إعادة تشغيل التطبيق.",
+  "Models.Downloads.VoiceModelJob": "النموذج الصوتي: {0}",
+  "Models.Voices.Header": "النماذج الصوتية",
+  "Models.Voices.Intro": "تتعرّف هذه النماذج على الأشخاص من أصواتهم (الإعدادات > السجل > الأصوات). يكفي نموذج واحد؛ CAM++ هو الافتراضي.",
+  "Models.Voices.Status.Active": "قيد الاستخدام للأصوات"
 }

@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Schließen",
+  "Notices.Field.Author": "Urheber: {0}",
+  "Notices.Field.Changes": "Änderungen: {0}",
+  "Notices.Field.Licence": "Lizenz: {0}",
+  "Notices.Field.LicenceLink": "Lizenztext: {0}",
+  "Notices.Field.Source": "Quelle: {0}",
+  "Notices.Field.Unchanged": "Änderungen: keine, die Datei wird wie veröffentlicht verwendet.",
+  "Notices.Intro": "VoiceType kann die folgenden Modelle herunterladen und ausführen. Sie gehören ihren Urhebern und werden unter den angegebenen Lizenzen verwendet. Die Lizenztexte selbst sind auf Englisch.",
+  "Notices.Link": "Lizenzen und Urheber",
+  "Notices.Link.Detail": "Urheber und Lizenzen der Modelle, die die App herunterladen und ausführen kann.",
+  "Notices.ModelNotice.Hide": "Diesen Hinweis ausblenden",
+  "Notices.ModelNotice.Show": "Den mitgelieferten Hinweis des Modells anzeigen",
+  "Notices.Section.Exports": "Woher die Stimmmodelle stammen",
+  "Notices.Section.Other": "Modelle für Spracherkennung und Sprechererkennung",
+  "Notices.Section.Voice": "Stimmmodelle",
+  "Notices.Status.Installed": "Auf diesem Gerät installiert",
+  "Notices.Status.NotInstalled": "Nicht heruntergeladen",
+  "Notices.Title": "Lizenzen und Hinweise zu Drittanbietern"
+}

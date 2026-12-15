@@ -18,6 +18,9 @@ public sealed record ModelDownloadRequest(string Key, string Title, string RepoI
     /// <summary>What the job is for, so listeners can react (select an ASR model, load a translator).</summary>
     public ModelDownloadKind Kind { get; init; } = ModelDownloadKind.Recognition;
 
+    /// <summary>Keeps only the repo files for which this returns true (applied to the listing, after the subfolder cut): a repo whose <c>reference/</c> test data the app must not download.</summary>
+    public Func<RemoteFile, bool>? FileFilter { get; init; }
+
     /// <summary>Runs after all files are in place (e.g. writing a streaming profile); failures fail the job.</summary>
     public Action<string>? AfterDownload { get; init; }
 
@@ -257,6 +260,8 @@ public sealed class ModelDownloadManager : IDisposable
 
             var request = job.Request;
             var files = await _client.ListFilesAsync(request.RepoId, request.Subfolder, request.SingleFile, job.Token).ConfigureAwait(false);
+            if (request.FileFilter is { } keep)
+                files = files.Where(keep).ToList();
             if (files.Count == 0)
                 throw new InvalidOperationException($"No files found in {request.RepoId}{(request.Subfolder is null ? "" : "/" + request.Subfolder)}.");
 
