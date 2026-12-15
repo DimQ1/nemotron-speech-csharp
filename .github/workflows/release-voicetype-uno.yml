@@ -145,7 +145,6 @@ jobs:
             release-assets/linux-deb/voicetype-uno_*_amd64.deb
             release-assets/linux-deb/README.md
             release-assets/linux-deb/SHA256SUMS
-            release-assets/android/*-Signed.aab
             release-assets/android/*-Signed.apk
             release-assets/macos/VoiceType.Uno-macos-arm64.dmg
             release-assets/macos/VoiceType.Uno-macos-arm64.zip
@@ -153,3 +152,18 @@ jobs:
             release-assets/macos/macOS-SHA256SUMS
             release-assets/ios-simulator/VoiceType.Uno-ios-simulator.zip
             release-assets/ios-device/VoiceType.Uno-ios-device-unsigned.zip
+
+      # The debug-key Android build (no release keystore yet) produces only the APK; an AAB comes with release signing.
+      # Required in the list above it failed the release of uno-v2.1.0 (uno-v2.0.3 was published by hand for the same reason).
+      - name: Attach the Android App Bundle when the build made one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          aabs=(release-assets/android/*-Signed.aab)
+          if [ ${#aabs[@]} -eq 0 ]; then
+            echo "No .aab in the Android artifact (debug-key build): the release has the APK only."
+          else
+            gh release upload "$TAG" "${aabs[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          fi

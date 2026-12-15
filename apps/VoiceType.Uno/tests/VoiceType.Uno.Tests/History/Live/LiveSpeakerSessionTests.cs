@@ -166,7 +166,11 @@ public class LiveSpeakerSessionTests
         var gate = new ManualResetEventSlim(true);
         using var rig = new Rig([(0, 60, 0)], latency: 1.0, new LiveDiarizationOptions(), tweak: d => d.FeedGate = gate);
 
-        rig.Run(4.0, commit: ("before the lag", 0.5, 2.5)); // labelled: frontier 3.0
+        // The real 3 s limit is on, and Run feeds unpaced: 4 s at once could queue past it on a slow runner and pause the stage
+        // before the first label. Feed it in two halves and let the queue drain in between.
+        rig.Run(2.0);
+        Assert.True(LiveTestModel.WaitUntil(() => rig.Stage.LagSeconds == 0));
+        rig.Run(2.0, commit: ("before the lag", 0.5, 2.5)); // labelled: frontier 3.0
         Assert.True(LiveTestModel.WaitUntil(() => rig.Session.Snapshot.Turns.Count == 1 && rig.Session.Snapshot.Turns[0].IsLabelled));
 
         gate.Reset(); // the diarizer stalls
