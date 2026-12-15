@@ -72,14 +72,36 @@ internal sealed partial class SpeakersSheet : ContentDialog
     /// <summary>Detect again… was pressed: the caller opens the Reprocess sheet with Speech off.</summary>
     public bool DetectAgainRequested { get; private set; }
 
+    /// <summary>
+    /// An action that needs a dialog of its own (a question or a message of the voice library, a name conflict). WinUI allows ONE open
+    /// <see cref="ContentDialog"/> per window and the sheet is one: a second <c>ShowAsync</c> throws, <see cref="HistoryDialogs.ShowSafeAsync"/>
+    /// swallows it, and the action silently did nothing (Store 2.1.1: "Remember voice" stored nothing and showed nothing). So the sheet
+    /// closes, <see cref="ShowAsync"/> runs the action, and opens the sheet again.
+    /// </summary>
+    private Func<Task>? _outside;
+
+    private void RunOutside(Func<Task> action)
+    {
+        _outside = action;
+        Hide();
+    }
+
     public static async Task<SpeakersSheet?> ShowAsync(XamlRoot? xamlRoot, string recordingId, string versionId)
     {
         if (SpeakerServices.Current is not { } service)
             return null;
-        var sheet = new SpeakersSheet(service, recordingId, versionId) { XamlRoot = xamlRoot };
-        var result = await HistoryDialogs.ShowSafeAsync(sheet);
-        sheet.DetectAgainRequested = result == ContentDialogResult.Primary;
-        return sheet;
+        while (true)
+        {
+            var sheet = new SpeakersSheet(service, recordingId, versionId) { XamlRoot = xamlRoot };
+            var result = await HistoryDialogs.ShowSafeAsync(sheet);
+            if (sheet._outside is { } action)
+            {
+                await action();
+                continue;
+            }
+            sheet.DetectAgainRequested = result == ContentDialogResult.Primary;
+            return sheet;
+        }
     }
 
     /// <summary>Rename dialog for one person (tap on the name above a transcript run).</summary>
@@ -274,13 +296,27 @@ internal sealed partial class SpeakersSheet : ContentDialog
     }
 
     /// <summary>Rule (c): a name another speaker of this recording already has is not given twice; the user merges or picks another.</summary>
-    private async Task RenameCheckedAsync(SpeakerPerson person, TextBox box, string name)
+    private Task RenameCheckedAsync(SpeakerPerson person, TextBox box, string name)
     {
-        if (await VoiceDialogs.ResolveNameConflictAsync(XamlRoot, _service, _recordingId, Layer, person.Id, name))
+        if (SpeakerNaming.FindConflict(Layer, person.Id, name) is null)
+        {
             _service.RenamePerson(_recordingId, person.Id, name);
-        else
-            box.Text = person.Name;
-        Rebuild();
+            Rebuild();
+            return Task.CompletedTask;
+        }
+
+        // The conflict question is a dialog of its own (see _outside).
+        box.Text = person.Name;
+        var root = XamlRoot;
+        var service = _service;
+        var recordingId = _recordingId;
+        var versionId = _versionId;
+        RunOutside(async () =>
+        {
+            if (await VoiceDialogs.ResolveNameConflictAsync(root, service, recordingId, service.GetLayer(recordingId, versionId), person.Id, name))
+                service.RenamePerson(recordingId, person.Id, name);
+        });
+        return Task.CompletedTask;
     }
 
     /// <summary>The voice library line of a speaker (opt-in; hidden while voices are off): Remember / remembered / "Maybe Anna?" Yes No.</summary>
@@ -296,11 +332,14 @@ internal sealed partial class SpeakersSheet : ContentDialog
             case VoiceRowKind.CanRemember:
                 var remember = new Button { Content = Loc.T("Voices.Row.Remember"), MinHeight = 44 };
                 AutomationProperties.SetName(remember, Loc.F("Voices.Row.RememberName", person.Name));
-                remember.Click += async (_, _) =>
+                remember.Click += (_, _) =>
                 {
+                    // Its questions and messages are dialogs of their own (see _outside).
                     remember.IsEnabled = false;
-                    await VoiceDialogs.RememberAsync(XamlRoot, _recordingId, _versionId, person.Id);
-                    Rebuild();
+                    var root = XamlRoot;
+                    var recordingId = _recordingId;
+                    var versionId = _versionId;
+                    RunOutside(() => VoiceDialogs.RememberAsync(root, recordingId, versionId, person.Id));
                 };
                 row.Children.Add(remember);
                 break;
@@ -322,7 +361,11 @@ internal sealed partial class SpeakersSheet : ContentDialog
                     yes.IsEnabled = false;
                     var ok = await Task.Run(() => service.ConfirmSuggestion(_recordingId, person.Id));
                     if (!ok)
-                        await HistoryDialogs.ShowMessageAsync(XamlRoot, Loc.F("Voices.NameTaken.Title", state.Name ?? ""), Loc.T("Voices.NameTaken.Body"));
+                    {
+                        var root = XamlRoot;
+                        RunOutside(() => HistoryDialogs.ShowMessageAsync(root, Loc.F("Voices.NameTaken.Title", state.Name ?? ""), Loc.T("Voices.NameTaken.Body")));
+                        return;
+                    }
                     Rebuild();
                 };
                 var no = new Button { Content = Loc.T("Voices.Row.No"), MinHeight = 44 };
