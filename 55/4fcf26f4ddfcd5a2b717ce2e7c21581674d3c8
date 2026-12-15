@@ -1,0 +1,21 @@
+tools/IdleCpuEval/IdleCpuEval.csproj
+  s_94617e18fc90e6::t_04e9cc1e857302 1-20
+tools/IdleCpuEval/Program.cs
+  s_94617e18fc90e6::t_1d55ffd7d85241 1-415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "554fcf26f4ddfcd5a2b717ce2e7c21581674d3c8",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
