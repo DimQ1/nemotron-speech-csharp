@@ -135,5 +135,7 @@
          (central package management of the Uno SDK). -->
     <PackageReference Include="LiteRtLmSharp.runtime.osx-arm64" />
   </ItemGroup>
+  <!-- One DXC pair (the LiteRtLmSharp one) when both GPU stacks are in the output: see the file. -->
+  <Import Project="..\..\..\..\libraries\SpeechLib\build\DxcSingleCopy.targets" />
 
 </Project>

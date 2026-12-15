@@ -21,14 +21,14 @@
 
   <ItemGroup>
     <!-- Plain ONNX Runtime powers every recognizer (Nemotron, Parakeet TDT, Qwen3-ASR, VibeVoice) and the shared Silero VAD filter. -->
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" GeneratePathProperty="true" />
     <!--
       WebGPU execution provider, shipped as a plugin EP: a standalone native library
       registered at runtime against the same OrtEnv, so no special ORT build is needed.
-      Plugin versions are independent of the core ORT version (WebGPU 0.4.0 pairs with
-      ONNX Runtime 1.30.0). Re-pick the plugin version when ORT is bumped.
+      Plugin versions are independent of the core ORT version (WebGPU 0.6.0 pairs with
+      ONNX Runtime 1.32.0). Re-pick the plugin version when ORT is bumped.
     -->
-    <PackageReference Include="Microsoft.ML.OnnxRuntime.EP.WebGpu" Version="0.4.0" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.EP.WebGpu" Version="0.6.0" GeneratePathProperty="true" />
     <!-- FFT for the host-side Whisper log-mel used by the Qwen3-ASR encoder. -->
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
   </ItemGroup>
@@ -59,12 +59,14 @@
           Condition="Exists('$(PkgMicrosoft_ML_OnnxRuntime_EP_WebGpu)\runtimes\win-x64\native\onnxruntime_providers_webgpu.dll')">
     <ItemGroup>
       <_WebGpuNative Include="$(PkgMicrosoft_ML_OnnxRuntime_EP_WebGpu)\runtimes\win-x64\native\onnxruntime_providers_webgpu*.dll" />
-      <_WebGpuNative Include="$(PkgMicrosoft_ML_OnnxRuntime_EP_WebGpu)\runtimes\win-x64\native\dxcompiler.dll" />
-      <_WebGpuNative Include="$(PkgMicrosoft_ML_OnnxRuntime_EP_WebGpu)\runtimes\win-x64\native\dxil.dll" />
+      <!-- dxcompiler.dll / dxil.dll: the pair of Microsoft.Direct3D.DXC (DxcSingleCopy.targets), not the plugin's own older compiler. -->
+      <_WebGpuNative Include="$(PkgMicrosoft_Direct3D_DXC)\build\native\bin\x64\dxcompiler.dll;$(PkgMicrosoft_Direct3D_DXC)\build\native\bin\x64\dxil.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(_WebGpuNative)"
           DestinationFolder="$(OutputPath)runtimes\win-x64\native"
           SkipUnchangedFiles="false" />
   </Target>
+  <!-- One DXC pair (Microsoft.Direct3D.DXC) for every Dawn in the output: see the file. -->
+  <Import Project="..\..\build\DxcSingleCopy.targets" />
 
 </Project>

@@ -11,5 +11,7 @@
     <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.Providers\SpeechLib.Providers.csproj" />
     <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.AudioStorage\SpeechLib.AudioStorage.csproj" />
   </ItemGroup>
+  <!-- One DXC pair (Microsoft.Direct3D.DXC) for every Dawn in the output: see the file. -->
+  <Import Project="..\..\libraries\SpeechLib\build\DxcSingleCopy.targets" />
 
 </Project>

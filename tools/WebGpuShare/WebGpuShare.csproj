@@ -16,6 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.Providers\SpeechLib.Providers.csproj" />
     <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.Diarization\SpeechLib.Diarization.csproj" />
+    <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.LiteRT.Native\SpeechLib.LiteRT.Native.csproj" />
   </ItemGroup>
+
+  <Import Project="..\..\libraries\SpeechLib\build\DxcSingleCopy.targets" />
 
 </Project>

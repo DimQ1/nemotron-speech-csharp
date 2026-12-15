@@ -191,7 +191,13 @@ public partial class App : Application
                         return new ModelDownloadManager(new HuggingFaceClient(transport));
                     });
 #if VOICE_TYPE_WINDOWS
+#if DEBUG
+                    // VOICETYPE_FILE_AUDIO=<wav>: a real-time file instead of a capture device (Services/Audio/DebugFileAudioSourceFactory.cs).
+                    services.AddSingleton<SpeechLib.IAudioSourceFactory>(_ =>
+                        Services.Audio.DebugFileAudioSourceFactory.Wrap(new SpeechLib.Audio.NAudio3AudioSourceFactory()));
+#else
                     services.AddSingleton<SpeechLib.IAudioSourceFactory, SpeechLib.Audio.NAudio3AudioSourceFactory>();
+#endif
 #elif __ANDROID__
                     // Android head: microphone capture via AudioRecord
                     // (Services/Audio/AndroidAudioSourceFactory.cs). Loopback/Mix are
@@ -207,9 +213,17 @@ public partial class App : Application
                     //   macOS   → the voicetype-audio helper in VoiceType.app (Packaging/macOS);
                     //   Linux   → PulseAudio (libpulse-simple) for the real target.
                     services.AddSingleton<SpeechLib.IAudioSourceFactory>(_ =>
-                        OperatingSystem.IsWindows() ? new SpeechLib.Audio.NAudio3AudioSourceFactory()
-                        : OperatingSystem.IsMacOS() ? new MacAudioSourceFactory()
-                        : new PulseAudioSourceFactory());
+                    {
+                        SpeechLib.IAudioSourceFactory real =
+                            OperatingSystem.IsWindows() ? new SpeechLib.Audio.NAudio3AudioSourceFactory()
+                            : OperatingSystem.IsMacOS() ? new MacAudioSourceFactory()
+                            : new PulseAudioSourceFactory();
+#if DEBUG
+                        // VOICETYPE_FILE_AUDIO=<wav>: a real-time file instead of a capture device.
+                        real = Services.Audio.DebugFileAudioSourceFactory.Wrap(real);
+#endif
+                        return real;
+                    });
 #endif
                     services.AddSingleton<RecognitionService>();
 

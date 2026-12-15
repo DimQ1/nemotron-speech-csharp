@@ -15,7 +15,7 @@
        Parakeet, Qwen3-ASR, VibeVoice) reference ORT in SpeechLib.Providers.
        Keep this version in lockstep with SpeechLib.Providers. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
   </ItemGroup>
 
   <!--

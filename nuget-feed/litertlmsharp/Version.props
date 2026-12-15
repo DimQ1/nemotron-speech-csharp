@@ -1,5 +1,5 @@
 <Project>
   <PropertyGroup>
-    <LiteRtLmSharpVersion>1.5.0-dimq1.2</LiteRtLmSharpVersion>
+    <LiteRtLmSharpVersion>1.6.0-dimq1.1</LiteRtLmSharpVersion>
   </PropertyGroup>
 </Project>
