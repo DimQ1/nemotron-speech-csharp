@@ -1,0 +1,35 @@
+AGENTS.md
+  s_94617e18fc90e6::t_004a5a3042bd79 164
+libraries/SpeechLib/src/SpeechLib.Providers/ParakeetTdtRecognizer.cs
+  s_94617e18fc90e6::t_a93a670636cab0 75,188-204,298,340,371,498,500,502-507,512-513,617-618,621-627,644,646-648,657
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Unit_ParakeetRoomToneGateTests.cs
+  s_94617e18fc90e6::t_db5ebcb0eb5c32 1-146
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Unit_ParakeetSilenceSkipTests.cs
+  s_94617e18fc90e6::t_5cc5bbfa945e9b 1-101
+libraries/SpeechLib/src/SpeechLib.Providers/ParakeetRoomToneGate.cs
+  s_955900d755e14f::t_a010ea56de7b4f 1-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1fb63a03df4a2924fa9f6371ddd70eb5c915b60e",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_955900d755e14f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-ab8bdb31be6fbed65",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
