@@ -1,0 +1,23 @@
+.github/workflows/release-voicetype-uno.yml
+  s_94617e18fc90e6::t_4ec576dd198c22 155-169
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/FakeLiveDiarizer.cs
+  s_94617e18fc90e6::t_94a1539e7435a0 11
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveSpeakerSessionTests.cs
+  s_94617e18fc90e6::t_67a13bb157f255 169-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "85ae223f504907ea3f36972daef7e4ab33869d5a",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
