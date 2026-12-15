@@ -38,7 +38,7 @@ public sealed class VoiceEmbedderFactoryTests : IDisposable
         Install(SpeakerEmbeddingModelLocator.HybridFolderName, HybridJson);
         Install(SpeakerEmbeddingModelLocator.CamPlusFolderName);
         var factory = Factory();
-        Assert.Equal(["campplus-zh-en-advanced", "campp-titanet-s-hybrid"], factory.Installed.Select(p => p.Id).ToArray());
+        Assert.Equal(new[] { "campplus-zh-en-advanced", "campp-titanet-s-hybrid" }, factory.Installed.Select(p => p.Id).ToArray());
         Assert.Equal("campplus-zh-en-advanced", factory.ActiveProfile!.Id);   // the maintainer decides when the hybrid becomes the default
     }
 
