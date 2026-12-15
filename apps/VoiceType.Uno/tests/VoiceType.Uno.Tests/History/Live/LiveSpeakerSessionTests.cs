@@ -255,6 +255,24 @@ public class LiveSpeakerSessionTests
     }
 
     [Fact]
+    public async Task EmbeddingProbe_ShouldNotEmbedTheSameSpeechAgainInTheSilenceAfterATurn()
+    {
+        var embedder = new CountingEmbedder();
+        using var probe = new LiveChannelEmbeddingProbe(embedder);
+        using var rig = new Rig([(0, 4, 0)], latency: 1.0, probe: probe);
+
+        for (var s = 0; s < 24; s++)
+        {
+            rig.Run(1.0);
+            Thread.Sleep(40);
+        }
+        await rig.Session.CompleteAsync();
+
+        // one round a second while the speaker talks (4 s), none in the 20 s of silence that follow (the look-back ring still holds the turn)
+        Assert.InRange(probe.Stats.Embeddings, 2, 6);
+    }
+
+    [Fact]
     public async Task EmbeddingProbe_ShouldBeOffByDefault()
     {
         using var rig = new Rig([(0, 6, 0)], latency: 1.0);
