@@ -1,0 +1,35 @@
+AGENTS.md
+  s_94617e18fc90e6::t_d5d948cca12045 163
+apps/NemotronSpeech/src/NemotronSpeech/NemotronSpeech.csproj
+  s_94617e18fc90e6::t_d3bd91a44c53d5 20
+apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj
+  s_94617e18fc90e6::t_9f1a61b95dae98 139
+libraries/SpeechLib/msbuild/DxcSingleCopy.targets
+  s_94617e18fc90e6::t_1eafe1c481a91e 1-64
+libraries/SpeechLib/src/SpeechLib.Providers/SpeechLib.Providers.csproj
+  s_94617e18fc90e6::t_85dce198eb7d36 70
+tools/SpeakerEmbedBench/SpeakerEmbedBench.csproj
+  s_94617e18fc90e6::t_f0aafc2a54f34e 20
+tools/SpeakerIdBench/SpeakerIdBench.csproj
+  s_94617e18fc90e6::t_b08ac53203f505 23
+tools/WebGpuShare/WebGpuShare.csproj
+  s_94617e18fc90e6::t_69c98a253661e5 22
+tools/WerEval/WerEval.csproj
+  s_94617e18fc90e6::t_f6293d8f33e8b5 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f34861511753c0d12ef2c5253c38c969d5e26ab",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
