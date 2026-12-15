@@ -13,6 +13,12 @@ public sealed record LiveDiarizerOptions
 
     /// <summary>ONNX Runtime workers park between kernels instead of spin-waiting (less CPU time next to the ASR).</summary>
     public bool DisableThreadSpinning { get; init; } = true;
+
+    /// <summary>
+    /// The model does not run on chunks of long silence or room tone (the speaker timeline is the same: no speaker; the first chunk with
+    /// anything over the noise floor runs the model again). Without it the diarizer cost 0.75 to 1 core in a recording nobody speaks in.
+    /// </summary>
+    public bool SkipQuietChunks { get; init; } = true;
 }
 
 /// <summary>Defaults of the live stage, chosen from the measurements in docs/research/asr/live-diarization-phase1.md.</summary>

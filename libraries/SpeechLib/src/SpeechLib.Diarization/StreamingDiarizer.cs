@@ -57,6 +57,14 @@ public sealed class StreamingDiarizerOptions
 
     /// <summary>When set, probabilities older than this many seconds behind the frontier are dropped from the timeline. Null keeps everything (23 MB per two hours).</summary>
     public double? MaxRetainedSeconds { get; set; }
+
+    /// <summary>
+    /// Do not run the model on a chunk whose audio (with its look-ahead) is room tone or silence once the stream has been quiet for
+    /// longer than the FIFO holds: the chunk gets zero probabilities and silence embeddings (<see cref="StreamingDiarizer.SkippedChunks"/>).
+    /// A real chunk follows as soon as anything rises over the noise floor, with the same cache and FIFO the model would have built.
+    /// Off by default (offline runs and the parity tests run every chunk); the live stage turns it on.
+    /// </summary>
+    public bool SkipQuietChunks { get; set; }
 }
 
 /// <summary>
@@ -97,6 +105,14 @@ public sealed class StreamingDiarizer : IDiarizer
     private long _melBase;
 
     private long _s;               // next step's first encoder frame
+
+    // Quiet-stretch shortcut (StreamingDiarizerOptions.SkipQuietChunks).
+    private readonly bool _skipQuiet;
+    private readonly SpeechLib.ParakeetTdt.ParakeetRoomToneGate? _quiet;
+    private readonly int _quietChunksBeforeSkip;
+    private int _quietRun;         // consecutive chunks whose audio was quiet (run or skipped)
+    private long _skippedChunks;
+    private long _modelChunks;
     private bool _flushed;
     private bool _disposed;
 
@@ -133,6 +149,16 @@ public sealed class StreamingDiarizer : IDiarizer
         _retainFrames = options.MaxRetainedSeconds is { } m
             ? Math.Max(100, (long)Math.Ceiling(m / SpeakerActivityTimeline.FrameSeconds))
             : long.MaxValue;
+        if (options.SkipQuietChunks && Preset != DiarizationPreset.Offline)
+        {
+            _skipQuiet = true;
+            _quiet = new SpeechLib.ParakeetTdt.ParakeetRoomToneGate();
+            // the model runs on the first stretch of quiet that fills the FIFO (plus a second), so its state at the moment the
+            // shortcut starts is the one a long silence would have made
+            long chunkSamples = (long)_geo.ChunkLen * Sub * Hop;
+            long fifoSamples = (long)_geo.FifoLen * Sub * Hop;
+            _quietChunksBeforeSkip = (int)((fifoSamples + DiarizationConfig.SampleRate + chunkSamples - 1) / chunkSamples);
+        }
         _pad.AsSpan(0, DiarizationConfig.CenterPad).Clear();
         _padLen = DiarizationConfig.CenterPad;
     }
@@ -151,6 +177,12 @@ public sealed class StreamingDiarizer : IDiarizer
 
     /// <inheritdoc />
     public SpeakerActivityTimeline Timeline => _timeline;
+
+    /// <summary>Chunks the quiet shortcut passed without running the model.</summary>
+    public long SkippedChunks => Interlocked.Read(ref _skippedChunks);
+
+    /// <summary>Chunks the model ran on.</summary>
+    public long ModelChunks => Interlocked.Read(ref _modelChunks);
 
     /// <summary>Samples fed so far.</summary>
     public long SamplesFed
@@ -255,6 +287,7 @@ public sealed class StreamingDiarizer : IDiarizer
     private void AppendAudio(ReadOnlySpan<float> x)
     {
         if (x.IsEmpty) return;
+        _quiet?.Append(x);
         EnsurePadCapacity(_padLen + x.Length);
         int o = _padLen;
         float prev = _prev;
@@ -338,10 +371,49 @@ public sealed class StreamingDiarizer : IDiarizer
             long need = ms * Hop - DiarizationConfig.CenterPad + f * Hop + 400;
             if (_samples < need) break;
             ct.ThrowIfCancellationRequested();
+            if (_skipQuiet && IsQuietChunk(ms * Hop - DiarizationConfig.CenterPad, need))
+            {
+                _quietRun++;
+                if (_quietRun > _quietChunksBeforeSkip)
+                {
+                    SkipQuietChunk(chunk);
+                    _s += chunk;
+                    long nextMel = _s * Sub;
+                    if (_melBase + _melRows <= nextMel)
+                    {
+                        // the mel frames of the skipped chunk were never computed: the next ones start at the next chunk
+                        _melBase = nextMel;
+                        _melRows = 0;
+                    }
+                    TrimBuffers();
+                    continue;
+                }
+            }
+            else
+            {
+                _quietRun = 0;
+            }
             RunChunk(_s, ms + f, chunk, chunk * Sub);
+            _modelChunks++;
             _s += chunk;
             TrimBuffers();
         }
+    }
+
+    private bool IsQuietChunk(long startSample, long endSample) =>
+        _quiet!.IsQuiet(Math.Max(0, startSample), endSample);
+
+    /// <summary>The chunk is silence: zero probabilities, silence embeddings, no front-end and no step graph.</summary>
+    private void SkipQuietChunk(int chunk)
+    {
+        var zeros = new float[chunk * Sub * Spk];
+        _timeline.Append(zeros);
+        _outProbs.AddRange(zeros);
+        var closed = new List<SpeakerTurn>();
+        _builder.Push(zeros, closed);
+        AddTurns(closed);
+        _state.UpdateSilent(chunk);
+        _skippedChunks++;
     }
 
     private void RunFinalSteps(CancellationToken ct)

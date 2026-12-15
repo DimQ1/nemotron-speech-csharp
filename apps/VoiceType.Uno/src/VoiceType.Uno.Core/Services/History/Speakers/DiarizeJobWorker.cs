@@ -149,7 +149,7 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots, 
         try
         {
             // The full timeline is kept: it becomes the stored run (about 23 MB per two hours).
-            var diarizer = new StreamingDiarizer(loaded, new StreamingDiarizerOptions { Preset = preset });
+            var diarizer = new StreamingDiarizer(loaded, new StreamingDiarizerOptions { Preset = preset, SkipQuietChunks = options.SkipQuietChunks });
             var g = loaded.Config.GetGeometry(preset);
             var mode = new DiarizationModeInfo
             {

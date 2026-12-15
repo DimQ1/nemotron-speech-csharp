@@ -18,6 +18,13 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
 {
     public const double WindowSeconds = 3;
     public const double MinSpeechSeconds = 1;
+
+    /// <summary>
+    /// New exclusive speech a channel needs since its last embedding before it is embedded again. Without it the speech of a turn
+    /// that ended stayed inside the look-back ring and was embedded again every second for up to 15 s (and entered the voice namer as
+    /// a duplicate window): the embedder ran in the silence after every turn.
+    /// </summary>
+    public const double MinFreshSeconds = 0.3;
     public const double RingSeconds = 16;
     public const double IntervalSeconds = 1;
     private const int N = SpeakerActivityTimeline.Speakers;
@@ -153,8 +160,8 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
                 if (aloneNow)
                     fresh += SpeakerActivityTimeline.FrameSeconds;
             }
-            if (picked.Count * SpeakerActivityTimeline.FrameSeconds < MinSpeechSeconds)
-                continue;
+            if (picked.Count * SpeakerActivityTimeline.FrameSeconds < MinSpeechSeconds || fresh < MinFreshSeconds)
+                continue; // too little speech, or nothing new since the last round (the fresh seconds keep adding up meanwhile)
 
             picked.Reverse();
             var audio = new float[picked.Count * frameSamples];

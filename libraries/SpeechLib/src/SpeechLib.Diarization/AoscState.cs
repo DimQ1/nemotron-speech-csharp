@@ -25,6 +25,7 @@ internal sealed class AoscState
     private float[] _embeds = [];
     private float[] _probs = [];
     private float[] _fifo = [];
+    private float[] _fifoProbs = [];   // the probabilities the last real step gave the FIFO rows (UpdateSilent reuses them)
     private bool _isCompressed;
 
     public AoscState(int fifoLen, int updatePeriod, float[] silenceEmbed, AoscParameters p)
@@ -86,6 +87,29 @@ internal sealed class AoscState
             _probs = cacheP;
         }
         _fifo = fifoEmbeds;
+        _fifoProbs = frameProbs.Length >= (nc + n) * NSpk
+            ? frameProbs.Slice((nc + n - FifoFrames) * NSpk, FifoFrames * NSpk).ToArray()
+            : [];
+    }
+
+    /// <summary>
+    /// <see cref="Update"/> for a chunk of <paramref name="nChunk"/> frames the model was not run on because the audio was silent: the
+    /// chunk's embeddings are the silence embedding of the model's config, its probabilities are zero, and the rows already in the
+    /// cache and the FIFO keep the probabilities the last real step gave them. Used by the live stage for long stretches of room tone.
+    /// </summary>
+    public void UpdateSilent(int nChunk)
+    {
+        int nc = CacheFrames;
+        int fifo = FifoFrames;
+        var chunkEmbeds = new float[nChunk * Hidden];
+        for (int i = 0; i < nChunk; i++)
+            _silence.CopyTo(chunkEmbeds.AsSpan(i * Hidden, Hidden));
+        var probs = new float[(nc + fifo + nChunk) * NSpk];
+        if (_probs.Length == nc * NSpk)
+            _probs.CopyTo(probs, 0);
+        if (_fifoProbs.Length == fifo * NSpk)
+            _fifoProbs.CopyTo(probs, nc * NSpk);
+        Update(chunkEmbeds, probs);
     }
 
     private (float[] Embeds, float[] Probs) Compress(float[] embeds, float[] probs)

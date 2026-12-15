@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Measures what a live recording costs on silence, room tone and speech (process CPU per second of audio, paced in real time):
+       the recognizer the Uno app builds, plus optionally the live speaker labels (diarizer stage) and the live voice-name probe.
+       Standalone on purpose (not in NemotronSpeech.slnx). Feeds files only; never opens a capture device. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\libraries\SpeechLib\src\SpeechLib.Providers\SpeechLib.Providers.csproj" />
+    <ProjectReference Include="..\..\apps\VoiceType.Uno\src\VoiceType.Uno.Core\VoiceType.Uno.Core.csproj" />
+  </ItemGroup>
+
+</Project>
