@@ -104,6 +104,40 @@ public sealed class VoiceMatcherTests
         Assert.Equal(VoiceMatchState.Unknown, m.State);
     }
 
+    [Theory]
+    [InlineData("en", VoiceMatchState.Named)]
+    [InlineData("en-US", VoiceMatchState.Named)]
+    [InlineData("ru", VoiceMatchState.Suggested)]
+    [InlineData("auto", VoiceMatchState.Suggested)]
+    [InlineData(null, VoiceMatchState.Suggested)]
+    [InlineData("de", VoiceMatchState.Suggested)]
+    public void Identify_ShouldUseTheAcceptLineOfTheSpeechLanguage(string? language, VoiceMatchState expected)
+    {
+        // Hybrid rule, L = 20, 3 s: en T = 0.419 + 0.060 log10 20 = 0.497, ru T = 0.539, the default (auto, unknown) = 0.536 (spike section 14).
+        var profile = new SpeakerModelProfile("fake-hybrid", 1, "fake-hybrid-onnx", "fake", VoiceFakes.Dim, SpeakerFeatureKind.ThreeDSpeaker, SpeakerThresholdRule.Hybrid);
+        var library = new VoiceLibrary();
+        library.AddPerson("Anna", [VoiceFakes.Stored(profile.Space, VoiceFakes.Vector(0), 4)]);   // a one-clip enrolment: no enrolment bonus
+        for (var i = 1; i < 20; i++)
+            library.AddPerson("Filler " + i, [VoiceFakes.Stored(profile.Space, VoiceFakes.Vector(8 + i % 6, 0.2, i), 4)]);
+        var m = VoiceMatcher.Identify([Probe("c", VoiceFakes.AtCosine(0, 0.52), 3)], library.People, profile, null, language).Single();
+        Assert.Equal(expected, m.State);
+    }
+
+    [Theory]
+    [InlineData(4, VoiceMatchState.Named)]
+    [InlineData(15, VoiceMatchState.Suggested)]
+    public void Identify_ShouldDemandMoreAgainstAPersonEnrolledWithMoreSpeech(double enrolledSeconds, VoiceMatchState expected)
+    {
+        // Hybrid, English, L = 20, 3 s probe: T = 0.497 against a 4 s enrolment, 0.527 against a 15 s one (spike section 14); the probe scores 0.52.
+        var profile = new SpeakerModelProfile("fake-hybrid", 1, "fake-hybrid-onnx", "fake", VoiceFakes.Dim, SpeakerFeatureKind.ThreeDSpeaker, SpeakerThresholdRule.Hybrid);
+        var library = new VoiceLibrary();
+        library.AddPerson("Anna", [VoiceFakes.Stored(profile.Space, VoiceFakes.Vector(0), enrolledSeconds)]);
+        for (var i = 1; i < 20; i++)
+            library.AddPerson("Filler " + i, [VoiceFakes.Stored(profile.Space, VoiceFakes.Vector(8 + i % 6, 0.2, i), 4)]);
+        var m = VoiceMatcher.Identify([Probe("c", VoiceFakes.AtCosine(0, 0.52), 3)], library.People, profile, null, "en").Single();
+        Assert.Equal(expected, m.State);
+    }
+
     [Fact]
     public void Identify_ShouldIgnorePeopleOfAnotherModel()
     {

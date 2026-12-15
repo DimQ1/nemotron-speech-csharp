@@ -190,7 +190,7 @@ public sealed partial class MainViewModel
             VoiceType.Uno.Voices.LiveSpeakerNames.Current = null;
             _liveVoices = VoiceType.Uno.Voices.LiveVoiceSession.TryStart(
                 App.Services.GetService<VoiceType.Uno.Voices.VoiceService>(),
-                App.Services.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(), speakers.Voices);
+                App.Services.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(), speakers.Voices, settings.Language);
             var stage = new LiveDiarizationStage(model, live, new LiveDiarizationOptions { Diarizer = _liveOptions });
             var session = new LiveSpeakerSession(
                 new LiveSpeakerSessionSettings(recognizer.SampleRate, recognizer.UtteranceCommits, recognizer.CommitLagSeconds),

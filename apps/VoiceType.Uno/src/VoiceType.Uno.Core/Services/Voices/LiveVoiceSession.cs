@@ -21,8 +21,11 @@ public sealed class LiveVoiceSession
     public LiveVoiceNamer Namer { get; }
     public VoiceService Service { get; }
 
-    /// <summary>Null when voices, live names, a model or a library with people are missing: the live screen then keeps "Speaker N".</summary>
-    public static LiveVoiceSession? TryStart(VoiceService? service, IVoiceEmbedderFactory factory, VoiceLibrarySettings settings)
+    /// <summary>
+    /// Null when voices, live names, a model or a library with people are missing: the live screen then keeps "Speaker N".
+    /// <paramref name="language"/> is the recognition language setting (ru, en, auto): it picks the accept line of the model's threshold rule.
+    /// </summary>
+    public static LiveVoiceSession? TryStart(VoiceService? service, IVoiceEmbedderFactory factory, VoiceLibrarySettings settings, string? language = null)
     {
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(settings);
@@ -35,7 +38,7 @@ public sealed class LiveVoiceSession
             if (factory.CreateLive() is not { } embedder)
                 return null;
             var probe = new LiveChannelEmbeddingProbe(embedder);
-            var namer = new LiveVoiceNamer(service.Library.People, profile);
+            var namer = new LiveVoiceNamer(service.Library.People, profile, language);
             probe.Embedded += (channel, embedding, fresh) => namer.OnWindow(channel, embedding.Vector, fresh);
             LiveSpeakerNames.Current = namer;
             return new LiveVoiceSession(probe, namer, service);

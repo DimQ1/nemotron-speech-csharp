@@ -378,3 +378,35 @@ file lists (13.6).
 DEBUG head, `VOICETYPE_DATA_ROOT=F:\nemotron-speech\voice-catalog\sandbox` with its own empty models root, `VOICETYPE_HF_BASE_URL=http://127.0.0.1:8765` (`hubserver.py`, a local stand-in that lists and serves the same file layout the HF repos will have, including a `reference/` folder that must not be fetched). No screenshots, no mouse, no audio.
 A fresh start downloaded all three models into the models root within about 30 s with no dialog: `nemotron-3-diarization-onnx-int8`, `campplus-zh-en-advanced-onnx` (`model.onnx`, `LICENSE`, `NOTICE.md`, `README.md`), `campp-titanet-s-hybrid-onnx` (`model.onnx`, `NOTICE.md`, `speaker_model.json`, `profile.json`, `README.md`, `licenses/*`); no `.partial` folder left, no `reference/`.
 Seen through UIA: Settings > General > "Licences and third-party notices" dialog (all sections, the installed model's NOTICE.md on demand); Settings > History > Voices model row ("Downloaded · 27.0 MB", Delete model with its confirmation, then "Not downloaded · 27.0 MB" and Download with live "28% · 7.4 MB / 27.0 MB" progress); Models > Speakers voice cards. Deleting CAM++ wrote `DeclinedModels: ["campplus-zh-en-advanced"]`; after a restart the hybrid (deleted on disk, not declined) came back and CAM++ did not; pressing Download cleared the choice.
+## 14. Accuracy ru / en: accept line per language, probe-length ramp, enrolment bonus
+
+Measured in `docs/research/asr/speaker-identification-spike.md` section 14 (stages 0 and 1; 2026-12-15, branch `feat/voice-accuracy-ru-en`). The vector space (`campp-titanet-s-hybrid@1`), the model and the stored vectors are unchanged; only the decision rule of the hybrid changed
+(data in `SpeakerThresholdRule.Hybrid`, no new setting, no extra CPU). CAM++ and the TitaNet rules keep their values: the new fields default to "no effect" and were measured for the hybrid only.
+
+### 14.1 What the rule does now (`SpeakerThresholdRule.Accept(people, probeSeconds, language, enrolmentSeconds)`)
+
+`T = line(language) + length bonus(probe) + enrolment bonus(person)`, `Suggest = T - 0.05`.
+
+| part | value | measured in the spike |
+|---|---|---|
+| line of the language | ru `0.462 + 0.059 log10 L`, en `0.419 + 0.060 log10 L`; auto, mixed, unknown: `0.455 + 0.062 log10 L` (the strict default) | 14.5: English gained 2.5 points clean and 13 at 10 dB at 1.1 % unknown-named; the ru line is the old one |
+| probe length | 0 up to 3 s, +0.017 at 5 s, +0.027 from 8 s, linear between (`LongProbeBonus`, `LongerProbeSeconds`, `LongerProbeBonus`); other models keep the flat +0.015 from 5 s | 14.4: the flat bonus let 8 s probes name 2.0 to 2.4 % of strangers, the ramp 1.4 to 1.7 % |
+| enrolment length | +0.03 against a person with 12 s of speech or more behind their vectors, 0 up to 5 s, linear between (`EnrolmentBonus`; per person, so the matcher thresholds per pair) | 14.6: the 1 % threshold is 0.03 higher against a 3-clip enrolment; without it 2.9 % of ru clean strangers got a name |
+
+Where the language comes from: `VoiceService.IdentifyRun` takes the detected language of the recording's current transcript version, else the requested one (`VoiceService.LanguageOf`; `auto` and empty mean unknown); the live names take `AppSettings.Language`
+(`MainViewModel.LiveSpeakers` -> `LiveVoiceSession.TryStart(..., language)` -> `LiveVoiceNamer(..., language)`). `VoiceMatcher.Identify(..., language)` passes it on. A language that is `auto` or not in `Languages` uses the strict default, i.e. the behaviour before this change.
+The held-name rule of the live namer (`SameName`, plain cosine) and the duplicate checks are unchanged.
+
+### 14.2 Effect (Common Voice, 3 s probe, 3-clip enrolment, ru, L = 100; right-name % / unknown-named %)
+
+clean 98.1 / 2.97 to 97.8 / 0.88; 10 dB 86.4 / 0.72 to 79.3 / 0.18; call 95.2 / 0.66 to 92.6 / 0.25. With an 8 s probe: clean 99.5 / 5.11 to 97.7 / 0.94, 10 dB 97.2 / 1.36 to 92.5 / 0.44. English one-clip, 3 s, L = 100: clean 93.7 / 0.21 to 96.2 / 1.11, 10 dB 73.4 / 0.12 to 86.4 / 0.45.
+**The price of one line for every condition:** noisy known people are named less often (the line is held where clean strangers stay at 1 %).
+
+### 14.3 Not changed on purpose (measured, no gain or not safe)
+
+Adaptive s-norm (+7 to +10 points on Common Voice, but 30 % of strangers named on VoxCeleb1-O with the Common Voice rule), fusion weight other than 0.5, max / top-k scoring, a quality gate or weights, a noise-aware bonus. Reasons and numbers: spike 14.4, 14.6 to 14.8.
+
+### 14.4 Tests and what was not verified
+
+`Unit_HybridProfileTests` (lines per language, ramp, enrolment bonus, language normalisation, other models unchanged), `VoiceMatcherTests` (the language line, the per-person enrolment threshold), `LiveVoiceNamerTests` (the recording language), `VoiceServiceTests.LanguageOf_*`.
+No UI Automation run: nothing in the UI changed. Not verified: the rule against the maintainer's own cross-session voices (the History has audio for 3 named people); a recording that switches language; models other than the hybrid.

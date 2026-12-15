@@ -69,6 +69,78 @@ public sealed class Unit_HybridProfileTests : IDisposable
     public void Accept_ShouldReproduceTheTableOfSection12_8(string name, int people, double expected) =>
         Assert.Equal(expected, RuleOf(name).Accept(people, 3), 3);
 
+    // ---- accuracy study ru / en (spike section 14): one accept line per language, a two-step probe-length bonus ---------------------------
+
+    [Theory]
+    [InlineData("ru", 20, 0.462 + 0.059 * 1.30103)]
+    [InlineData("RU", 100, 0.462 + 0.059 * 2)]
+    [InlineData("ru-RU", 300, 0.462 + 0.059 * 2.4771213)]
+    [InlineData("en", 20, 0.419 + 0.060 * 1.30103)]
+    [InlineData("en-US", 100, 0.419 + 0.060 * 2)]
+    [InlineData("en_GB", 300, 0.419 + 0.060 * 2.4771213)]
+    [InlineData("auto", 100, 0.455 + 0.062 * 2)]
+    [InlineData(null, 100, 0.455 + 0.062 * 2)]
+    [InlineData("", 100, 0.455 + 0.062 * 2)]
+    [InlineData("de", 100, 0.455 + 0.062 * 2)]
+    public void Accept_ShouldUseTheLineOfTheSpeechLanguage(string? language, int people, double expected) =>
+        Assert.Equal(expected, SpeakerThresholdRule.Hybrid.Accept(people, 3, language), 6);
+
+    [Fact]
+    public void Accept_ShouldBeLowerForEnglishThanForRussianAndNeverBelowEnglishForAuto()
+    {
+        var rule = SpeakerThresholdRule.Hybrid;
+        foreach (var people in new[] { 20, 100, 300 })
+        {
+            Assert.True(rule.Accept(people, 3, "en") < rule.Accept(people, 3, "ru"));
+            Assert.True(rule.Accept(people, 3, "en") < rule.Accept(people, 3));   // auto / unknown stay on the strict default line
+        }
+    }
+
+    [Theory]
+    [InlineData(2.0, 0.0)]
+    [InlineData(3.0, 0.0)]
+    [InlineData(4.0, 0.0085)]
+    [InlineData(5.0, 0.017)]
+    [InlineData(6.5, 0.022)]
+    [InlineData(8.0, 0.027)]
+    [InlineData(30.0, 0.027)]
+    public void Accept_ShouldGrowWithTheProbeLengthUpToEightSeconds(double seconds, double bonus) =>
+        Assert.Equal(SpeakerThresholdRule.Hybrid.Accept(100, 3, "en") + bonus, SpeakerThresholdRule.Hybrid.Accept(100, seconds, "en"), 9);
+
+    [Theory]
+    [InlineData(0, 0.0)]       // unknown enrolment length: no bonus
+    [InlineData(4, 0.0)]
+    [InlineData(5, 0.0)]
+    [InlineData(8.5, 0.015)]
+    [InlineData(12, 0.03)]
+    [InlineData(60, 0.03)]
+    public void Accept_ShouldAskMoreAgainstAPersonEnrolledWithMoreSpeech(double enrolmentSeconds, double bonus) =>
+        Assert.Equal(SpeakerThresholdRule.Hybrid.Accept(100, 3, "en") + bonus, SpeakerThresholdRule.Hybrid.Accept(100, 3, "en", enrolmentSeconds), 9);
+
+    [Fact]
+    public void Suggest_ShouldFollowTheEnrolmentBonus() =>
+        Assert.Equal(SpeakerThresholdRule.Hybrid.Accept(100, 3, "ru", 15) - 0.05, SpeakerThresholdRule.Hybrid.Suggest(100, 3, "ru", 15), 9);
+
+    [Fact]
+    public void OtherModels_ShouldKeepOneLineAndTheFlatBonus()
+    {
+        var rule = SpeakerThresholdRule.CamPlus;
+        Assert.Equal(rule.Accept(100, 3), rule.Accept(100, 3, "en"), 9);
+        Assert.Equal(rule.Accept(100, 3) + 0.015, rule.Accept(100, 30), 9);
+        Assert.Empty(rule.Languages);
+        Assert.Equal(rule.Accept(100, 3), rule.Accept(100, 3, null, 60), 9);   // the enrolment bonus is measured for the hybrid only
+    }
+
+    [Theory]
+    [InlineData("ru-RU", "ru")]
+    [InlineData(" EN ", "en")]
+    [InlineData("auto", null)]
+    [InlineData("AUTO", null)]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public void NormalizeLanguage_ShouldGiveTheTwoLetterCode(string? tag, string? expected) =>
+        Assert.Equal(expected, SpeakerThresholdRule.NormalizeLanguage(tag));
+
     [Fact]
     public void Suggest_ShouldUseTheModelsOwnOffset()
     {

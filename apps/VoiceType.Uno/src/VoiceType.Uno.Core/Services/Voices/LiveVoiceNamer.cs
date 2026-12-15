@@ -65,16 +65,19 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
 
     private readonly IReadOnlyList<VoicePerson> _library;
     private readonly SpeakerModelProfile _profile;
+    private readonly string? _language;
     private readonly Lock _gate = new();
     private readonly Dictionary<int, ChannelState> _channels = [];
     private long _version;
 
     /// <param name="library">A snapshot of the library at the start of the recording.</param>
     /// <param name="profile">The model that makes the vectors (its space and rule).</param>
-    public LiveVoiceNamer(IReadOnlyList<VoicePerson> library, SpeakerModelProfile profile)
+    /// <param name="language">The recognition language of the recording (ru, en, auto, null): picks the rule's accept line of that language.</param>
+    public LiveVoiceNamer(IReadOnlyList<VoicePerson> library, SpeakerModelProfile profile, string? language = null)
     {
         _library = library;
         _profile = profile;
+        _language = language;
     }
 
     public long Version
@@ -157,7 +160,7 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
         var probes = open.Select(kv => (kv, Probe: Probe(kv.Value))).Where(x => x.Probe is not null).ToList();
         if (probes.Count > 0 && libraryCount > 0)
         {
-            var matches = VoiceMatcher.Identify(probes.Select(x => x.Probe!).ToList(), _library, _profile, takenNames);
+            var matches = VoiceMatcher.Identify(probes.Select(x => x.Probe!).ToList(), _library, _profile, takenNames, _language);
             for (var i = 0; i < probes.Count; i++)
                 Apply(probes[i].kv.Value, matches[i]);
         }

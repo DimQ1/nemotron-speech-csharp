@@ -34,6 +34,24 @@ public sealed class LiveVoiceNamerTests
         Assert.Equal(new LiveSpeakerLabel("Anna", false), namer.NameOf(2));
     }
 
+    [Theory]
+    [InlineData("en", true)]
+    [InlineData("ru", false)]
+    [InlineData("auto", false)]
+    public void Name_ShouldFollowTheAcceptLineOfTheRecordingLanguage(string language, bool named)
+    {
+        // Hybrid rule, L = 20: en T(3 s) = 0.497, ru 0.539; four windows of cosine 0.52 (4 s of speech: bonus 0.0085, so en 0.506, ru 0.548).
+        var profile = new SpeakerModelProfile("fake-hybrid", 1, "fake-hybrid-onnx", "fake", VoiceFakes.Dim, SpeakerFeatureKind.ThreeDSpeaker, SpeakerThresholdRule.Hybrid);
+        var library = new VoiceLibrary();
+        library.AddPerson("Anna", [VoiceFakes.Stored(profile.Space, VoiceFakes.Vector(0), 4)]);    // a one-clip enrolment: no enrolment bonus
+        for (var i = 1; i < 20; i++)
+            library.AddPerson("Filler " + i, [VoiceFakes.Stored(profile.Space, VoiceFakes.Vector(8 + i % 6, 0.2, i), 4)]);
+        var namer = new LiveVoiceNamer(library.People, profile, language);
+        for (var i = 0; i < 4; i++)
+            namer.OnWindow(0, VoiceFakes.AtCosine(0, 0.52), 1);
+        Assert.Equal(named, namer.NameOf(0) is { IsSuggestion: false });
+    }
+
     [Fact]
     public void UnknownVoice_ShouldKeepItsNumber()
     {

@@ -338,7 +338,7 @@ public sealed class VoiceService
             if (probes.Count == 0)
                 return [];
 
-            var matches = VoiceMatcher.Identify(probes, Library.People, embedder.Profile, SpeakerNaming.NamesInUse(manifest, runId: runId));
+            var matches = VoiceMatcher.Identify(probes, Library.People, embedder.Profile, SpeakerNaming.NamesInUse(manifest, runId: runId), LanguageOf(manifest));
             Apply(recordingId, runId, matches);
             return matches;
         }
@@ -352,6 +352,18 @@ public sealed class VoiceService
             Console.WriteLine($"[VoiceType.Uno] Voice recognition of {recordingId} failed: {ex.Message}");
             return [];
         }
+    }
+
+    /// <summary>The speech language of a recording for the threshold rule: the language the recognizer detected, else the one requested; null for auto or unknown.</summary>
+    public static string? LanguageOf(RecordingManifest manifest)
+    {
+        var language = manifest.Current?.Language;
+        foreach (var code in new[] { language?.Detected, language?.Requested })
+        {
+            if (SpeakerThresholdRule.NormalizeLanguage(code) is { } normalized)
+                return normalized;
+        }
+        return null;
     }
 
     private void Apply(string recordingId, string runId, IReadOnlyList<VoiceMatch> matches)
