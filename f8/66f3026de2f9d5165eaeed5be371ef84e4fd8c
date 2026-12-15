@@ -1,0 +1,19 @@
+apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj
+  s_94617e18fc90e6::t_1b432a1242248b 144-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f866f3026de2f9d5165eaeed5be371ef84e4fd8c",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
