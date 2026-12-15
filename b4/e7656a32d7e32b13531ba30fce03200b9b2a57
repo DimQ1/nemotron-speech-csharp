@@ -1,0 +1,29 @@
+AGENTS.md
+  s_94617e18fc90e6::t_8e29994e8160e8 168
+libraries/SpeechLib/src/SpeechLib.Diarization/AoscState.cs
+  s_94617e18fc90e6::t_624640ab00a104 28,90-112
+libraries/SpeechLib/src/SpeechLib.Diarization/StreamingDiarizer.cs
+  s_94617e18fc90e6::t_f058e968f1c7f9 60-67,108-115,152-161,181-186,290,374-395,397,403-418
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_StreamingDiarizerQuietTests.cs
+  s_94617e18fc90e6::t_48d454ce59113a 1-155
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/DiarizeJobWorker.cs
+  s_94617e18fc90e6::t_29b27f407d2afe 152
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveDiarizationOptions.cs
+  s_94617e18fc90e6::t_3d63222bae7eff 16-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b4e7656a32d7e32b13531ba30fce03200b9b2a57",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
