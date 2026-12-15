@@ -22,16 +22,16 @@ public static class LlmModelCatalog
     [
         new LlmModelInfo(
             DefaultId, "Gemma 4 E2B", "litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm",
-            2_588_147_712, 4096, 4.0, true,
+            2_481_831_936, 4096, 4.0, true,
             "Fast and light. Good for live translation and short chats.",
-            "The default model: 2.6 GB on disk, about 3 GB of memory while loaded. Runs on phones and laptops, " +
+            "The default model: 2.5 GB on disk, about 3 GB of memory while loaded. Runs on phones and laptops, " +
             "translates live without lag and answers simple questions about a recording."),
         new LlmModelInfo(
             "gemma-4-e4b", "Gemma 4 E4B", "litert-community/gemma-4-E4B-it-litert-lm", "gemma-4-E4B-it.litertlm",
-            3_659_530_240, 8192, 8.0, false,
+            3_486_040_064, 8192, 8.0, false,
             "Better answers and translation, twice the reading window. Wants the GPU.",
             "Noticeably more accurate chat answers and summaries of long recordings, and a longer context window " +
-            "(8192 tokens). 3.7 GB on disk. Use the GPU backend: on the CPU it generates about 4 words per second " +
+            "(8192 tokens). 3.5 GB on disk. Use the GPU backend: on the CPU it generates about 4 words per second " +
             "and needs half a minute to read a long question. Desktop only."),
         new LlmModelInfo(
             "gemma-4-12b", "Gemma 4 12B", "litert-community/gemma-4-12B-it-litert-lm", "gemma-4-12B-it.litertlm",
