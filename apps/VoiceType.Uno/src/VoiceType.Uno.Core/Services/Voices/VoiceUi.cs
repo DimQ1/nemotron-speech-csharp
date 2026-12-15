@@ -79,7 +79,8 @@ public static class VoiceUi
         VoiceEnrolStatus.NoAudio => Loc.T("Voices.Remember.NoAudio"),
         VoiceEnrolStatus.NoRun => Loc.T("Voices.Remember.NoRun"),
         VoiceEnrolStatus.NotEnoughSpeech => Loc.F("Voices.Remember.NotEnough",
-            SpeakersUi.Duration(prep.SpeechSeconds), SpeakersUi.Duration(VoiceService.MinEnrolSeconds)),
+            // Rounded down: 9.8 s must not read "only 10 s, at least 10 s needed".
+            SpeakersUi.Duration(Math.Floor(prep.SpeechSeconds)), SpeakersUi.Duration(VoiceService.MinEnrolSeconds)),
         VoiceEnrolStatus.Failed => Loc.F("Voices.Remember.Failed", prep.Message ?? ""),
         _ => null,
     };

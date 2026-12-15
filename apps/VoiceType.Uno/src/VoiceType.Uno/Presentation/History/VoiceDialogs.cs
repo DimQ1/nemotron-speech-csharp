@@ -130,6 +130,16 @@ internal static class VoiceDialogs
             CloseButtonText = Loc.T("Voices.Sheet.Done"),
         };
 
+        // A confirmation is a dialog of its own and WinUI allows one open ContentDialog per window (a nested ShowAsync throws and
+        // ShowSafeAsync swallows it, so Forget / Delete all did nothing in the Store app): the sheet closes, the action runs, the sheet
+        // opens again.
+        Func<Task>? outside = null;
+        void RunOutside(Func<Task> action)
+        {
+            outside = action;
+            dialog.Hide();
+        }
+
         void Rebuild()
         {
             list.Children.Clear();
@@ -157,30 +167,36 @@ internal static class VoiceDialogs
             if (people.Count > 1)
                 actions.Children.Add(ActionButton(Loc.T("Voices.Sheet.FindDuplicates"), () => FindDuplicatesAsync(model)));
             if (people.Count > 0)
-                actions.Children.Add(ActionButton(Loc.T("Voices.Sheet.DeleteAll"), async () =>
+                actions.Children.Add(ActionButton(Loc.T("Voices.Sheet.DeleteAll"), () =>
                 {
-                    if (!await HistoryDialogs.AskAsync(root, Loc.T("Voices.DeleteAll.Title"), Loc.F("Voices.DeleteAll.Body", people.Count), Loc.T("Voices.Sheet.DeleteAll")))
-                        return;
-                    await Task.Run(() => service.DeleteAll());
-                    Rebuild();
+                    RunOutside(async () =>
+                    {
+                        if (await HistoryDialogs.AskAsync(root, Loc.T("Voices.DeleteAll.Title"), Loc.F("Voices.DeleteAll.Body", people.Count), Loc.T("Voices.Sheet.DeleteAll")))
+                            await Task.Run(() => service.DeleteAll());
+                    });
+                    return Task.CompletedTask;
                 }));
         }
 
-        async Task FindDuplicatesAsync(SpeechLib.Diarization.SpeakerModelProfile model)
+        Task FindDuplicatesAsync(SpeechLib.Diarization.SpeakerModelProfile model)
         {
             var pairs = VoiceDuplicates.FindPairs(service.Library, model);
             if (pairs.Count == 0)
             {
                 status.Text = Loc.T("Voices.Duplicates.None");
-                return;
+                return Task.CompletedTask;
             }
             var (a, b, _) = pairs[0];
-            if (await HistoryDialogs.AskAsync(root, Loc.F("Voices.Duplicates.Pair", a.Name, b.Name), Loc.F("Voices.Duplicates.Body", a.Name, b.Name),
-                    Loc.F("Voices.Duplicates.Merge", a.Name), Loc.T("Voices.Duplicates.Keep")))
-                service.Library.Merge(a.Id, b.Id);
-            else
-                service.Library.MarkNotSame(a.Id, b.Id);
-            Rebuild();
+            RunOutside(async () =>
+            {
+                var merge = await HistoryDialogs.AskAsync(root, Loc.F("Voices.Duplicates.Pair", a.Name, b.Name), Loc.F("Voices.Duplicates.Body", a.Name, b.Name),
+                    Loc.F("Voices.Duplicates.Merge", a.Name), Loc.T("Voices.Duplicates.Keep"));
+                if (merge)
+                    service.Library.Merge(a.Id, b.Id);
+                else
+                    service.Library.MarkNotSame(a.Id, b.Id);
+            });
+            return Task.CompletedTask;
         }
 
         UIElement Row(VoicePerson person, string space)
@@ -194,13 +210,11 @@ internal static class VoiceDialogs
             grid.Children.Add(text);
             var forget = new Button { Content = Loc.T("Voices.Sheet.Forget"), MinHeight = 44, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(forget, Loc.F("Voices.Sheet.ForgetName", person.Name));
-            forget.Click += async (_, _) =>
+            forget.Click += (_, _) => RunOutside(async () =>
             {
-                if (!await HistoryDialogs.AskAsync(root, Loc.F("Voices.Forget.Title", person.Name), Loc.T("Voices.Forget.Body"), Loc.T("Voices.Sheet.Forget")))
-                    return;
-                await Task.Run(() => service.Forget(person.Id));
-                Rebuild();
-            };
+                if (await HistoryDialogs.AskAsync(root, Loc.F("Voices.Forget.Title", person.Name), Loc.T("Voices.Forget.Body"), Loc.T("Voices.Sheet.Forget")))
+                    await Task.Run(() => service.Forget(person.Id));
+            });
             Grid.SetColumn(forget, 1);
             grid.Children.Add(forget);
             return new Border
@@ -220,7 +234,14 @@ internal static class VoiceDialogs
             return button;
         }
 
-        Rebuild();
-        await HistoryDialogs.ShowSafeAsync(dialog);
+        while (true)
+        {
+            outside = null;
+            Rebuild();
+            await HistoryDialogs.ShowSafeAsync(dialog);
+            if (outside is not { } action)
+                break;
+            await action();
+        }
     }
 }
