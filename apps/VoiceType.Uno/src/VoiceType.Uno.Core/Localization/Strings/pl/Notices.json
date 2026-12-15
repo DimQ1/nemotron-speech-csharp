@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Zamknij",
+  "Notices.Field.Author": "Autor: {0}",
+  "Notices.Field.Changes": "Zmiany: {0}",
+  "Notices.Field.Licence": "Licencja: {0}",
+  "Notices.Field.LicenceLink": "Tekst licencji: {0}",
+  "Notices.Field.Source": "Źródło: {0}",
+  "Notices.Field.Unchanged": "Zmiany: brak, plik jest używany w opublikowanej postaci.",
+  "Notices.Intro": "VoiceType może pobierać i uruchamiać poniższe modele. Należą do swoich autorów i są używane na podanych licencjach. Same teksty licencji są po angielsku.",
+  "Notices.Link": "Licencje i autorzy",
+  "Notices.Link.Detail": "Autorzy i licencje modeli, które aplikacja może pobrać i uruchomić.",
+  "Notices.ModelNotice.Hide": "Ukryj tę informację",
+  "Notices.ModelNotice.Show": "Pokaż informację dołączoną do modelu",
+  "Notices.Section.Exports": "Skąd pochodzą modele głosu",
+  "Notices.Section.Other": "Modele rozpoznawania mowy i wykrywania mówców",
+  "Notices.Section.Voice": "Modele głosu",
+  "Notices.Status.Installed": "Zainstalowano na tym urządzeniu",
+  "Notices.Status.NotInstalled": "Nie pobrano",
+  "Notices.Title": "Licencje i informacje o komponentach zewnętrznych"
+}

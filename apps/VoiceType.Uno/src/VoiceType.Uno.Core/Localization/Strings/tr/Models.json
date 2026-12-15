@@ -253,5 +253,9 @@
   "Models.Storage.MoveButton": "Yeniden başlatınca taşı",
   "Models.Storage.KeepButton": "Eski konumu koru",
   "Models.Storage.CancelButton": "İptal",
-  "Models.Storage.PendingMoveNote": "Modeller uygulama yeniden başladığında şuraya taşınacak: {0}"
+  "Models.Storage.PendingMoveNote": "Modeller uygulama yeniden başladığında şuraya taşınacak: {0}",
+  "Models.Downloads.VoiceModelJob": "Ses modeli: {0}",
+  "Models.Voices.Header": "Ses modelleri",
+  "Models.Voices.Intro": "Bu modeller kişileri seslerinden tanır (Ayarlar > Geçmiş > Sesler). Biri yeterlidir; varsayılan CAM++ modelidir.",
+  "Models.Voices.Status.Active": "Seslerde kullanılıyor"
 }

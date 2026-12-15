@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Закрыть",
+  "Notices.Field.Author": "Автор: {0}",
+  "Notices.Field.Changes": "Изменения: {0}",
+  "Notices.Field.Licence": "Лицензия: {0}",
+  "Notices.Field.LicenceLink": "Текст лицензии: {0}",
+  "Notices.Field.Source": "Источник: {0}",
+  "Notices.Field.Unchanged": "Изменения: нет, файл используется в опубликованном виде.",
+  "Notices.Intro": "VoiceType может скачивать и запускать перечисленные ниже модели. Они принадлежат своим авторам и используются на условиях указанных лицензий. Сами тексты лицензий приведены на английском.",
+  "Notices.Link": "Лицензии и авторы",
+  "Notices.Link.Detail": "Авторы и лицензии моделей, которые приложение может скачать и запускать.",
+  "Notices.ModelNotice.Hide": "Скрыть это уведомление",
+  "Notices.ModelNotice.Show": "Показать уведомление, пришедшее вместе с моделью",
+  "Notices.Section.Exports": "Откуда взяты голосовые модели",
+  "Notices.Section.Other": "Модели распознавания речи и определения говорящих",
+  "Notices.Section.Voice": "Голосовые модели",
+  "Notices.Status.Installed": "Установлена на этом устройстве",
+  "Notices.Status.NotInstalled": "Не скачана",
+  "Notices.Title": "Лицензии и уведомления о сторонних компонентах"
+}

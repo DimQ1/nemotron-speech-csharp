@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "Fechar",
+  "Notices.Field.Author": "Autor: {0}",
+  "Notices.Field.Changes": "Alterações: {0}",
+  "Notices.Field.Licence": "Licença: {0}",
+  "Notices.Field.LicenceLink": "Texto da licença: {0}",
+  "Notices.Field.Source": "Fonte: {0}",
+  "Notices.Field.Unchanged": "Alterações: nenhuma, o arquivo é usado como publicado.",
+  "Notices.Intro": "O VoiceType pode baixar e executar os modelos abaixo. Eles pertencem a seus autores e são usados sob as licenças indicadas. Os textos das licenças estão em inglês.",
+  "Notices.Link": "Licenças e créditos",
+  "Notices.Link.Detail": "Créditos e licenças dos modelos que o app pode baixar e executar.",
+  "Notices.ModelNotice.Hide": "Ocultar esse aviso",
+  "Notices.ModelNotice.Show": "Mostrar o aviso que veio com o modelo",
+  "Notices.Section.Exports": "De onde vêm os modelos de voz",
+  "Notices.Section.Other": "Modelos de reconhecimento de fala e detecção de falantes",
+  "Notices.Section.Voice": "Modelos de voz",
+  "Notices.Status.Installed": "Instalado neste dispositivo",
+  "Notices.Status.NotInstalled": "Não baixado",
+  "Notices.Title": "Licenças e avisos de terceiros"
+}

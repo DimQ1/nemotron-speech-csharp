@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml.Automation;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Localization;
 using VoiceType.Uno.Presentation.SettingsUi;
@@ -29,6 +30,7 @@ public sealed partial class HistorySettingsPage : Page
     {
         base.OnNavigatedTo(e);
         LoadValues();
+        SubscribeVoiceModels();
 #if !VOICE_TYPE_WINDOWS
         try
         {
@@ -45,6 +47,7 @@ public sealed partial class HistorySettingsPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        UnsubscribeVoiceModels();
 #if !VOICE_TYPE_WINDOWS
         if (_systemNavigation is not null)
             _systemNavigation.BackRequested -= OnSystemBackRequested;
@@ -163,7 +166,28 @@ public sealed partial class HistorySettingsPage : Page
 
     // ── Voices (opt-in voice library) ───────────────────────────────────────
 
-    private IReadOnlyList<SpeechLib.Diarization.SpeakerModelProfile> _voiceModels = [];
+    /// <summary>One entry of the voice-model choice: a catalog model (installed or not) or an installed model the catalog does not know (TitaNet folders).</summary>
+    private sealed class VoiceChoice(string id, string title, VoiceCatalogModel? catalog, bool installed)
+    {
+        public string Id { get; } = id;
+        public string Title { get; } = title;
+        public VoiceCatalogModel? Catalog { get; } = catalog;
+        public bool Installed { get; } = installed;
+    }
+
+    private List<VoiceChoice> _voiceChoices = [];
+    private IVoiceModelService? _voiceModelService;
+    private string _voiceInstalledKey = "";
+
+    private static List<VoiceChoice> BuildVoiceChoices(IReadOnlyList<SpeechLib.Diarization.SpeakerModelProfile> installed, IVoiceModelService? models)
+    {
+        var choices = new List<VoiceChoice>();
+        foreach (var model in models?.Models ?? [])
+            choices.Add(new VoiceChoice(model.Id, model.Title, model, installed.Any(p => p.Id == model.Id)));
+        foreach (var profile in installed.Where(p => choices.All(c => c.Id != p.Id)))
+            choices.Add(new VoiceChoice(profile.Id, profile.Title, null, true));
+        return choices;
+    }
 
     private void LoadVoices(HistorySettings h)
     {
@@ -177,15 +201,20 @@ public sealed partial class HistorySettingsPage : Page
         VoicesLiveSwitch.IsEnabled = voices.Enabled && SpeakerSettings.LiveLabelsAvailable(OperatingSystem.IsAndroid());
 
         var factory = App.Services.GetService<IVoiceEmbedderFactory>();
-        _voiceModels = factory?.Installed ?? [];
-        var active = service.ActiveModel;
-        // The model choice appears only when a model is there (CAM++ is the default; TitaNet shows up when its folder is installed).
-        var hasModel = _voiceModels.Count > 0;
-        VoicesModelRow.Visibility = VoicesModelDivider.Visibility = hasModel ? Visibility.Visible : Visibility.Collapsed;
-        Fill(VoicesModelCombo, _voiceModels.Select(m => m.Title), Math.Max(0, _voiceModels.ToList().FindIndex(m => m.Id == active?.Id)));
-        VoicesModelCombo.IsEnabled = voices.Enabled && _voiceModels.Count > 1;
-        VoicesModelDetail.Text = VoiceUi.ModelDetail(active);
+        var installed = factory?.Installed ?? [];
+        _voiceInstalledKey = string.Join(',', installed.Select(p => p.Id));
+        _voiceModelService = App.Services.GetService<IVoiceModelService>();
+        // The models arrive on their own in the background; the choice lists the catalog models too, with a note while one is not on this device.
+        _voiceChoices = BuildVoiceChoices(installed, _voiceModelService);
+        var wanted = SpeechLib.Diarization.SpeakerModelProfiles.ById(voices.ModelId)?.Id ?? SpeechLib.Diarization.SpeakerModelProfiles.Default.Id;
+        var selected = Math.Max(0, _voiceChoices.FindIndex(c => c.Id == wanted));
+        VoicesModelRow.Visibility = VoicesModelDivider.Visibility = _voiceChoices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Fill(VoicesModelCombo, _voiceChoices.Select(c => c.Installed || c.Catalog is null ? c.Title : VoiceModelCatalog.NotDownloadedLabel(c.Title)), selected);
+        VoicesModelCombo.IsEnabled = voices.Enabled && _voiceChoices.Count > 1;
+        var profile = _voiceChoices.Count > 0 ? SpeechLib.Diarization.SpeakerModelProfiles.ById(_voiceChoices[selected].Id) : null;
+        VoicesModelDetail.Text = VoiceUi.ModelDetail(profile);
         VoicesModelDetail.Visibility = VoicesModelDetail.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateVoiceDownloadRow();
 
         var status = service.Status;
         VoicesStatus.Text = VoiceUi.StatusLine(status);
@@ -193,6 +222,58 @@ public sealed partial class HistorySettingsPage : Page
         VoicesNote.Visibility = VoicesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         VoicesManageButton.IsEnabled = voices.Enabled && !status.ModelMissing;
     }
+
+    private VoiceChoice? SelectedVoiceChoice =>
+        VoicesModelCombo.SelectedIndex >= 0 && VoicesModelCombo.SelectedIndex < _voiceChoices.Count ? _voiceChoices[VoicesModelCombo.SelectedIndex] : null;
+
+    /// <summary>The download row under the model choice: status and progress while the model arrives, Download / Cancel / Delete otherwise.</summary>
+    private void UpdateVoiceDownloadRow()
+    {
+        var model = SelectedVoiceChoice?.Catalog;
+        var visible = model is not null && _voiceModelService is not null;
+        VoicesDownloadRow.Visibility = VoicesDownloadDivider.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible || model is null || _voiceModelService is not { } models)
+            return;
+
+        var size = VoiceModelCatalog.SizeText(model);
+        var state = models.StateOf(model);
+        VoicesDownloadBar.Visibility = state == VoiceModelState.Downloading ? Visibility.Visible : Visibility.Collapsed;
+        VoicesDownloadBar.Value = models.DownloadPercent(model) ?? 0;
+        VoicesDeleteButton.Visibility = state is VoiceModelState.Installed or VoiceModelState.Active ? Visibility.Visible : Visibility.Collapsed;
+        VoicesDownloadButton.Visibility = state is VoiceModelState.Installed or VoiceModelState.Active ? Visibility.Collapsed : Visibility.Visible;
+        var action = Loc.T(state == VoiceModelState.Downloading ? "Voices.Model.Download.Cancel" : "Voices.Model.Download.Download");
+        VoicesDownloadButton.Content = action;
+        AutomationProperties.SetName(VoicesDownloadButton, action + " " + model.Title);
+        VoicesDownloadStatus.Text = state switch
+        {
+            VoiceModelState.Downloading => models.DownloadProgressText(model) ?? "",
+            VoiceModelState.NotInstalled => models.LastError is { Length: > 0 } error
+                ? Loc.F("Voices.Model.Download.NotInstalled", size) + " · " + error
+                : Loc.F("Voices.Model.Download.NotInstalled", size),
+            _ => Loc.F("Voices.Model.Download.Installed", size),
+        };
+    }
+
+    private void SubscribeVoiceModels()
+    {
+        if (App.Services.GetService<IVoiceModelService>() is { } models)
+            models.Changed += OnVoiceModelsChanged;
+    }
+
+    private void UnsubscribeVoiceModels()
+    {
+        if (App.Services.GetService<IVoiceModelService>() is { } models)
+            models.Changed -= OnVoiceModelsChanged;
+    }
+
+    private void OnVoiceModelsChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        var installed = string.Join(',', (App.Services.GetService<IVoiceEmbedderFactory>()?.Installed ?? []).Select(p => p.Id));
+        if (installed != _voiceInstalledKey)
+            LoadVoicesLater(); // a model arrived or went: the choice, the status line and the buttons change
+        else
+            UpdateVoiceDownloadRow();
+    });
 
     private void Voices_Toggled(object sender, RoutedEventArgs e)
     {
@@ -213,13 +294,34 @@ public sealed partial class HistorySettingsPage : Page
 
     private void VoicesModel_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || VoicesModelCombo.SelectedIndex < 0 || VoicesModelCombo.SelectedIndex >= _voiceModels.Count)
+        if (_loading || SelectedVoiceChoice is not { } choice)
             return;
-        var id = _voiceModels[VoicesModelCombo.SelectedIndex].Id;
-        HistoryServices.UpdateHistorySettings(h => h.Speakers.Voices.ModelId = id);
+        HistoryServices.UpdateHistorySettings(h => h.Speakers.Voices.ModelId = choice.Id);
         LoadVoicesLater(); // switching the model makes the stored vectors of the other model unusable: the status line says so
     }
 
+    private void VoicesDownload_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedVoiceChoice?.Catalog is not { } model || _voiceModelService is not { } models)
+            return;
+        if (models.StateOf(model) == VoiceModelState.Downloading)
+            models.CancelDownload(model);
+        else
+            models.StartDownload(model);
+        UpdateVoiceDownloadRow();
+    }
+
+    private async void VoicesDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedVoiceChoice?.Catalog is not { } model || _voiceModelService is not { } models)
+            return;
+        var confirmed = await HistoryDialogs.AskAsync(XamlRoot, Loc.F("Voices.Model.Delete.Title", model.Title),
+            Loc.F("Voices.Model.Delete.Body", VoiceModelCatalog.SizeText(model)), Loc.T("Voices.Model.Download.Delete"));
+        if (!confirmed)
+            return;
+        models.Delete(model);
+        LoadVoicesLater();
+    }
     private async void VoicesManage_Click(object sender, RoutedEventArgs e)
     {
         await VoiceDialogs.ShowVoicesAsync(XamlRoot);

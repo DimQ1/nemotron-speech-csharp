@@ -232,7 +232,7 @@ it stays the plan B if serialised sharing ever crashes on another GPU or driver.
 - ~~TitaNet thresholds are placeholders~~ replaced by the measured rules of spike sections 12.8 and 13.6 (see section 12 below; `IsMeasured` is true for all four models, the UI still says so only for a model nobody measured). TitaNet-small and -large in the real app were not run (no `titanet-*-onnx` folder in the app's model root); the hybrid was.
 - Cross-session / cross-device identification is still unmeasurable with Common Voice (spike 9): all accept rates are upper bounds. Probes longer than 8 s (the offline run uses up to 30 s of speech, capped at 8 s for the threshold) and the +0.015 long-probe bonus are **not evaluated**.
 - "Recent people first" tier, margin rule, s-norm: not built (as decided). Libraries above 300 people are not tested (the design ceiling); 300 people load and match in tests in well under a second.
-- No catalog entry or download for CAM++ or TitaNet (the models are discovered in `<models root>/diarization/`; copying a folder is enough); our own ONNX conversion and the HF publication of the CAM++ weights are open (spike section 2).
+- CAM++ and the hybrid are in the app catalog and download on their own (section 13); TitaNet-small and -large have no catalog entry (found only when their folder is in `<models root>/diarization/`).
 - Phones: the voice library is not offered on Android differently from the History speaker features (live names need live labels, which are desktop-only); no device test. The GPU compute row is never offered on Android or iOS.
 - Voice enrolment needs the recording's audio: after the retention (30 days) or the storage cap deletes it, only the vectors already in the library remain; "Add again from History" reports the recordings without audio.
 - A scored DER of the GPU diarizer; the MSIX worker; other GPU vendors (the Intel iGPU is refused by design).
@@ -319,4 +319,62 @@ Not repeated: the duplicate dialogs, Forget and Delete all (model independent, s
 - Whether the hybrid beats CAM++ across sessions, rooms and microphones (Common Voice has one session per person), and the +0.015 bonus for 5 s probes (not evaluated for any model); the same-name margin of 0.10 is the study's suggestion, its real cross-session effect is unmeasured.
 - TitaNet-small and -large in the real app and in C# parity on the clips of the study (TitaNet-small and -large parity from the earlier phase only); the hybrid on WebGPU (measured by the study as about 10 times slower; not retried).
 - Resident memory of the hybrid session; phones; the hybrid on Android/iOS/macOS/Linux heads (only the Windows desktop head was run).
-- Attribution text of `NOTICE.md` (CAM++ Apache-2.0, TitaNet CC BY 4.0 / NeMo Apache-2.0) is not yet shown in an about screen; the model is not in the app catalog or downloadable (copy the folder into `<models root>/diarization/`); nothing was uploaded to Hugging Face.
+- The hybrid on the other heads is unverified (see section 13.5 for the download and the notices screen).
+
+## 13. Download in the app (catalog, automatic fetch, notices screen)
+
+Branch `feat/voice-models-catalog`. The two voice models are fetched by the app itself, like the diarizer; nothing has to be copied by hand any more (a hand-copied folder still works and counts as installed).
+
+### 13.1 Catalog and checks
+
+`VoiceType.Uno.Core/Services/Voices/VoiceModelCatalog.cs` (the repo ids live in `VoiceModelRepos`, nowhere else):
+
+| model | repo | `model.onnx` | SHA-256 |
+|---|---|---|---|
+| CAM++ zh-en (default) | `DimQ1/campplus-zh-en-advanced-onnx` | 28,281,165 bytes | `53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b` (the sherpa-onnx file, unchanged) |
+| CAM++ + TitaNet-small hybrid | `DimQ1/speaker-embedding-hybrid-onnx` | 57,585,403 bytes | `00918e3505c3e2c5b08db55d516aaf2ac296caf5f51ad5466e1a42a281228146` |
+
+The hybrid repo carries no product name of a third party; the local folder (`campp-titanet-s-hybrid-onnx`) and the profile id (`campp-titanet-s-hybrid`) did not change, they are already in users' settings.
+The sha above is the rebuild with the corrected `description` property inside the graph (it no longer names a licence for TitaNet-small; `tools/SpeakerIdBench/build_hybrid.py`);
+the old file `a154b1d7...` is superseded. Parity of the new file: Python `verify_hybrid.py` fused max abs 5.5e-7, C# `E2E_HybridEmbedderTests` cosine >= 0.99999994 on all six reference clips.
+
+`VoiceModelService` (over the shared `ModelDownloadManager`, no second downloader): the repo's root files and `licenses/` are downloaded (`ModelDownloadRequest.FileFilter`, never `reference/`) into
+`diarization/<folder>.partial` (resumable); `AfterDownload` requires every file of `RequiredFiles` (CAM++: `NOTICE.md`, `LICENSE`; hybrid: `NOTICE.md`, `speaker_model.json`, `licenses/LICENSE-3D-Speaker-Apache-2.0.txt`,
+`licenses/LICENSE-NeMo-Apache-2.0.txt`), checks size and SHA-256 of `model.onnx` (a bad file is deleted from the staging folder so the retry fetches it again), validates it with `SpeakerEmbeddingModelLocator`, and only then
+moves the folder to `diarization/<folder>` in one step. A folder the locator finds is therefore always complete and checked.
+
+### 13.2 Automatic download
+
+`SpeakerModelAutoDownloader` (Core `Services/Speakers/`), started in `App.OnLaunched`: 20 s after start, then after 5 min, 30 min, 2 h and every 6 h, it starts through the same downloader whatever is missing, not downloading and not declined:
+the diarizer INT8, CAM++ and (desktop only) the hybrid. No dialog, no block of startup or recording; progress is the quiet status of the model lists (Models > Speakers, Settings > History > Voices, the Speakers bar of a recording).
+A download the app started on its own fails quietly (`LastError` stays empty; the next round tries again); one the user started reports its error.
+
+User choice: deleting a model by hand (Models page "..." menu, Settings > History > Voices "Delete model") writes it into `History.Speakers.DeclinedModels` (`diarization` for the diarizer, the profile id for a voice model);
+the automatic fetch skips it until the user presses Download again. Phones (Android, iOS) get the diarizer INT8 and CAM++ (the History speaker detection and "Remember voices" are the features a phone runs, offline); the hybrid needs about
+twice the CPU of CAM++ and stays off phones; live labels are not offered on phones, so nothing for them is fetched. Everything lands in `ModelStorageLayout` (the user's models folder), nothing is written elsewhere.
+DEBUG builds read `VOICETYPE_HF_BASE_URL` (a local test server instead of huggingface.co); release builds ignore it.
+
+### 13.3 What the user sees
+
+- Settings > History > Voices > Voice model: the choice lists CAM++ and the hybrid (and an installed TitaNet folder); a model that is not on the device says "(not downloaded)". Under it a row shows the status
+  ("Downloading... 42% · 12 / 28 MB", "Downloaded · 28.3 MB", "Not downloaded · 57.6 MB") with Download / Cancel / Delete model.
+- Models > Speakers: a "Voice models" block with one card per model (size, Recommended, In use / Installed, Download / Cancel / Use, "..." > Delete), same look as the speaker-detection cards.
+- Settings > General: "Licences and third-party notices" (below Reset): the models the app can download and run, each with author, licence, source, changes and the credit line; for an installed voice model the `NOTICE.md` that came with it can be shown.
+  The texts are one data file, `Core/Services/Notices/ThirdPartyNotices.cs`. Also a "Licences and credits" button under the voice cards.
+
+### 13.4 Tests
+
+`VoiceType.Uno.Tests/Voices/`: `VoiceModelServiceTests` (catalog, install, atomic folder, licence files, wrong checksum / size / missing file, cancel, delete, declined choice, quiet automatic failures, phone list),
+`SpeakerModelAutoDownloaderTests` (what a round starts, retries, declined models, a fresh start downloads all three into the models root, settings round trip), `ThirdPartyNoticesTests` (every downloadable voice model has a notice,
+no placeholders). `Unit_ModelDownloadManagerTests.FileFilter_SkipsTheFilesItRejects` for the filter.
+
+### 13.5 Not verified
+
+Android, iOS, macOS and Linux heads were not built or run for this change (the new code has no platform-specific part); the repos are not on Hugging Face yet, so the real download was checked against a local test server that serves the same
+file lists (13.6).
+
+### 13.6 Real-app check (UI Automation, sandbox)
+
+DEBUG head, `VOICETYPE_DATA_ROOT=F:\nemotron-speech\voice-catalog\sandbox` with its own empty models root, `VOICETYPE_HF_BASE_URL=http://127.0.0.1:8765` (`hubserver.py`, a local stand-in that lists and serves the same file layout the HF repos will have, including a `reference/` folder that must not be fetched). No screenshots, no mouse, no audio.
+A fresh start downloaded all three models into the models root within about 30 s with no dialog: `nemotron-3-diarization-onnx-int8`, `campplus-zh-en-advanced-onnx` (`model.onnx`, `LICENSE`, `NOTICE.md`, `README.md`), `campp-titanet-s-hybrid-onnx` (`model.onnx`, `NOTICE.md`, `speaker_model.json`, `profile.json`, `README.md`, `licenses/*`); no `.partial` folder left, no `reference/`.
+Seen through UIA: Settings > General > "Licences and third-party notices" dialog (all sections, the installed model's NOTICE.md on demand); Settings > History > Voices model row ("Downloaded · 27.0 MB", Delete model with its confirmation, then "Not downloaded · 27.0 MB" and Download with live "28% · 7.4 MB / 27.0 MB" progress); Models > Speakers voice cards. Deleting CAM++ wrote `DeclinedModels: ["campplus-zh-en-advanced"]`; after a restart the hybrid (deleted on disk, not declined) came back and CAM++ did not; pressing Download cleared the choice.

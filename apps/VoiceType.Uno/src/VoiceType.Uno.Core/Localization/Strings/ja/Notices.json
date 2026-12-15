@@ -1,0 +1,20 @@
+{
+  "Notices.Close": "閉じる",
+  "Notices.Field.Author": "作者：{0}",
+  "Notices.Field.Changes": "変更点：{0}",
+  "Notices.Field.Licence": "ライセンス：{0}",
+  "Notices.Field.LicenceLink": "ライセンス本文：{0}",
+  "Notices.Field.Source": "入手元：{0}",
+  "Notices.Field.Unchanged": "変更点：なし。ファイルは公開されたままの状態で使用しています。",
+  "Notices.Intro": "VoiceType は以下のモデルをダウンロードして実行できます。これらは各作者のものであり、記載のライセンスに基づいて使用されます。ライセンス本文は英語です。",
+  "Notices.Link": "ライセンスと作者情報",
+  "Notices.Link.Detail": "アプリがダウンロードして実行できるモデルの作者とライセンス。",
+  "Notices.ModelNotice.Hide": "その通知を隠す",
+  "Notices.ModelNotice.Show": "モデルに付属する通知を表示",
+  "Notices.Section.Exports": "音声モデルの出どころ",
+  "Notices.Section.Other": "音声認識・話者検出モデル",
+  "Notices.Section.Voice": "音声モデル",
+  "Notices.Status.Installed": "このデバイスにインストール済み",
+  "Notices.Status.NotInstalled": "未ダウンロード",
+  "Notices.Title": "ライセンスとサードパーティの通知"
+}

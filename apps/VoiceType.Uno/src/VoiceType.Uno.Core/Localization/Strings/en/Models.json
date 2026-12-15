@@ -253,5 +253,9 @@
   "Models.Storage.MoveButton": "Move on restart",
   "Models.Storage.KeepButton": "Keep old location",
   "Models.Storage.CancelButton": "Cancel",
-  "Models.Storage.PendingMoveNote": "Models will move to {0} when the app restarts."
+  "Models.Storage.PendingMoveNote": "Models will move to {0} when the app restarts.",
+  "Models.Downloads.VoiceModelJob": "Voice model: {0}",
+  "Models.Voices.Header": "Voice models",
+  "Models.Voices.Intro": "These models recognise people by their voice (Settings > History > Voices). One is enough; CAM++ is the default.",
+  "Models.Voices.Status.Active": "In use for voices"
 }

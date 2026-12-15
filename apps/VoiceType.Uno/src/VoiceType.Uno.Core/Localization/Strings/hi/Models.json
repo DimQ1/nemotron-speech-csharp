@@ -253,5 +253,9 @@
   "Models.Storage.MoveButton": "पुनः आरंभ पर ले जाएँ",
   "Models.Storage.KeepButton": "पुराना स्थान रखें",
   "Models.Storage.CancelButton": "रद्द करें",
-  "Models.Storage.PendingMoveNote": "ऐप के पुनः आरंभ होने पर मॉडल {0} में चले जाएँगे।"
+  "Models.Storage.PendingMoveNote": "ऐप के पुनः आरंभ होने पर मॉडल {0} में चले जाएँगे।",
+  "Models.Downloads.VoiceModelJob": "वॉइस मॉडल: {0}",
+  "Models.Voices.Header": "वॉइस मॉडल",
+  "Models.Voices.Intro": "ये मॉडल लोगों को उनकी आवाज़ से पहचानते हैं (सेटिंग्स > इतिहास > आवाज़ें)। एक ही काफ़ी है; CAM++ डिफ़ॉल्ट है।",
+  "Models.Voices.Status.Active": "आवाज़ों के लिए उपयोग में"
 }
