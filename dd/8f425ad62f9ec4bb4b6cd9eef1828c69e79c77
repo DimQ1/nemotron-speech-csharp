@@ -1,0 +1,57 @@
+AGENTS.md
+  s_94617e18fc90e6::t_8e1566a90d0457 163
+apps/NemotronSpeech/src/NemotronSpeech/NemotronSpeech.csproj
+  s_94617e18fc90e6::t_ffd64108717a6f 19-20
+apps/VoiceType.Uno/src/VoiceType.Uno/App.xaml.cs
+  s_94617e18fc90e6::t_82ef90e02c9b57 194-198,200,216-226
+apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj
+  s_94617e18fc90e6::t_98445980ce22cb 138-139
+docs/ci.md
+  s_94617e18fc90e6::t_6d988a86a31cde 250
+libraries/SpeechLib/src/SpeechLib.LiteRT.Native/SpeechLib.LiteRT.Native.csproj
+  s_94617e18fc90e6::t_39e5dc7c37a66c 24
+libraries/SpeechLib/src/SpeechLib.Providers/SpeechLib.Providers.csproj
+  s_94617e18fc90e6::t_fb75d49ee899f0 24,28-29,31,62-63,69-70
+libraries/SpeechLib/src/SpeechLib/SpeechLib.csproj
+  s_94617e18fc90e6::t_ce9736dad304a8 18
+nuget-feed/litertlmsharp/Version.props
+  s_94617e18fc90e6::t_9f44933e17d3d2 3
+tools/DiarBench/DiarBench.csproj
+  s_94617e18fc90e6::t_a7a39ec79243c5 15
+tools/SpeakerEmbedBench/SpeakerEmbedBench.csproj
+  s_94617e18fc90e6::t_eba4fe7fa33eaf 19-20
+tools/SpeakerIdBench/SpeakerIdBench.csproj
+  s_94617e18fc90e6::t_357b6db00e8a5a 22-23
+tools/WebGpuShare/Program.cs
+  s_94617e18fc90e6::t_5f978356e6008b 6-9,17,27-28,32-82,151,167,266-293,320-325
+tools/WebGpuShare/WebGpuShare.csproj
+  s_94617e18fc90e6::t_3fa4ddff217887 19,22-23
+tools/WerEval/WerEval.csproj
+  s_94617e18fc90e6::t_5a81ca7ae34a12 14-15
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Audio/DebugFileAudioSourceFactory.cs
+  s_7c4dec957dd9ad::t_8db6927b049a2c 1-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd8f425ad62f9ec4bb4b6cd9eef1828c69e79c77",
+  "prompts": {},
+  "sessions": {
+    "s_7c4dec957dd9ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a4d306b3f961439c3",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
