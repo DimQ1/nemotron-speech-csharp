@@ -246,6 +246,20 @@ public sealed class VoiceServiceTests : IDisposable
         Assert.Single(named);
     }
 
+    [Theory]
+    [InlineData("auto", "ru-RU", "ru")]      // detected wins
+    [InlineData("en", null, "en")]
+    [InlineData("auto", "auto", null)]
+    [InlineData("auto", null, null)]
+    [InlineData(null, "EN", "en")]
+    public void LanguageOf_ShouldPreferTheDetectedLanguageAndIgnoreAuto(string? requested, string? detected, string? expected)
+    {
+        var manifest = new RecordingManifest { CurrentVersion = "v1" };
+        manifest.Versions.Add(new TranscriptVersion { Id = "v1", Language = new LanguageInfo { Requested = requested, Detected = detected } });
+        Assert.Equal(expected, VoiceService.LanguageOf(manifest));
+        Assert.Null(VoiceService.LanguageOf(new RecordingManifest()));
+    }
+
     [Fact]
     public void IdentifyRun_ShouldMakeASuggestionBetweenTheThresholds()
     {

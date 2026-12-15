@@ -1,5 +1,8 @@
 namespace SpeechLib.Diarization;
 
+/// <summary>The accept-threshold line <c>T(L) = Intercept + Slope * log10(max(L, MinLibrary))</c> of one speech language (a data row, see <see cref="SpeakerThresholdRule.Languages"/>).</summary>
+public sealed record LanguageThreshold(double Intercept, double Slope);
+
 /// <summary>
 /// How a speaker-embedding model turns a cosine score into a decision: the accept threshold grows with the library size
 /// (<c>T(L) = Intercept + Slope * log10(max(L, MinLibrary))</c>), the suggestion tier sits <see cref="SuggestOffset"/> below it,
@@ -35,6 +38,37 @@ public sealed record SpeakerThresholdRule
     /// <summary>Probe length from which <see cref="LongProbeBonus"/> applies in full; between <see cref="MinAcceptSeconds"/> and this it ramps linearly.</summary>
     public double LongProbeSeconds { get; init; } = 5;
 
+    /// <summary>
+    /// Speech seconds from which <see cref="LongerProbeBonus"/> applies in full (0 = no second step: the bonus stays flat from <see cref="LongProbeSeconds"/>). Between
+    /// <see cref="LongProbeSeconds"/> and this the bonus ramps linearly from <see cref="LongProbeBonus"/> to <see cref="LongerProbeBonus"/> (spike section 14: the DEV
+    /// threshold keeps rising up to about 8 s of speech, the 5 s flat bonus let 8 s probes name about 2 % of strangers).
+    /// </summary>
+    public double LongerProbeSeconds { get; init; }
+
+    /// <summary>Bonus from <see cref="LongerProbeSeconds"/> on.</summary>
+    public double LongerProbeBonus { get; init; }
+
+    /// <summary>
+    /// Accept lines per speech language (two-letter code, lower case) that replace <see cref="Intercept"/> / <see cref="Slope"/> when the language of the speech is known;
+    /// every other language, "auto" and an unknown one use <see cref="Intercept"/> / <see cref="Slope"/> (so those must be the strict ones). Data, not branches:
+    /// the scores of Russian speech sit higher than those of English (spike sections 12.5 and 14).
+    /// </summary>
+    public IReadOnlyDictionary<string, LanguageThreshold> Languages { get; init; } = new Dictionary<string, LanguageThreshold>();
+
+    /// <summary>
+    /// Added to the accept (and suggest) threshold for a person enrolled with <see cref="EnrolmentBonusFullSeconds"/> of speech or more (ramping up from
+    /// <see cref="EnrolmentBonusFromSeconds"/>). A centroid of more speech is a better model of the person AND of look-alikes: the DEV threshold for 1 % unknown-named
+    /// is 0.03 higher for a 3-clip (about 13 s) enrolment than for a one-clip (about 4 s) one in every condition and library size (ru; spike section 14), so the rule
+    /// measured on one-clip enrolments let about 3 % of strangers get a name against the people enrolled the way the app does it (at least 10 s). 0 = not measured for the model.
+    /// </summary>
+    public double EnrolmentBonus { get; init; }
+
+    /// <summary>Enrolment speech below which <see cref="EnrolmentBonus"/> is 0 (the one-clip enrolment of the measurements, about 4 s).</summary>
+    public double EnrolmentBonusFromSeconds { get; init; } = 5;
+
+    /// <summary>Enrolment speech from which <see cref="EnrolmentBonus"/> applies in full (the 3-clip enrolment, about 13 s; more is not measured).</summary>
+    public double EnrolmentBonusFullSeconds { get; init; } = 12;
+
     /// <summary>Speech needed before a name is shown without a question (section 7).</summary>
     public double MinAcceptSeconds { get; init; } = 3;
 
@@ -68,12 +102,47 @@ public sealed record SpeakerThresholdRule
     /// <summary>False for a placeholder that no measurement backs.</summary>
     public bool IsMeasured { get; init; } = true;
 
-    /// <summary>Accept threshold for a library of <paramref name="people"/> and a probe of <paramref name="probeSeconds"/> of speech.</summary>
-    public double Accept(int people, double probeSeconds) =>
-        Intercept + Slope * Math.Log10(Math.Max(people, MinLibrary)) + Bonus(probeSeconds);
+    /// <summary>
+    /// Accept threshold for a library of <paramref name="people"/> and a probe of <paramref name="probeSeconds"/> of speech in <paramref name="language"/>
+    /// (a code such as <c>ru</c>, <c>en-US</c>, <c>auto</c> or null: unknown languages use the default, strict line).
+    /// </summary>
+    /// <param name="enrolmentSeconds">Speech behind the library person's vectors (0 = unknown: no <see cref="EnrolmentBonus"/>).</param>
+    public double Accept(int people, double probeSeconds, string? language = null, double enrolmentSeconds = 0)
+    {
+        var line = LineFor(language);
+        return line.Intercept + line.Slope * Math.Log10(Math.Max(people, MinLibrary)) + Bonus(probeSeconds) + EnrolBonus(enrolmentSeconds);
+    }
 
     /// <summary>Suggestion threshold: <see cref="Accept"/> minus <see cref="SuggestOffset"/>.</summary>
-    public double Suggest(int people, double probeSeconds) => Accept(people, probeSeconds) - SuggestOffset;
+    public double Suggest(int people, double probeSeconds, string? language = null, double enrolmentSeconds = 0) =>
+        Accept(people, probeSeconds, language, enrolmentSeconds) - SuggestOffset;
+
+    private double EnrolBonus(double seconds)
+    {
+        if (EnrolmentBonus == 0 || seconds <= EnrolmentBonusFromSeconds)
+            return 0;
+        if (seconds >= EnrolmentBonusFullSeconds || EnrolmentBonusFullSeconds <= EnrolmentBonusFromSeconds)
+            return EnrolmentBonus;
+        return EnrolmentBonus * (seconds - EnrolmentBonusFromSeconds) / (EnrolmentBonusFullSeconds - EnrolmentBonusFromSeconds);
+    }
+
+    /// <summary>The accept line of a language code (<c>ru</c>, <c>RU</c>, <c>ru-RU</c>), else the default line.</summary>
+    public LanguageThreshold LineFor(string? language)
+    {
+        if (Languages.Count > 0 && NormalizeLanguage(language) is { } code && Languages.TryGetValue(code, out var line))
+            return line;
+        return new LanguageThreshold(Intercept, Slope);
+    }
+
+    /// <summary>Two-letter lower-case code of a language tag; null for empty and for <c>auto</c>.</summary>
+    public static string? NormalizeLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language) || string.Equals(language.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var tag = language.Trim();
+        var cut = tag.IndexOfAny(['-', '_']);
+        return (cut > 0 ? tag[..cut] : tag).ToLowerInvariant();
+    }
 
     /// <summary>
     /// The duplicate-voice threshold for two centroids made from <paramref name="seconds"/> of speech (the shorter of the two): the long-enrolment value from
@@ -87,6 +156,11 @@ public sealed record SpeakerThresholdRule
 
     private double Bonus(double probeSeconds)
     {
+        if (LongerProbeSeconds > LongProbeSeconds && probeSeconds > LongProbeSeconds)
+        {
+            var t = Math.Min(1.0, (probeSeconds - LongProbeSeconds) / (LongerProbeSeconds - LongProbeSeconds));
+            return LongProbeBonus + (LongerProbeBonus - LongProbeBonus) * t;
+        }
         if (probeSeconds >= LongProbeSeconds)
             return LongProbeBonus;
         if (probeSeconds <= MinAcceptSeconds || LongProbeSeconds <= MinAcceptSeconds)
@@ -111,11 +185,22 @@ public sealed record SpeakerThresholdRule
         DuplicateThreshold = 0.56, DuplicateThresholdOneClip = 0.48, SameNameThreshold = 0.498, SameNameThresholdOneClip = 0.293,
     };
 
-    /// <summary>CAM++ + TitaNet-small in one model: accept 0.455 + 0.062 log10 L, suggest T - 0.05, duplicate 0.57 / 0.50, same name 0.575 / 0.379 (12.8, 13.6).</summary>
+    /// <summary>
+    /// CAM++ + TitaNet-small in one model: accept 0.455 + 0.062 log10 L (the line for "auto" / other languages), suggest T - 0.05, duplicate 0.57 / 0.50,
+    /// same name 0.575 / 0.379 (12.8, 13.6). Spike section 14 (accuracy ru / en): one line per language from the clean 3 s DEV fits, ru 0.462 + 0.059 log10 L
+    /// and en 0.419 + 0.060 log10 L (English strangers score lower, so the shared line cost English 2.5 points clean and 13 points at 10 dB); the probe-length bonus
+    /// is 0.017 at 5 s and 0.027 from 8 s (the DEV thresholds of ru probes of 5.5 s and 8 s, en 5 s), and the threshold is 0.03 higher against a person enrolled with 12 s of speech or more.
+    /// </summary>
     public static SpeakerThresholdRule Hybrid { get; } = new()
     {
         Intercept = 0.455, Slope = 0.062, SuggestOffset = 0.05,
         DuplicateThreshold = 0.57, DuplicateThresholdOneClip = 0.50, SameNameThreshold = 0.575, SameNameThresholdOneClip = 0.379,
+        LongProbeBonus = 0.017, LongerProbeSeconds = 8, LongerProbeBonus = 0.027, EnrolmentBonus = 0.03,
+        Languages = new Dictionary<string, LanguageThreshold>
+        {
+            ["ru"] = new(0.462, 0.059),
+            ["en"] = new(0.419, 0.060),
+        },
     };
 
     /// <summary>A model nobody measured (an unknown folder): the CAM++ values, marked unmeasured.</summary>

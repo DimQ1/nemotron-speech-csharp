@@ -45,9 +45,11 @@ public static class VoiceMatcher
     /// <param name="library">The people; only those with vectors in the profile's space take part, and L is their number.</param>
     /// <param name="profile">The model that made the probes (its space and thresholds).</param>
     /// <param name="takenNames">Names already used by other speakers of the recording (typed by the user): those people are not offered again.</param>
+    /// <param name="language">The speech language (ru, en-US, auto, null): picks the model's accept line of that language; null, auto and unknown languages use the default strict line.</param>
     /// <returns>One result per probe, in the order given.</returns>
     public static IReadOnlyList<VoiceMatch> Identify(
-        IReadOnlyList<VoiceProbe> probes, IReadOnlyList<VoicePerson> library, SpeakerModelProfile profile, IReadOnlyCollection<string>? takenNames = null)
+        IReadOnlyList<VoiceProbe> probes, IReadOnlyList<VoicePerson> library, SpeakerModelProfile profile, IReadOnlyCollection<string>? takenNames = null,
+        string? language = null)
     {
         ArgumentNullException.ThrowIfNull(probes);
         ArgumentNullException.ThrowIfNull(library);
@@ -58,6 +60,8 @@ public static class VoiceMatcher
             .Select(p => (Person: p, Centroid: VoiceLibrary.CentroidOf(p, profile.Space)))
             .Where(x => x.Centroid is not null && !taken.Contains(VoiceMath.NormalizeName(x.Person.Name)))
             .ToList();
+        // A person enrolled with more speech needs a higher score (SpeakerThresholdRule.EnrolmentBonus): thresholds are per person.
+        var enrolled = people.Select(x => VoiceLibrary.SecondsOf(x.Person, profile.Space)).ToList();
         var libraryCount = library.Count(p => p.Vectors.Any(v => v.Space == profile.Space));
 
         var results = new VoiceMatch[probes.Count];
@@ -66,7 +70,6 @@ public static class VoiceMatcher
         for (var i = 0; i < probes.Count; i++)
         {
             var probe = probes[i];
-            var suggest = rule.Suggest(libraryCount, probe.Seconds);
             var best = -1.0;
             for (var j = 0; j < people.Count; j++)
             {
@@ -74,6 +77,7 @@ public static class VoiceMatcher
                 score[i, j] = s;
                 best = Math.Max(best, s);
                 // Eligible only with enough speech for a suggestion; the weight is the margin over the suggest threshold, always > 0.
+                var suggest = rule.Suggest(libraryCount, probe.Seconds, language, enrolled[j]);
                 if (probe.Seconds >= rule.MinSuggestSeconds && s >= suggest)
                     weight[i, j] = s - suggest + 1e-3;
             }
@@ -89,7 +93,7 @@ public static class VoiceMatcher
             if (j < 0 || j >= people.Count || weight[i, j] <= 0)
                 continue;
             var probe = probes[i];
-            var accept = rule.Accept(libraryCount, probe.Seconds);
+            var accept = rule.Accept(libraryCount, probe.Seconds, language, enrolled[j]);
             var state = probe.Seconds >= rule.MinAcceptSeconds && score[i, j] >= accept ? VoiceMatchState.Named : VoiceMatchState.Suggested;
             results[i] = new VoiceMatch(probe.Key, state, people[j].Person.Id, score[i, j]);
         }

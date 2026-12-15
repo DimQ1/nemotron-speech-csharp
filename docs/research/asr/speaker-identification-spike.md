@@ -44,6 +44,8 @@ all voices".
 10. Not implemented, as asked: VBx. Design note in section 8.2.
 11. **Update 2026-12-15:** NVIDIA TitaNet-large and -small were evaluated against CAM++ (section 12): CAM++ stays the default, CAM++ + TitaNet-small as a score-level fusion is the best variant, and section 13 packs it into one ONNX model.
 
+**Update 2026-12-15:** accuracy for ru / en with the hybrid, a realistic test set (calls, rooms, babble, overlap, cross-session VoxCeleb1-O) and no-training improvements are in section 14; the rule of the hybrid changed (one line per language, a probe-length ramp, an enrolment bonus).
+
 ## 2. Candidates, licences, sizes, input features
 
 Primary sources were read on 2026-12-14. No pickled checkpoint was loaded; all models run from ONNX files.
@@ -1377,3 +1379,427 @@ dotnet F:/.../hybrid/bin/SpeakerIdBench.dll hybrid-parity --model m.onnx --wavs 
 tools/SpeakerIdBench/quiet_run.sh <lock> <out> dotnet ...SpeakerIdBench.dll hybrid-cost --waveform ... --stft ... --features ... --cam ... --tn ... --wav ...
 dotnet ...SpeakerIdBench.dll hybrid-webgpu --model m.onnx --wav x.wav        # only in a child process with a time limit
 ```
+
+## 14. Accuracy ru / en for the hybrid, stages 0 and 1 (no network is trained)
+
+Status: measured 2026-12-15 (branch `feat/voice-accuracy-ru-en`), same machine and tools as above; every number is TEST unless it says DEV or in-sample. Scripts: `tools/SpeakerIdBench/accuracy/`
+(section 14.12). Scope given by the maintainer: improve identification for Russian and English with the CAM++ + TitaNet-small hybrid **without training or changing any network**
+(the vector space and the remembered voices stay valid), no new settings, at most +10 % CPU of the embedder, one ONNX model.
+
+### 14.1 Short answer
+
+1. **The baseline of the brief reproduces to the digit** (hybrid, 3 s, L = 100: en 96.1 / 89.1 %, ru one clip 88.5 / 73.4 % at clean / 10 dB). It is an upper bound, and stage 0 measures by how much: a **call** (Opus 16 kbit/s on the probe) costs ru 5 and en 2 points,
+   a **room** (simulated reverberation, RT60 0.2 to 0.9 s) ru 31 and en 20 points, **babble** at 10 dB ru 20 and en 12 points (5 more than pink noise), and **cross-session** speech (VoxCeleb1-O, 40 people, one video = one session) names 65 % (en, 3 s, one session, L = 100, shipped threshold) instead of 96 %.
+2. **What wins (all shipped in the app, no new setting, no extra CPU):**
+   a. **One accept line per language** (14.5). The shipped line was fitted on the stricter Russian scores: English lost 2.5 points clean and 13 points at 10 dB (3 s, L = 100: en 93.7 to 96.2 clean, 73.4 to 86.4 at 10 dB, 86.0 to 92.2 call) at 1.1 % unknown-named. Russian keeps its line (88.9 to 88.7).
+   b. **A threshold that grows with the probe length up to 8 s** (14.4). The flat 0.015 bonus from 5 s let 8 s probes name 2.0 to 2.4 % of strangers (ru clean, L = 100); the measured ramp (0.017 at 5 s, 0.027 from 8 s) brings it to 1.4 to 1.7 %.
+   c. **A threshold that grows with the enrolment length** (14.6, a new finding): against a person enrolled with 3 clips (about 13 s; the app enrols with at least 10 s) the DEV threshold for 1 % is **0.03 higher** than against a one-clip enrolment (0.019 to 0.038 in every condition and library size), so the
+      rule measured on one-clip enrolments named **2.9 % of strangers** (ru clean 3 s, L = 100) instead of 1 %; with the bonus 0.88 %, right-names stay 97.8 %.
+3. **What does not win:** a quality gate or quality weights (14.4), multi-vector scoring (max, top-k) instead of the centroid (14.6), a fusion weight other than 0.5 (14.7), and **adaptive s-norm: +7.6 (en) / +9.5 (ru) points on average over five conditions on Common Voice, but it breaks on cross-session data** (14.8: with the Common Voice rule 30 % of strangers get a name on VoxCeleb), so it is **not shipped**.
+4. **The strongest levers are not scoring tricks**: enrol from several recordings (ru clean 88.5 to 97.7, 10 dB 73.4 to 87.3 with 3 clips; VoxCeleb 1 to 3 sessions 77 to 94 % at L = 20) and listen longer (ru 3 s to 8 s: clean 86.8 to 91.4, 10 dB 71.5 to 86.6, call 80.8 to 88.3 at L = 100). The live namer already accumulates up to 8 s per channel; only its thresholds did not follow.
+5. **Targets of the maintainer** (ru, L = 100, 3 s, one-clip enrolment: clean 88.5 to at least 93, 10 dB 73.4 to at least 80; en not below 96; unknown-named at most 1 %): **not reached on the 3 s probe with one enrolment clip by any no-training measure** (best 3 s result 89.7 / 75.1 with s-norm, which is not shipped).
+   They are reached with the two real levers: **8 s probe, one clip**: clean 91.4 (not 93), **10 dB 86.6 (yes)**; **3 s probe, 3-clip enrolment**: **clean 97.7 (yes)**, 10 dB 87.3 at the per-condition threshold and 79.3 at the single shipped line (14.6: the price of keeping clean strangers at 1 %).
+   en stays at 96.1 (96.2 / 1.1 % unknown-named at the language line, where the shipped line gave 93.7). Unknown-named is 0.9 to 1.1 % at the per-condition thresholds; **a single line cannot hold 1 % in every condition** (it is 0.1 to 0.4 % in the noisy ones, which costs right-names there, 14.6).
+
+### 14.2 Stage 0: the test sets and conditions
+
+All sets keep the section 11 protocol (people split by client into DEV and TEST, thresholds chosen on DEV for 1 % unknown-named, libraries of L = 20 / 100 / 300 drawn at random, 150 draws, one hybrid run per window; ru and en separately).
+
+| set | what | size |
+|---|---|---|
+| Common Voice 17 (the study of section 11) | one session per person; en one enrolment clip, ru one or three; probes of 2, 3, 5 s | en TEST 1099 + 2200 people, ru 500 + 400 |
+| Conditions on the 3 s / 2 s probes (enrolment clean unless it says "both") | **call**: Opus 16 kbit/s, VoIP mode, 16 kHz (ffmpeg in a child process; 100 windows per encode, 0.5 s of silence between); **call narrow-band**: 8 kHz band-limit, Opus 12 kbit/s; **both coded**: the enrolment clips go through the codec too; **reverb**: 300 simulated shoebox rooms (image method, pyroomacoustics), source 0.5 to 3 m, RT60 0.2 to 0.9 s, direct path kept, level restored; **reverb + 10 dB pink**; **babble 10 dB**: four other Common Voice speakers; **overlap**: a second speaker at 0 dB over the first or last 0.5 s or 1 s of the window (a diarizer window that touches an overlap region; the real conversation set was not used); **2 s probes** | the same windows as the clean ones |
+| VoxCeleb1-O (cross-session en) | the 40 test speakers of VoxCeleb1 (test part only, 1.3 GB parquet of the Hugging Face mirror `asahi417/voxceleb1-test-split`, research use); sessions = YouTube videos with at least 12 s of speech (median 11.5 per speaker); enrolment from the first 1, 2 or 3 sessions (15 s each, window vectors averaged), probes from the **other** sessions; 560 probe stretches of 8 s | 40 people; libraries of 20 of them (no fillers), and 100 / 300 by adding Common Voice people enrolled with one clip as fillers (**easier impostors than same-domain ones: optimistic**). The 20 impostor speakers make the 1 % tail uncertain: thresholds are **never** fitted here, the shipped / Common Voice ones are applied, the in-sample 1 % threshold is shown as information |
+| History of the maintainer (ru, cross-session) | READ-ONLY, in place, vectors and pseudonyms only | see 14.2.1 |
+
+#### 14.2.1 The History set is too small to measure anything
+
+55 recordings, 9.2 h. Ground truth = people the maintainer NAMED in the manifests or linked to a library voice: **12 distinct people in 9 recordings, 4 of them in 2 or more recordings** (P1 in 4, P2 in 4, P3 in 3, P4 in 2). **Only 27 of the 55 recordings still have their audio on disk**, 14 have a usable diarization run, so audio exists for **3 people with 3 to 4 recordings each (P1, P2, P3)**
+and for one more (P12) in one recording: below the 5 people with 2+ recordings that a measurement needs, so nothing was fitted on it. Illustration only (windows of 3 s of exclusive speech against the centroid of another recording of the same person, centroids of at least 4 windows):
+**same person across recordings 0.79 on average** (5th percentile 0.69, 173 windows), **different people 0.32** (95th percentile 0.51, 99th 0.56, 805 windows); at 0.579 (the shipped line at L = 100) 98.8 % of the same-person windows and 0.25 % of the different-person windows pass. The recordings were made with the same
+machine and microphone, which is why these scores sit far above Common Voice cross-clip scores: **it says nothing about a change of device**. To make the set usable the maintainer should keep the audio of and name **at least 5 people who occur in 2 or more recordings with 30 s or more of their own speech each** (the 14 recordings with a diarization run and audio now hold 15 speakers with 20 s or more, 7 of them named).
+
+### 14.3 Stage 0: the baseline of the hybrid (and CAM++ alone) on every condition
+
+Cell = TEST right-name % / unknown-named % at the DEV threshold for 1 % unknown-named **of the same condition** (as in sections 11 and 12). Last column: the same condition at the **single shipped line** `0.455 + 0.062 log10 L` (3 s line, no length bonus), which is what the app applied to all conditions: it shows the calibration gap
+(clean strangers are what the line is fitted on; noisy strangers score lower, so noisy known people are missed).
+
+
+**ru**
+
+| condition | hybrid L=20 | hybrid L=100 | hybrid L=300 | CAM++ alone L=100 | hybrid L=100, shipped line (3 s) |
+|---|---|---|---|---|---|
+| 3 s clean | 91.7 / 1.01 | 88.5 / 1.11 | 83.9 / 1.40 | 82.6 / 1.13 | 88.9 / 1.20 |
+| 3 s 10 dB pink | 82.2 / 0.96 | 73.4 / 0.76 | 67.3 / 0.79 | 67.8 / 0.89 | 65.2 / 0.13 |
+| 3 s call (probe coded) | 89.1 / 0.90 | 83.2 / 0.59 | 78.5 / 0.66 | 73.6 / 0.95 | 78.6 / 0.21 |
+| 3 s call (both coded) | 89.7 / 0.85 | 83.8 / 1.18 | 78.8 / 0.63 | 78.9 / 1.20 | 84.1 / 1.35 |
+| 3 s call narrow-band | 74.5 / 0.92 | 60.2 / 1.06 | 49.4 / 1.37 | 47.3 / 0.75 | 27.0 / 0.02 |
+| 3 s reverb | 71.2 / 1.30 | 57.9 / 1.17 | 48.3 / 0.88 | 66.3 / 1.49 | 39.1 / 0.03 |
+| 3 s reverb + 10 dB | 48.8 / 1.15 | 33.4 / 0.93 | 25.9 / 0.87 | 42.8 / 1.22 | 10.7 / 0.00 |
+| 3 s babble 10 dB | 78.2 / 1.00 | 68.5 / 0.84 | 56.3 / 0.46 | 64.5 / 0.82 | 59.2 / 0.22 |
+| 3 s, 0.5 s overlap | 90.8 / 1.00 | 85.9 / 1.17 | 81.8 / 1.58 | 79.3 / 1.30 | 85.3 / 1.08 |
+| 3 s, 1 s overlap | 88.3 / 0.99 | 81.9 / 1.04 | 76.2 / 1.34 | 70.4 / 0.67 | 81.1 / 0.87 |
+| 2 s clean | 89.6 / 0.93 | 83.4 / 1.03 | 77.1 / 1.17 | 73.2 / 0.97 | 81.0 / 0.68 |
+| 2 s 10 dB pink | 76.7 / 0.97 | 67.2 / 1.00 | 54.7 / 0.93 | 57.4 / 1.07 | 45.8 / 0.11 |
+| 2 s call | 86.6 / 0.77 | 79.2 / 0.82 | 73.0 / 1.20 | 62.7 / 0.66 | 67.0 / 0.19 |
+| 2 s reverb | 59.2 / 0.99 | 43.0 / 1.01 | 35.7 / 1.49 | 48.9 / 0.89 | 21.0 / 0.03 |
+| 5 s clean | 93.5 / 0.96 | 88.6 / 0.97 | 85.5 / 1.09 | 87.0 / 1.07 | 92.6 / 2.32 |
+| 5 s 10 dB pink | 88.5 / 0.95 | 81.0 / 0.59 | 73.5 / 0.95 | 76.5 / 0.59 | 77.1 / 0.45 |
+
+**en**
+
+| condition | hybrid L=20 | hybrid L=100 | hybrid L=300 | CAM++ alone L=100 | hybrid L=100, shipped line (3 s) |
+|---|---|---|---|---|---|
+| 3 s clean | 97.8 / 1.07 | 96.1 / 0.98 | 94.8 / 1.05 | 93.0 / 0.88 | 93.7 / 0.21 |
+| 3 s 10 dB pink | 94.3 / 1.01 | 89.1 / 0.92 | 85.7 / 1.10 | 83.0 / 0.94 | 73.4 / 0.12 |
+| 3 s call (probe coded) | 97.2 / 0.96 | 94.2 / 0.91 | 92.4 / 0.92 | 87.8 / 0.81 | 86.0 / 0.07 |
+| 3 s call (both coded) | 98.1 / 0.97 | 95.4 / 1.09 | 93.0 / 1.17 | 91.7 / 0.96 | 91.9 / 0.20 |
+| 3 s call narrow-band | 85.1 / 0.79 | 72.3 / 0.68 | 56.9 / 0.55 | 58.2 / 0.88 | 31.9 / 0.04 |
+| 3 s reverb | 87.1 / 1.08 | 76.4 / 1.11 | 66.2 / 0.92 | 80.9 / 0.99 | 48.5 / 0.04 |
+| 3 s reverb + 10 dB | 66.5 / 1.04 | 51.5 / 1.14 | 38.3 / 0.99 | 58.0 / 1.02 | 14.7 / 0.02 |
+| 3 s babble 10 dB | 91.2 / 1.07 | 84.3 / 1.16 | 77.5 / 1.04 | 80.7 / 1.21 | 62.3 / 0.05 |
+| 3 s, 0.5 s overlap | 97.3 / 1.05 | 95.0 / 1.08 | 92.5 / 0.94 | 91.0 / 1.01 | 90.7 / 0.21 |
+| 3 s, 1 s overlap | 95.3 / 1.10 | 90.8 / 1.04 | 87.3 / 0.92 | 86.1 / 0.98 | 82.7 / 0.13 |
+| 2 s clean | 96.4 / 1.06 | 94.4 / 1.07 | 90.3 / 0.87 | 88.1 / 1.05 | 86.1 / 0.13 |
+| 2 s 10 dB pink | 89.6 / 1.17 | 82.9 / 1.11 | 75.9 / 1.26 | 73.4 / 1.07 | 54.5 / 0.06 |
+| 2 s call | 95.1 / 1.06 | 90.5 / 0.87 | 86.1 / 0.87 | 81.0 / 0.88 | 73.5 / 0.04 |
+| 2 s reverb | 80.6 / 1.07 | 66.8 / 1.12 | 55.7 / 1.13 | 68.7 / 0.86 | 31.2 / 0.03 |
+| 5 s clean | 97.9 / 1.17 | 96.7 / 1.27 | 96.5 / 2.21 | 95.3 / 1.03 | 96.5 / 0.70 |
+| 5 s 10 dB pink | 94.7 / 0.98 | 92.5 / 1.07 | 90.8 / 1.08 | 88.3 / 1.17 | 84.9 / 0.17 |
+
+
+ru with a one-clip enrolment is the baseline of the brief; with three clips of one session (about 13 s) the same table gives, at L = 100: clean 97.7 / 0.76, 10 dB 87.3 / 0.79, call 95.2 / 0.63, both coded 96.3 / 0.93, narrow-band 75.8 / 0.83, reverb 71.7 / 0.89, babble 81.9 / 0.75, 1 s overlap 94.0 / 0.86, 2 s clean 96.1 / 1.25 (`stage0_cv.json`).
+
+Reading: (1) the hybrid beats CAM++ alone in every cell except **reverb** (with or without noise, 2 s and 3 s), where CAM++ is better by 2 to 9 points (TitaNet-small suffers more from reverberation); (2) a call codec at 16 kbit/s costs little (ru 3 s L = 100: 88.5 to 83.2 probe coded, 83.8 both coded; en 96.1 to 94.2), narrow-band telephony a lot (ru 60, en 72);
+(3) a half-second overlap inside the window costs 2.6 (ru) and 1.1 (en) points, a second 6.6 and 5.3; (4) **rooms are the hard condition** (ru 57.9, en 76.4 at L = 100, with 10 dB noise on top 33 and 52): the simulated rooms are strong (RT60 up to 0.9 s, source up to 3 m), a real office is milder, take the shape of the loss, not the size;
+(5) 2 s probes cost 5 (ru) and 2 (en) points against 3 s.
+
+#### 14.3.1 Cross-session English, VoxCeleb1-O (hybrid, one enrolment session, shipped line)
+
+Cell = right-name % / unknown-named % at the shipped line (hybrid, `0.455 + 0.062 log10 L`, no length bonus). Last column: the threshold at which these draws themselves name 1 % of their 20 impostor speakers (information only: **20 impostor people cannot fix a 1 % tail**).
+
+| condition | probe | L=20 | L=100 | L=300 | T at 1 % in these draws (L=20 / 100) |
+|---|---|---|---|---|---|
+| clean | 2 s | 62.7 / 0.1 | 50.1 / 0.0 | 38.6 / 0.0 | 0.4378 / 0.4382 |
+| clean | 3 s | 77.1 / 0.0 | 64.9 / 0.0 | 54.2 / 0.0 | 0.4429 / 0.4499 |
+| clean | 5.5 s | 88.9 / 0.0 | 78.8 / 0.0 | 69.3 / 0.0 | 0.4546 / 0.4549 |
+| clean | 8 s | 91.7 / 0.1 | 85.6 / 0.0 | 77.1 / 0.0 | 0.4502 / 0.4522 |
+| 10 dB | 3 s | 60.8 / 0.1 | 44.2 / 0.0 | 33.7 / 0.0 | 0.454 / 0.454 |
+| 10 dB | 5.5 s | 79.8 / 0.1 | 64.5 / 0.1 | 52.9 / 0.0 | 0.457 / 0.4615 |
+| 10 dB | 8 s | 86.3 / 0.1 | 74.0 / 0.0 | 65.5 / 0.0 | 0.4614 / 0.462 |
+| call | 2 s | 55.0 / 0.0 | 40.8 / 0.0 | 29.4 / 0.0 | 0.4181 / 0.4224 |
+| call | 3 s | 70.5 / 0.0 | 57.6 / 0.0 | 45.4 / 0.0 | 0.4373 / 0.4412 |
+| call | 5.5 s | 83.4 / 0.1 | 72.9 / 0.0 | 63.7 / 0.0 | 0.4456 / 0.4456 |
+| call | 8 s | 87.8 / 0.0 | 80.8 / 0.0 | 71.5 / 0.0 | 0.4485 / 0.4563 |
+| call both coded | 2 s | 61.0 / 0.1 | 46.0 / 0.0 | 35.8 / 0.0 | 0.4444 / 0.4444 |
+| call both coded | 3 s | 75.7 / 0.2 | 64.8 / 0.0 | 53.8 / 0.0 | 0.4599 / 0.4577 |
+| call both coded | 5.5 s | 87.8 / 0.3 | 78.5 / 0.1 | 69.1 / 0.0 | 0.4794 / 0.4794 |
+| call both coded | 8 s | 90.7 / 0.1 | 85.1 / 0.0 | 78.0 / 0.0 | 0.4804 / 0.4804 |
+
+
+Reading: cross-session speech scores far below same-session speech: at the shipped line a 3 s probe against a 15 s enrolment from another video names 77 % at L = 20 and 65 % at L = 100 (Common Voice 97.8 / 96.1), while the line names 0.0 to 0.3 % of strangers. The strangers here are only 20 speakers, so the line cannot be lowered on this evidence,
+but it shows what an honest cross-session number looks like: **the 3 s numbers of sections 11 to 13 overstate real use by 20 to 30 points at L = 100**, and listening for 8 s recovers most of it (85.6 clean).
+
+### 14.4 Stage 1, idea 1: longer probes, quality weights and a quality gate
+
+The live namer embeds a 3 s window every second of a channel's exclusive speech and averages the last six (hop 1 s, up to 8 s of speech); the offline job averages up to ten non-overlapping windows. So the accumulation exists; what was measured: how much longer probes give, whether the way of accumulating matters, and what the threshold must do.
+ru probes of 8 to 10 s exist only for the 193 DEV / 180 TEST people with two long clips, so cells are thin (about 160 impostor probes per cell: unknown-named 0.4 to 2.2 %); the 3 s row is for the same people.
+
+| probe (ru, one-clip enrolment) | clean L=20 | clean L=100 | 10 dB L=20 | 10 dB L=100 | call L=20 | call L=100 |
+|---|---|---|---|---|---|---|
+| 3 s | 91.5 / 1.06 | 86.8 / 1.46 | 82.2 / 1.18 | 71.5 / 1.04 | 90.2 / 0.66 | 80.8 / 0.92 |
+| live hop 1 s, 5 s (3 windows) | 93.0 / 0.80 | 90.6 / 1.96 | 90.0 / 0.83 | 79.0 / 1.65 | 90.7 / 0.61 | 84.7 / 1.07 |
+| 2.5 s hop, 5.5 s (2 windows) | 93.4 / 0.85 | 90.9 / 1.82 | 88.6 / 1.16 | 79.6 / 0.62 | 93.1 / 0.80 | 87.1 / 1.48 |
+| one pass 5 s | 93.5 / 0.93 | 89.6 / 2.20 | 87.8 / 0.75 | 80.1 / 1.36 | 91.3 / 0.79 | 85.5 / 1.08 |
+| live hop 1 s, 8 s (6 windows) | 94.2 / 0.97 | 90.3 / 1.43 | 91.5 / 0.92 | 85.5 / 1.06 | 93.8 / 1.01 | 87.0 / 0.89 |
+| 2.5 s hop, 8 s (3 windows) | 94.2 / 1.01 | 91.4 / 1.36 | 91.4 / 0.86 | 86.6 / 0.83 | 93.8 / 0.98 | 88.3 / 0.98 |
+| one pass 8 s | 94.2 / 0.88 | 90.9 / 1.53 | 90.6 / 1.05 | 83.8 / 0.85 | 93.1 / 0.79 | 86.8 / 0.75 |
+| **enrolment from 3 clips** | | | | | | |
+| 3 s | 96.7 / 1.21 | 96.7 / 1.08 | 92.1 / 0.86 | 89.7 / 1.40 | 95.5 / 0.84 | 95.5 / 0.61 |
+| live hop 1 s, 5 s (3 windows) | 96.7 / 1.19 | 96.2 / 0.63 | 95.5 / 1.13 | 93.5 / 1.15 | 95.5 / 1.00 | 95.1 / 0.46 |
+| 2.5 s hop, 5.5 s (2 windows) | 97.3 / 1.24 | 96.1 / 0.42 | 96.9 / 1.00 | 93.2 / 1.13 | 96.3 / 0.99 | 95.1 / 0.46 |
+| one pass 5 s | 97.3 / 1.23 | 95.6 / 0.62 | 96.9 / 1.11 | 92.2 / 0.96 | 95.8 / 0.76 | 95.5 / 0.56 |
+| live hop 1 s, 8 s (6 windows) | 99.7 / 1.08 | 97.7 / 0.83 | 97.6 / 1.30 | 96.6 / 0.54 | 97.0 / 0.90 | 96.0 / 0.36 |
+| 2.5 s hop, 8 s (3 windows) | 99.7 / 1.18 | 98.9 / 0.96 | 97.6 / 1.02 | 97.2 / 0.90 | 99.1 / 0.84 | 96.5 / 0.72 |
+| one pass 8 s | 98.1 / 0.94 | 98.2 / 0.77 | 96.9 / 1.12 | 96.4 / 0.75 | 97.6 / 0.63 | 96.5 / 0.57 |
+
+
+Reading: **8 s against 3 s (one-clip enrolment, ru, L = 100)**: clean 86.8 to 91.4, 10 dB 71.5 to 86.6, call 80.8 to 88.3 (L = 20: 91.5 to 94.2, 82.2 to 91.4, 90.2 to 93.8); with a 3-clip enrolment 96.7 to 98.9, 89.7 to 97.2, 95.5 to 96.5. The way of accumulating does not matter (windows every second, every 2.5 s, or one pass over 8 s are within the noise of the cells; non-overlapping windows are marginally best);
+the benefit is largest in noise, where windows average the noise out. VoxCeleb1-O (shipped line, L = 20 / 100): clean 77.1 / 64.9 at 3 s, 88.9 / 78.8 at 5.5 s, 91.7 / 85.6 at 8 s; 10 dB 60.8 / 44.2, 79.8 / 64.5, 86.3 / 74.0; call 70.5 / 57.6, 83.4 / 72.9, 87.8 / 80.8 (14.3.1).
+**The DEV threshold keeps rising with the probe length** (hybrid, 1 %, one-clip enrolment, L = 20 / 100 / 300): ru clean 2 s 0.521 / 0.565 / 0.591, 3 s 0.537 / 0.583 / 0.606, 5 s 0.551 / 0.602 / 0.639; en clean 0.480 / 0.527 / 0.556, 0.494 / 0.543 / 0.565, 0.508 / 0.560 / 0.578; ru 8 s on the long-probe people +0.015 to +0.033 over their own 3 s values.
+Averaged over both languages, conditions and library sizes: **about +0.017 at 5 s and +0.027 at 8 s** over 3 s (the shipped rule had a flat +0.015 from 5 s on); with the measured ramp ru clean 8 s names 1.4 to 1.7 % instead of 2.0 to 2.4 % (14.5). Beyond 8 s nothing was measured (the offline job averages up to 30 s: the ramp is capped at 8 s).
+
+**Quality-weighted pooling and a quality gate** (ru, 8 s live probe, hop 1 s; the quality of a window is the dynamic range p90 - p10 of its 10 ms frame energies in dB, which noise fills; weights `exp(beta z)`, gate thresholds at DEV quantiles of the windows):
+
+| ru, 8 s live probe (6 windows), L=100, one-clip enrolment | clean | 10 dB | call | windows rejected clean / 10 dB / call (%) |
+|---|---|---|---|---|
+| mean of 6 | 90.3 / 1.43 | 85.5 / 1.06 | 87.0 / 0.89 | 0 / 0 / 0 |
+| weight exp(0.5 z) | 90.3 / 1.21 | 86.8 / 1.06 | 87.5 / 1.00 | 0 / 0 / 0 |
+| weight exp(1.0 z) | 91.7 / 1.36 | 86.3 / 1.06 | 87.5 / 1.00 | 0 / 0 / 0 |
+| weight exp(2.0 z) | 91.7 / 1.55 | 85.2 / 0.84 | 87.0 / 1.00 | 0 / 0 / 0 |
+| gate dyn >= 13.8 dB (DEV q10) | 90.3 / 1.43 | 81.3 / 0.98 | 87.0 / 0.89 | 2 / 30 / 1 |
+| gate dyn >= 14.8 dB (DEV q20) | 90.3 / 1.43 | 63.4 / 0.67 | 87.0 / 0.89 | 3 / 63 / 2 |
+| gate dyn >= 15.9 dB (DEV q30) | 90.3 / 1.43 | 30.7 / 0.70 | 87.0 / 0.89 | 4 / 87 / 3 |
+| gate q20 + weight exp(1 z) | 91.7 / 1.36 | 62.0 / 0.67 | 87.5 / 1.00 | 3 / 63 / 2 |
+
+
+Reading: weights give up to +1.4 points (inside the noise of the cell) and a gate **destroys** the noisy conditions: the windows it rejects are exactly the ones a noisy speaker has, and a probe with nothing left names nobody (rejected share 30 / 63 / 87 % of the 10 dB windows at the 10 / 20 / 30 % gate, right-names 81 / 63 / 31 %). The clean and call windows are almost never rejected (1 to 4 %): the gate separates conditions, not good from bad windows.
+**Not worth it.** A noise-aware threshold (a score bonus that grows with the noisiness of the probe, so that one pooled line serves all conditions) was also measured (`acc_snr_rule.py`, REF 20 to 22 dB, gamma 0.004 to 0.005 per dB, chosen on DEV): against the same pooled line without the bonus it adds 2.2 to 3.7 points at 10 dB, reverb and babble and costs 0.5 to 1.0 points clean (the pooled line names 1.6 % of clean strangers, the clean-safe one 1.1 %); not shipped (it needs the window audio in the live path for +2 to +4 points in noise).
+CPU of these ideas (**offline estimate**, nothing measured in the app): the windows are already embedded by the live probe, the dynamic range of a window is a microsecond.
+
+### 14.5 Stage 1, idea 3: one accept line per language (and what to do for auto / mixed)
+
+The clean 3 s DEV fits (1 % unknown-named, L = 20 / 50 / 100 / 300): **ru `0.462 + 0.059 log10 L`, en `0.419 + 0.060 log10 L`**; the shipped hybrid line `0.455 + 0.062 log10 L` is the Russian one in practice (T(100) 0.579 against 0.580), English needs 0.04 less. Fits pooled over clean / 10 dB / call / reverb / babble are ru 0.432 + 0.063, en 0.388 + 0.065 (not used: they name 2.4 % of clean strangers).
+TEST at L = 100, thresholds not fitted per condition, cell = right-name % / unknown-named %:
+
+
+**ru**, L=100 (TEST right % / unknown-named %), thresholds NOT fitted per condition
+
+| probe | shipped line (0.455 + 0.062 log10 L, flat 5 s bonus) | the language's line + new length ramp | ru line for every language (what 'auto' would be) |
+|---|---|---|---|
+| 3 s clean | 88.9 / 1.20 | 88.7 / 1.18 | 88.7 / 1.18 |
+| 3 s 10 dB pink | 65.2 / 0.13 | 64.6 / 0.13 | 64.6 / 0.13 |
+| 3 s call (probe coded) | 78.6 / 0.21 | 78.4 / 0.21 | 78.4 / 0.21 |
+| 3 s call (both coded) | 84.1 / 1.35 | 84.0 / 1.30 | 84.0 / 1.30 |
+| 3 s call narrow-band | 27.0 / 0.02 | 26.3 / 0.02 | 26.3 / 0.02 |
+| 3 s reverb | 39.1 / 0.03 | 38.7 / 0.03 | 38.7 / 0.03 |
+| 3 s reverb + 10 dB | 10.7 / 0.00 | 10.7 / 0.00 | 10.7 / 0.00 |
+| 3 s babble 10 dB | 59.2 / 0.22 | 58.9 / 0.22 | 58.9 / 0.22 |
+| 3 s, 0.5 s overlap | 85.3 / 1.08 | 85.2 / 1.03 | 85.2 / 1.03 |
+| 3 s, 1 s overlap | 81.1 / 0.87 | 80.8 / 0.85 | 80.8 / 0.85 |
+| 2 s clean | 81.0 / 0.68 | 80.7 / 0.65 | 80.7 / 0.65 |
+| 2 s 10 dB pink | 45.8 / 0.11 | 45.1 / 0.11 | 45.1 / 0.11 |
+| 2 s call | 67.0 / 0.19 | 66.2 / 0.17 | 66.2 / 0.17 |
+| 2 s reverb | 21.0 / 0.03 | 20.8 / 0.03 | 20.8 / 0.03 |
+| 5 s clean | 89.9 / 1.30 | 89.2 / 1.18 | 89.2 / 1.18 |
+| 5 s 10 dB pink | 72.3 / 0.25 | 70.9 / 0.25 | 70.9 / 0.25 |
+| 2.5 s hop, 5.5 s (2 windows) clean | 89.8 / 1.56 | 89.8 / 1.31 | 89.8 / 1.31 |
+| 2.5 s hop, 8 s (3 windows) clean | 94.0 / 1.98 | 91.4 / 1.36 | 91.4 / 1.36 |
+| live hop 1 s, 8 s (6 windows) clean | 93.4 / 2.41 | 91.1 / 1.71 | 91.1 / 1.71 |
+| 2.5 s hop, 5.5 s (2 windows) snr10 | 70.8 / 0.22 | 69.2 / 0.22 | 69.2 / 0.22 |
+| 2.5 s hop, 8 s (3 windows) snr10 | 79.6 / 0.50 | 77.5 / 0.20 | 77.5 / 0.20 |
+| live hop 1 s, 8 s (6 windows) snr10 | 81.5 / 0.50 | 80.3 / 0.27 | 80.3 / 0.27 |
+| 2.5 s hop, 5.5 s (2 windows) call_wb | 83.8 / 0.33 | 82.7 / 0.20 | 82.7 / 0.20 |
+| 2.5 s hop, 8 s (3 windows) call_wb | 87.3 / 0.65 | 86.4 / 0.51 | 86.4 / 0.51 |
+| live hop 1 s, 8 s (6 windows) call_wb | 86.4 / 0.75 | 85.9 / 0.51 | 85.9 / 0.51 |
+
+**en**, L=100 (TEST right % / unknown-named %), thresholds NOT fitted per condition
+
+| probe | shipped line (0.455 + 0.062 log10 L, flat 5 s bonus) | the language's line + new length ramp | ru line for every language (what 'auto' would be) |
+|---|---|---|---|
+| 3 s clean | 93.7 / 0.21 | 96.2 / 1.11 | 93.7 / 0.21 |
+| 3 s 10 dB pink | 73.4 / 0.12 | 86.4 / 0.45 | 72.7 / 0.11 |
+| 3 s call (probe coded) | 86.0 / 0.07 | 92.2 / 0.36 | 85.9 / 0.07 |
+| 3 s call (both coded) | 91.9 / 0.20 | 95.3 / 1.04 | 91.8 / 0.19 |
+| 3 s call narrow-band | 31.9 / 0.04 | 52.2 / 0.12 | 31.1 / 0.04 |
+| 3 s reverb | 48.5 / 0.04 | 63.1 / 0.22 | 47.9 / 0.04 |
+| 3 s reverb + 10 dB | 14.7 / 0.02 | 26.6 / 0.06 | 14.6 / 0.02 |
+| 3 s babble 10 dB | 62.3 / 0.05 | 75.2 / 0.32 | 62.1 / 0.05 |
+| 3 s, 0.5 s overlap | 90.7 / 0.21 | 94.9 / 1.01 | 90.3 / 0.20 |
+| 3 s, 1 s overlap | 82.7 / 0.13 | 89.8 / 0.83 | 82.4 / 0.11 |
+| 2 s clean | 86.1 / 0.13 | 92.9 / 0.64 | 85.7 / 0.13 |
+| 2 s 10 dB pink | 54.5 / 0.06 | 71.0 / 0.26 | 54.2 / 0.05 |
+| 2 s call | 73.5 / 0.04 | 83.5 / 0.20 | 73.2 / 0.04 |
+| 2 s reverb | 31.2 / 0.03 | 46.5 / 0.15 | 30.6 / 0.03 |
+| 5 s clean | 96.0 / 0.40 | 96.7 / 1.40 | 96.0 / 0.39 |
+| 5 s 10 dB pink | 81.9 / 0.12 | 90.6 / 0.39 | 81.7 / 0.12 |
+
+
+Reading: **English wins from its own line** (3 s clean 93.7 to 96.2, 10 dB 73.4 to 86.4, call 86.0 to 92.2, babble 62.3 to 75.2, 2 s clean 86.1 to 92.9, at 1.0 to 1.1 % unknown-named in clean speech and 0.2 to 0.5 % in noise); Russian is unchanged (its line was already the shipped one).
+The last column shows that **using the Russian line for English (what an "auto" language would force) gains nothing**: 93.7 again. **What the app does:** the recognition language of the recording (the manifest's detected language, else the requested one; live: the language setting) picks the line; `auto` without a detected language, a mixed or an unmeasured language
+use the default line (0.455 + 0.062, the strict one), i.e. exactly today's behaviour. A recording that is half Russian and half English is judged by the line of its detected language; no per-utterance switching was measured. The probe-length rows (5.5 s and 8 s) show the ramp of 14.4 at work: the shipped flat bonus names 2.0 % (2.5 s hop, 8 s) to 2.4 % (hop 1 s) of ru clean strangers at L = 100, the language line with the ramp 1.4 to 1.7 %.
+
+### 14.6 Stage 1, idea 2: several vectors per person, and a threshold that depends on the enrolment length
+
+**Centroid against max and top-k** (the library keeps up to 12 vectors per person and space). ru, 3 s probe, L = 100, enrolment from 1, 2, 3 clips of one session (about 4 / 9 / 13 s):
+
+| ru, 3 s probe, L=100 | clean | snr10 | call_wb | reverb | babble10 |
+|---|---|---|---|---|---|
+| cent m=1 | 88.5 / 1.11 | 73.4 / 0.76 | 83.2 / 0.59 | 57.9 / 1.17 | 68.5 / 0.84 |
+| cent m=2 | 95.3 / 0.92 | 85.0 / 0.96 | 92.9 / 0.67 | 64.2 / 0.61 | 77.6 / 0.66 |
+| cent m=3 | 97.7 / 0.76 | 87.3 / 0.79 | 95.2 / 0.63 | 71.7 / 0.89 | 81.9 / 0.75 |
+| max m=2 | 94.5 / 0.99 | 83.5 / 0.90 | 93.2 / 0.96 | 64.8 / 0.83 | 76.1 / 0.84 |
+| max m=3 | 96.3 / 0.94 | 87.5 / 0.88 | 94.5 / 0.65 | 68.9 / 0.82 | 78.9 / 0.65 |
+| top2 m=3 | 95.4 / 0.67 | 85.4 / 0.91 | 93.2 / 0.63 | 70.0 / 1.04 | 77.5 / 0.54 |
+| top2 m=2 | 92.2 / 0.67 | 78.3 / 0.59 | 89.1 / 0.55 | 61.4 / 0.70 | 72.0 / 0.64 |
+
+
+VoxCeleb1-O, 3 s probe, enrolment from 1, 2, 3 SESSIONS (different videos, 15 s each), shipped line, right-name %:
+
+| enrolment | clean L=20 | clean L=100 | 10 dB L=20 | 10 dB L=100 | call L=20 | call L=100 |
+|---|---|---|---|---|---|---|
+|  sessions cent | 77.1 | 64.9 | 60.8 | 44.2 | 70.5 | 57.6 |
+|  sessions cent | 91.9 | 85.2 | 80.4 | 66.1 | 88.2 | 76.4 |
+|  sessions max | 89.2 | 80.8 | 77.2 | 59.9 | 84.7 | 73.7 |
+|  sessions topk2 | 82.4 | 68.9 | 62.7 | 43.4 | 74.4 | 57.1 |
+|  sessions cent | 93.6 | 88.3 | 83.9 | 74.2 | 90.1 | 83.6 |
+|  sessions max | 91.2 | 84.8 | 82.8 | 69.1 | 87.2 | 77.9 |
+|  sessions topk2 | 88.1 | 77.8 | 74.8 | 56.9 | 82.9 | 68.9 |
+
+
+Reading: **the centroid is ahead of or equal to max in 7 of the 10 Common Voice comparisons (max is ahead by 0.2 to 0.6 in the other three), ahead of top-2 in all of them, and ahead of both in every Vox cell**; max is 0 to 3 points behind on Common Voice, top-2 behind by 1.7 to 12 overall. Nothing in the data asks for a different scoring: `VoiceMatcher` keeps the centroid (a person with up to 12 vectors is a duration-weighted mean).
+**The lever is the enrolment itself**: 1 to 3 clips (ru, L = 100) clean 88.5 to 97.7, 10 dB 73.4 to 87.3, call 83.2 to 95.2; 1 to 3 sessions (en, L = 20 / 100, shipped line) clean 77.1 / 64.9 to 93.6 / 88.3, 10 dB 60.8 / 44.2 to 83.9 / 74.2: enrol from every recording a person is heard in.
+
+**A finding that changes the rule: the threshold depends on the enrolment length.** The DEV threshold for 1 % unknown-named against a 3-clip enrolment is higher than against a one-clip enrolment by (ru, 3 s, L = 20 / 100 / 300) clean 0.032 / 0.032 / 0.031, 10 dB 0.026 / 0.026 / 0.038, call 0.028 / 0.023 / 0.037, reverb 0.027 / 0.032 / 0.023, babble 0.029 / 0.028 / 0.019, overlap 0.030 / 0.029 / 0.037 (a longer
+enrolment is a better model of the person and of every look-alike). Sections 11 to 13 measured the rule with one-clip enrolments, and "enrol with at least 10 to 15 s" is the rule of the app, so the app applied the one-clip line to 10 s enrolments: **ru clean 3 s, L = 20 / 100 / 300: 2.4 / 2.9 / 2.8 % of strangers named** (1 s overlap 2.0 / 2.4 / 2.0 %). TEST with the ru line plus an enrolment bonus (ru, 3 clips, 3 s probe), cell = right / unknown-named:
+
+| enrolment bonus | clean | 10 dB | call | reverb | babble | 1 s overlap | clean L=20 | clean L=300 |
+|---|---|---|---|---|---|---|---|---|
+| +0.0 | 98.1 / 2.90 | 86.4 / 0.70 | 95.2 / 0.63 | 60.5 / 0.24 | 82.1 / 0.75 | 95.7 / 2.33 | 98.1 / 2.36 | 97.8 / 2.84 |
+| +0.02 | 97.9 / 1.26 | 81.9 / 0.34 | 93.8 / 0.35 | 54.6 / 0.11 | 75.4 / 0.39 | 94.4 / 1.00 | 98.1 / 1.27 | 96.5 / 1.33 |
+| +0.03 | 97.8 / 0.88 | 79.3 / 0.18 | 92.6 / 0.25 | 50.3 / 0.09 | 72.5 / 0.33 | 93.4 / 0.70 | 98.1 / 0.95 | 96.2 / 0.95 |
+| +0.04 | 97.6 / 0.58 | 76.3 / 0.11 | 90.7 / 0.21 | 45.2 / 0.02 | 69.8 / 0.27 | 92.0 / 0.49 | 98.0 / 0.63 | 95.1 / 0.81 |
+
+
+The bonus of **0.03 for an enrolment of 12 s or more** (0 up to 5 s, linear between) restores 1 % (0.88 clean at L = 100) for a loss of 0.3 points clean and 7 points at 10 dB; 0.02 would leave 1.3 % in clean speech. English has no multi-clip enrolment in Common Voice; VoxCeleb1-O points the same way (the 1 % threshold of the draws rises 0.443 to 0.456 to 0.467 from 1 to 2 to 3 sessions at L = 20) but cannot fix the size, so the ru measurement is used for both languages.
+**Cost on cross-session data (VoxCeleb1-O, en line + ramp):** with the bonus right-names drop by 2 to 10 points (3 s, 3 sessions, L = 100: 92.9 to 89.0; 8 s, 3 sessions: 97.1 to 94.6; one session L = 100: 76.4 to 68.7) and stay at 0.0 to 0.2 % unknown-named, **with or without it**; that set cannot show the 1 % tail, the Common Voice one can, so the bonus is shipped, and this is the first
+thing to re-measure when a cross-session set with many people exists.
+
+**The result for the app (ru, 3-clip enrolment; today = shipped line with the flat bonus, after = ru line + ramp + enrolment bonus; cell = right / unknown-named):**
+
+| ru, 3-clip enrolment, 3 s probe | today (shipped line, flat bonus) L=20 | L=100 | L=300 | after (ru line + ramp + 0.03) L=20 | L=100 | L=300 |
+|---|---|---|---|---|---|---|
+| clean | 98.3 / 2.59 | 98.1 / 2.97 | 97.8 / 2.74 | 98.1 / 0.95 | 97.8 / 0.88 | 96.2 / 0.95 |
+| 10 dB | 93.5 / 0.82 | 86.4 / 0.72 | 79.2 / 0.69 | 88.7 / 0.27 | 79.3 / 0.18 | 69.2 / 0.18 |
+| call | 96.9 / 0.79 | 95.2 / 0.66 | 92.8 / 0.74 | 95.5 / 0.22 | 92.6 / 0.25 | 88.5 / 0.24 |
+| reverb | 76.3 / 0.37 | 61.2 / 0.24 | 50.5 / 0.26 | 64.1 / 0.09 | 50.3 / 0.09 | 37.1 / 0.04 |
+| babble 10 dB | 91.1 / 0.87 | 82.5 / 0.80 | 72.3 / 0.97 | 84.6 / 0.23 | 72.5 / 0.33 | 63.8 / 0.29 |
+| 1 s overlap | 96.8 / 2.06 | 95.7 / 2.41 | 93.3 / 2.03 | 95.8 / 0.73 | 93.4 / 0.70 | 89.3 / 0.69 |
+
+| ru, 8 s probe (6 windows, hop 1 s), persons with 8 s of probe speech | today L=20 | L=100 | after L=20 | L=100 |
+|---|---|---|---|---|
+| clean, enrolment 1 clip(s) | 94.8 / 1.29 | 93.4 / 2.41 | 94.2 / 0.83 | 91.1 / 1.71 |
+| 10 dB, enrolment 1 clip(s) | 89.9 / 0.55 | 81.5 / 0.50 | 87.5 / 0.36 | 80.3 / 0.27 |
+| call, enrolment 1 clip(s) | 89.7 / 0.35 | 86.4 / 0.75 | 89.2 / 0.19 | 85.9 / 0.51 |
+| clean, enrolment 3 clip(s) | 99.7 / 3.85 | 99.5 / 5.11 | 99.7 / 1.06 | 97.7 / 0.94 |
+| 10 dB, enrolment 3 clip(s) | 97.6 / 1.61 | 97.2 / 1.36 | 96.6 / 0.32 | 92.5 / 0.44 |
+| call, enrolment 3 clip(s) | 97.0 / 1.30 | 97.7 / 0.71 | 96.7 / 0.15 | 96.0 / 0.21 |
+
+
+Reading: clean strangers named drop from 2.6 to 3.0 % to 0.9 to 1.0 % at the same right-names (98.1 to 97.8 at L = 100; 96.2 at L = 300). **The price is paid in noise: one line for all conditions cannot hold 1 % in clean speech and keep every noisy known person** (10 dB L = 100 86.4 to 79.3, babble 82.5 to 72.5, call 95.2 to 92.6, unknown-named 0.2 to 0.3 %); with a probe of 8 s the same rule keeps 92.5 (10 dB), 96.0 (call), 97.7 (clean) with 0.4 / 0.2 / 0.9 % unknown-named.
+That is the right side to err on for a feature that puts names on people.
+
+### 14.7 Stage 1, idea 4: fusion weight at scoring time
+
+The stored 384-d vector is `concat(a, b) / sqrt(2)`; scoring `w cos(a) + (1 - w) cos(b)` needs no new vector (halves normalised separately). ru and en, 3 s, L = 100, TEST right-name % at the per-condition DEV 1 % threshold; the last two columns are the DEV mean over the five conditions (the choice is made there):
+
+| w (CAM++ share) | ru clean | ru snr10 | ru call_wb | ru reverb | ru babble10 | en clean | en snr10 | en call_wb | en reverb | en babble10 | ru DEV mean | en DEV mean |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.0 | 82.1 | 63.9 | 79.0 | 32.1 | 49.0 | 90.5 | 79.0 | 89.8 | 38.4 | 65.4 | 62.4 | 70.5 |
+| 0.2 | 86.6 | 68.2 | 81.4 | 42.8 | 60.1 | 94.2 | 85.4 | 94.0 | 56.5 | 74.9 | 69.2 | 78.2 |
+| 0.3 | 87.0 | 70.1 | 82.8 | 48.2 | 62.8 | 95.2 | 87.4 | 94.6 | 63.1 | 78.8 | 72.2 | 81.7 |
+| 0.4 | 87.8 | 71.9 | 83.4 | 53.2 | 64.8 | 96.0 | 88.3 | 94.1 | 70.0 | 82.9 | 73.7 | 84.6 |
+| 0.5 | 88.5 | 73.4 | 83.2 | 57.9 | 68.5 | 96.1 | 89.1 | 94.2 | 76.4 | 84.3 | 75.2 | 86.5 |
+| 0.6 | 88.0 | 73.0 | 83.3 | 62.0 | 69.3 | 96.4 | 88.9 | 93.8 | 80.0 | 86.0 | 76.5 | 88.0 |
+| 0.7 | 87.1 | 72.3 | 82.7 | 65.3 | 69.7 | 96.2 | 88.7 | 93.5 | 82.4 | 84.9 | 77.3 | 88.3 |
+| 0.8 | 86.3 | 71.3 | 80.4 | 66.1 | 68.5 | 95.7 | 87.4 | 92.3 | 83.2 | 84.6 | 76.7 | 88.1 |
+| 1.0 | 82.6 | 67.8 | 73.6 | 66.3 | 64.5 | 93.0 | 83.0 | 87.8 | 80.9 | 80.7 | 73.3 | 84.6 |
+
+
+Reading: **w = 0.5 (what ships) is within 1.7 points of the best in every ru / en cell except reverb**; DEV picks w = 0.7 for both languages (mean +1.1 ru, +1.2 en on TEST over the five conditions, almost all of it from reverb +7.4 / +6.0; ru clean -1.4, 10 dB -1.1, call -0.5; en clean 0.0, 10 dB -0.4, call -0.6). On VoxCeleb (one session, in-sample threshold, L = 20) w = 0.7 gives clean 94.3 against 93.6, 10 dB 88.7 against 85.9, call 93.4 against 91.2. The differences are small and mixed against the primary metric (ru clean), they would need new thresholds for every rule of this document, and the
+CAM++ share is a model-quality statement (TitaNet-small loses in rooms and across sessions): **not shipped**, listed under 14.10.
+
+### 14.8 Stage 1, idea 5: adaptive s-norm
+
+Adaptive s-norm (top-k cohort scores of the enrolment and of the probe, `0.5 ((s - mu_e) / sd_e + (s - mu_p) / sd_p)`) with a cohort of clean 2 s and 3 s windows of DEV single-clip people that appear nowhere else (en 1416 windows from 762 people, ru 348 from 197; **never TEST people**). The cohort to ship would be 348 ru + 652 en windows (1000 x 384 floats, 1.5 MB as float32), k = 200.
+Per-condition DEV thresholds (L = 100, cell = right / unknown-named):
+
+
+**ru** (L=100, per-condition DEV threshold, cell = right / unknown-named)
+
+| condition | no norm | clean cohort k=100 | clean cohort k=200 | mixed-condition cohort k=200 |
+|---|---|---|---|---|
+| clean | 88.5 / 1.11 | 88.7 / 1.08 | 89.7 / 1.08 | 88.6 / 1.19 |
+| snr10 | 73.4 / 0.76 | 75.5 / 1.06 | 75.1 / 1.07 | 75.1 / 1.11 |
+| call_wb | 83.2 / 0.59 | 84.6 / 0.68 | 85.2 / 0.85 | 84.4 / 0.72 |
+| reverb | 57.9 / 1.17 | 64.2 / 0.97 | 60.8 / 0.94 | 63.4 / 1.02 |
+| babble10 | 68.5 / 0.84 | 72.1 / 1.21 | 72.4 / 1.30 | 71.9 / 1.30 |
+
+**en** (L=100, per-condition DEV threshold, cell = right / unknown-named)
+
+| condition | no norm | clean cohort k=100 | clean cohort k=200 | mixed-condition cohort k=200 |
+|---|---|---|---|---|
+| clean | 96.1 / 0.98 | 97.5 / 1.16 | 97.5 / 1.17 | 97.3 / 1.15 |
+| snr10 | 89.1 / 0.92 | 93.9 / 1.17 | 94.1 / 1.13 | 92.8 / 1.09 |
+| call_wb | 94.2 / 0.91 | 96.9 / 1.10 | 96.9 / 1.13 | 96.7 / 1.11 |
+| reverb | 76.4 / 1.11 | 82.8 / 0.92 | 83.6 / 0.94 | 82.2 / 0.85 |
+| babble10 | 84.3 / 1.16 | 89.3 / 1.12 | 89.1 / 1.04 | 88.3 / 1.16 |
+
+
+Under ONE rule for all conditions (the clean 1 % fit of each scoring; L = 100; mean TEST right-name over clean / 10 dB / call / reverb / babble):
+
+| language | scoring | rule fitted on the clean DEV impostors (a, b) | mean right over clean / 10 dB / call / reverb / babble at L=100 | highest unknown-named of the five |
+|---|---|---|---|---|
+| ru | dot | 0.462, 0.059 | 66.0 | 1.18 |
+| ru | asnorm own cohort (all) k=100 | 2.868, 1.360 | 71.8 | 1.13 |
+| ru | asnorm shipped cohort n=1000 k=50 | 2.097, 1.935 | 69.9 | 0.91 |
+| ru | asnorm shipped cohort n=1000 k=100 | 2.768, 1.465 | 74.0 | 1.08 |
+| ru | asnorm shipped cohort n=1000 k=200 | 3.244, 1.208 | 75.5 | 0.95 |
+| en | dot | 0.419, 0.060 | 82.5 | 1.09 |
+| en | asnorm own cohort (all) k=100 | 1.558, 1.624 | 89.9 | 1.16 |
+| en | asnorm shipped cohort n=1000 k=50 | 1.419, 1.817 | 88.2 | 1.18 |
+| en | asnorm shipped cohort n=1000 k=100 | 2.114, 1.505 | 89.4 | 1.20 |
+| en | asnorm shipped cohort n=1000 k=200 | 2.627, 1.318 | 90.1 | 1.20 |
+
+
+**On Common Voice s-norm is the biggest no-training gain of the study** (+7.6 en, +9.5 ru points on average at the safe rule; at per-condition thresholds en +1.4 clean, +5.0 at 10 dB, +2.7 call, +7.2 reverb, +5.0 babble; ru +1.2 clean, +1.7 at 10 dB) because it removes the corpus-wide offset of each condition, so one rule fits all. A cohort of mixed conditions is worse than a clean one; a cohort of both languages is as good as the language's own.
+**It does not survive a change of domain.** On VoxCeleb1-O (Common Voice cohort, 3 s probe, one session, L = 20):
+
+| condition (3 s probe, one session) | dot product, T at 1 % in-sample: right % (T) | adaptive s-norm, shipped cohort k=200, T at 1 % in-sample: right % (T) | s-norm with the Common Voice rule: right % / unknown-named % |
+|---|---|---|---|
+| clean, L=20 | 93.6 (0.4429) | 89.1 (8.3723) | 99.2 / 32.1 |
+| 10 dB, L=20 | 85.9 (0.454) | 78.5 (8.4066) | 98.3 / 29.9 |
+| call, L=20 | 91.2 (0.4373) | 88.4 (7.9905) | 99.0 / 32.1 |
+
+
+The score scale is set by the cohort: for YouTube speech the 1 % threshold of the draws is about 8 against 4.8 on Common Voice, **the Common Voice threshold names 30 to 32 % of strangers**, and even with a threshold fitted on the draws the right-names are below those of the plain cosine (89.1 against 93.6 clean). On the maintainer's History the z-scores are in range (same person 9.1, different people 1.4 on average, 95th percentile 4.4 against the rule's 4.8 at L = 20), which is encouraging but is 3 people.
+**Verdict: do not ship.** The gain is real inside one corpus and the risk is a calibration that silently fails on the user's own audio; revisit when a cross-session ru / en set of the maintainer's own voices exists (the cohort could then be built from it), and see 14.11 for the learned projection that would do the same job properly. CPU of s-norm (**offline estimate**): 1000 x 384 multiply-adds per probe and per library person, 0.02 % of an embedder run.
+
+### 14.9 Stage 1, idea 6: a speech-enhancement front end (not done)
+
+A denoiser in front of the embedder needs a second ONNX model (the brief allows one), a child process or a second session, and its own licence read; the effect on a network that was trained with noise is known to be small or negative (artefacts), and the cheap evidence available here points the same way (the noise-aware threshold of 14.4 gains 2 to 4 points in noise; the windows are not
+unusable, they are shifted). More than a day of work for an expected small gain: **skipped, not measured**.
+
+### 14.10 The combination, the targets, what is shipped, what is not
+
+**Shipped (all data in `SpeakerThresholdRule.Hybrid`, no setting, no extra CPU):** the accept line of the language (ru 0.462 + 0.059, en 0.419 + 0.060, default 0.455 + 0.062 for auto / other), the probe-length ramp (0.017 at 5 s, 0.027 from 8 s), the enrolment bonus (0.03 from 12 s of enrolment speech); the language reaches the matcher from the manifest (offline) and from the language setting (live).
+**Not shipped:** s-norm (14.8), fusion weight (14.7), quality gate / weights / noise-aware bonus (14.4), max / top-k scoring (14.6), denoising (14.9). The same-name and duplicate thresholds are unchanged (they use the plain cosine of centroids). The other models (CAM++, TitaNet) keep their rules (nothing of this was measured for them; the new fields default to "no effect").
+
+Right-name % / unknown-named % after the change, hybrid, 3 s probe, TEST: Common Voice ru, 3-clip enrolment, L = 20 / 100 / 300: **clean 98.1 / 0.95, 97.8 / 0.88, 96.2 / 0.95**; 10 dB 88.7 / 0.27, 79.3 / 0.18, 69.2 / 0.18; call 95.5 / 0.22, 92.6 / 0.25, 88.5 / 0.24; with an 8 s probe (L = 20 / 100) clean 99.7 / 1.06, 97.7 / 0.94, 10 dB 96.6 / 0.32, 92.5 / 0.44, call 96.7 / 0.15, 96.0 / 0.21.
+en, language line (one-clip enrolment, the only one Common Voice has), L = 100: clean 96.2 / 1.11, 10 dB 86.4 / 0.45, call 92.2 / 0.36, 5 s clean 96.7 / 1.4. VoxCeleb1-O (en line + ramp + enrolment bonus, 3 sessions, L = 20 / 100 / 300): 3 s clean 94.1 / 89.0 / 86.0 % at 0.0 % unknown-named, 8 s clean 97.3 / 94.6 / 93.8 %, 8 s 10 dB 95.6 / 90.8 / 86.0 %, 8 s call 96.3 / 93.7 / 90.8 %.
+
+**Targets of the maintainer, honestly:** ru L = 100, 3 s, one-clip enrolment, clean 88.5 to at least 93: **not reached** (88.7 at the language line; s-norm 89.7 is not shipped; 8 s one clip 91.4; **3 s with the 3-clip enrolment the app really uses: 97.8, reached**). 10 dB 73.4 to at least 80: **not reached at 3 s, one clip (65.2 at the shipped line, 73.4 at its own threshold); reached at 8 s (86.6 at its own threshold, 80.3 at the line) and with
+a 3-clip enrolment (87.3 at its own threshold, 79.3 at the line: borderline)**. en not below 96: **kept** (96.1 at the own threshold, 96.2 at the language line, where it was 93.7 at the shipped one). Unknown-named at most 1 %: **met on ru clean with the enrolment bonus (0.88 to 0.95) and on every noisy condition (0.1 to 0.4)**, 1.1 % on en clean at the language line, not met on ru clean with one-clip enrolments (1.2 to 1.5 %; not how the app enrols) and in the thin 8 s one-clip cells (1.7 %).
+
+### 14.11 CPU, complexity, what was not measured, stage 2
+
+| idea | CPU (offline estimate) | complexity in the app | verdict |
+|---|---|---|---|
+| longer probes | none: the live probe already embeds one 3 s window per second per channel (about 70 ms of one core for the hybrid, section 13.4); offline: up to 10 windows (0.7 s) | a threshold ramp (data in the rule) | **shipped** |
+| quality weights / gate | microseconds per window | window audio in the live path | no gain, gate harmful |
+| multi-vector max / top-k | 12 dot products per person | `VoiceMatcher` | no gain over the centroid |
+| per-language lines | none | rule data + language to `Identify` / `LiveVoiceNamer` | **shipped** |
+| enrolment bonus | none | per-person threshold in `VoiceMatcher` | **shipped** |
+| fusion weight | none | split scoring, refit of every rule | small, mixed |
+| s-norm | 0.02 % of an embedder run | a 1.5 MB cohort file per model, per-language rules | in-domain only: not shipped |
+| denoise | unmeasured | second model | skipped |
+
+Not measured or not verified: a real cross-session ru set (the History has 3 people with audio); impostor tails on cross-session data (40 speakers); English multi-clip enrolment on Common Voice (one clip per person); phones and other microphones; real rooms (the rooms are simulated); the 5 s and 8 s en cells on Common Voice (the clips are 4 to 6 s); the effect of the language line on a recording that switches language; the app change was checked with unit tests (fakes) only,
+no UI Automation run was needed (no UI changed).
+
+**Stage 2 (a learned projection on top of the 384-d vectors, no change of the networks).** Worth a try, in this order: (1) LDA / WCCN or a small linear projection trained on Common Voice people that are in neither DEV nor TEST (several thousand ru / en people with several clips), which does in a principled way what s-norm did by cohort: removes the corpus and channel offset, tied to the hybrid's space version;
+(2) the same with PLDA scoring. **Expected gain** (an estimate from the s-norm result, nothing trained): +4 to +8 points of right-names on Common Voice noisy conditions at the same 1 %, and a smaller or zero gain across domains; **the decision rule: it ships only if it does not lose to the plain cosine on VoxCeleb1-O and on a cross-session ru set of the maintainer's voices**, because s-norm failed exactly there.
+A linear map can be applied at scoring time to the stored vectors, which keeps old vectors valid (no new `Space`). Effort: one to two days including the evaluation; the expensive part is the cross-session ru set, not the training.
+
+### 14.12 Reproduction
+
+```
+python tools/SpeakerIdBench/accuracy/embed_acc.py --lang ru --shard 0 --shards 3 --plan main      # call / reverb / babble / overlap windows, coded enrolments (plans: main, chain, live)
+python tools/SpeakerIdBench/accuracy/embed_vox.py --shard 0 --shards 2 [--plan live]                # VoxCeleb1-O windows (parquet files under F:\nemotron-speech\speaker-id\accuracy\vox)
+python tools/SpeakerIdBench/accuracy/quality_base.py --lang ru                                      # quality features of the original clean / 10 dB windows
+python tools/SpeakerIdBench/accuracy/acc_exp_cv.py stage0|weight|thr|multi|asnorm|long|quality|final --langs ru,en
+python tools/SpeakerIdBench/accuracy/acc_exp_vox.py ; acc_rule_eval.py ; acc_snr_rule.py ; acc_final_params.py
+python tools/SpeakerIdBench/accuracy/history_scan.py --root "%LOCALAPPDATA%\VoiceType\sessions" --out F:\...\accuracy\history ; history_embed.py ...   # READ-ONLY, pseudonyms only
+python tools/SpeakerIdBench/accuracy/render_tables.py t_stage0_compact t_long ... ; make_doc_section.py out.md     # the tables of this section
+```
+Everything heavy is in `F:\nemotron-speech\speaker-id\accuracy\` (embeddings 0.25 GB, results JSON, logs); the History files hold vectors and pseudonyms only (the private name map is under `history\private`).
