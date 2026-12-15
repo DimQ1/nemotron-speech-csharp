@@ -91,6 +91,9 @@
          (SessionOptions.RegisterOrtExtensions), which is not linked and never called. The .NET 11 iOS SDK forces every
          P/Invoke symbol as undefined (-u), so the simulator link failed with "_RegisterCustomOps ... <initial-undefines>". -->
     <ReferenceNativeSymbol Include="RegisterCustomOps" SymbolType="Function" SymbolMode="Ignore" />
+    <!-- ONNX Runtime 1.32's iOS static library (force-loaded by its package targets) references SQLite (12 sqlite3_* symbols from its
+         CoreML code); 1.30 did not. The system libsqlite3 provides them: without this the device link fails with "Undefined symbols". -->
+    <LinkerArgument Include="-lsqlite3" />
   </ItemGroup>
 
   <ItemGroup>
