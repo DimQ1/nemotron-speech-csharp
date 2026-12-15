@@ -8,7 +8,9 @@ internal static class LiveTestModel
     public static DiarizerModelRef Ref { get; } = new(
         Path.Combine(Path.GetTempPath(), "nemotron-3-diarization-onnx-int8"), "Nemotron 3 Diarization INT8", "Int8", 106_000_000);
 
-    public static bool WaitUntil(Func<bool> condition, int timeoutMs = 5000)
+    // Every caller waits for something that must happen, so a long limit costs nothing when the test passes; 5 s was too short on a
+    // loaded CI runner (LagFallback_... missed its first label on windows-latest while the other test classes ran in parallel).
+    public static bool WaitUntil(Func<bool> condition, int timeoutMs = 30000)
     {
         var end = Environment.TickCount64 + timeoutMs;
         while (Environment.TickCount64 < end)
