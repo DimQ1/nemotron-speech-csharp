@@ -17,6 +17,6 @@
     <ProjectReference Include="..\..\..\..\libraries\SpeechLib\src\SpeechLib.LiteRT.Native\SpeechLib.LiteRT.Native.csproj" />
   </ItemGroup>
   <!-- One DXC pair (the LiteRtLmSharp one) when both GPU stacks are in the output: see the file. -->
-  <Import Project="..\..\..\..\libraries\SpeechLib\build\DxcSingleCopy.targets" />
+  <Import Project="..\..\..\..\libraries\SpeechLib\msbuild\DxcSingleCopy.targets" />
 
 </Project>

@@ -67,6 +67,6 @@
           SkipUnchangedFiles="false" />
   </Target>
   <!-- One DXC pair (Microsoft.Direct3D.DXC) for every Dawn in the output: see the file. -->
-  <Import Project="..\..\build\DxcSingleCopy.targets" />
+  <Import Project="..\..\msbuild\DxcSingleCopy.targets" />
 
 </Project>

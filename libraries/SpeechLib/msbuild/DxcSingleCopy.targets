@@ -1,0 +1,64 @@
+<Project>
+  <!--
+    ONE DirectX Shader Compiler in the output of every program that runs Dawn (WebGPU) on Windows x64.
+
+    Three packages ship a dxcompiler.dll for win-x64, all looked up by the plain name "dxcompiler.dll", so a process can use only ONE
+    of them (the module loaded first answers for every Dawn in the process):
+      * Microsoft.ML.OnnxRuntime.EP.WebGpu 0.6.0 (ASR on ONNX Runtime): DXC 1.8.2502.8, no dxil.dll.
+      * LiteRtLmSharp.runtime.win-x64 1.6.0-dimq1.1 (Gemma on LiteRT-LM): DXC 1.9.2602.17 + dxil.dll 1.9.2602.17.
+      * (neither is wanted, see below) the SDK would pick one by file-version conflict resolution, not by a rule of ours.
+
+    Measured (RTX 5070 Ti Laptop, driver 32.0.16.2147, docs/research/litert-ort-coexistence-2026-12.md): the ORT WebGPU plugin 0.6.0
+    CANNOT create its encoder session with DXC 1.8.2502.8 (its own, with or without a dxil.dll: "DXC compile failed with error:
+    E_INVALIDARG") nor with DXC 1.9.2602.17 / 1.9.2609.5 (E_FAIL); it works with DXC 1.10.2611.19 (the same pair that the LiteRT-LM
+    GPU backend also runs on). The plugin then falls back to the CPU, which hides the problem. So the rule is:
+
+      the pair of Microsoft.Direct3D.DXC (version below, official Microsoft package) is the only dxcompiler.dll + dxil.dll copied;
+      the copies of the two packages above are dropped from the copy-local and publish lists.
+
+    Applied only when the program already carries a win-x64 dxcompiler.dll (i.e. a WebGPU consumer); a program without one is unchanged.
+    Raise the version here when the plugin or LiteRT-LM asks for a newer compiler; test both stacks together (tools/WebGpuShare).
+
+    Import it from every exe that loads the plugin or LiteRT-LM GPU (the CLI, the Uno head, WerEval, WebGpuShare, the benches):
+      <Import Project="..\..\..\..\libraries\SpeechLib\msbuild\DxcSingleCopy.targets" />
+  -->
+  <PropertyGroup>
+    <SpeechLibDxcVersion>1.10.2611.19</SpeechLibDxcVersion>
+  </PropertyGroup>
+
+  <!-- Restored only to read its files (GeneratePathProperty); none of its assets or its C++ build targets reach the project.
+       The Uno projects use central package management (no Version attribute allowed), the rest do not. -->
+  <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' != 'true'">
+    <PackageReference Include="Microsoft.Direct3D.DXC" Version="$(SpeechLibDxcVersion)" GeneratePathProperty="true"
+                      ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' == 'true'">
+    <PackageReference Include="Microsoft.Direct3D.DXC" VersionOverride="$(SpeechLibDxcVersion)" GeneratePathProperty="true"
+                      ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="_SpeechLibDxcSingleCopy"
+          AfterTargets="ResolveLockFileCopyLocalFiles"
+          BeforeTargets="_HandlePackageFileConflicts">
+    <ItemGroup>
+      <_DxcDrop Include="@(ReferenceCopyLocalPaths)"
+                Condition="'%(ReferenceCopyLocalPaths.AssetType)' == 'native' and ('%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'dxcompiler.dll' or '%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)' == 'dxil.dll') and $([System.String]::new('%(ReferenceCopyLocalPaths.PathInPackage)').Contains('win-x64'))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_DxcSource>$(PkgMicrosoft_Direct3D_DXC)\build\native\bin\x64\</_DxcSource>
+      <!-- A RID-specific build copies native assets flat into the output root, a portable one keeps runtimes\win-x64\native\. -->
+      <_DxcDest Condition="'$(RuntimeIdentifier)' == ''">runtimes\win-x64\native\</_DxcDest>
+    </PropertyGroup>
+    <ItemGroup Condition="'@(_DxcDrop)' != '' and Exists('$(_DxcSource)dxcompiler.dll') and Exists('$(_DxcSource)dxil.dll')">
+      <ReferenceCopyLocalPaths Remove="@(_DxcDrop)" />
+      <ReferenceCopyLocalPaths Include="$(_DxcSource)dxcompiler.dll" AssetType="native" CopyLocal="true"
+                               DestinationSubPath="$(_DxcDest)dxcompiler.dll" DestinationSubDirectory="$(_DxcDest)" PathInPackage="runtimes/win-x64/native/dxcompiler.dll"
+                               NuGetPackageId="Microsoft.Direct3D.DXC" NuGetPackageVersion="$(SpeechLibDxcVersion)" />
+      <ReferenceCopyLocalPaths Include="$(_DxcSource)dxil.dll" AssetType="native" CopyLocal="true"
+                               DestinationSubPath="$(_DxcDest)dxil.dll" DestinationSubDirectory="$(_DxcDest)" PathInPackage="runtimes/win-x64/native/dxil.dll"
+                               NuGetPackageId="Microsoft.Direct3D.DXC" NuGetPackageVersion="$(SpeechLibDxcVersion)" />
+    </ItemGroup>
+    <Message Importance="high" Condition="'@(_DxcDrop)' != ''"
+             Text="DXC: one pair, Microsoft.Direct3D.DXC $(SpeechLibDxcVersion); dropped: @(_DxcDrop->'%(NuGetPackageId) %(Filename)%(Extension)', ', ')" />
+  </Target>
+</Project>
