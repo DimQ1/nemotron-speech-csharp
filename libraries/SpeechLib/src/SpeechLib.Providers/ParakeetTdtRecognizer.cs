@@ -72,6 +72,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private const float SilencePeakCeiling = 0.002f;
     private const float SilencePeakRatio = 0.01f;
     private float _maxPeak;
+    private readonly ParakeetRoomToneGate _roomTone = new();  // block levels of the stream: room tone is not worth an encoder pass
 
     /// <summary>
     /// Shortest encoder window from which tokens are committed. The first seconds of a
@@ -184,6 +185,23 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// <summary>True when the uncommitted tail is decoded into revisable partial text on every step.</summary>
     public bool PreviewEnabled => _previewEnabled;
 
+    /// <summary>Streaming steps that ran the encoder since the model was loaded (diagnostics: what the silence gate did not skip).</summary>
+    public long EncoderRuns => Interlocked.Read(ref _encoderRuns);
+
+    /// <summary>Streaming steps the silence gate skipped without running the encoder since the model was loaded.</summary>
+    public long SilenceSkips => Interlocked.Read(ref _silenceSkips);
+
+    /// <summary>Of <see cref="SilenceSkips"/>, the steps skipped by <see cref="ParakeetRoomToneGate"/> (the peak rule did not call them silent).</summary>
+    public long RoomToneSkips => Interlocked.Read(ref _roomToneSkips);
+
+    /// <summary>Seconds of audio the streaming encoder windows covered since the model was loaded (the encoder's work).</summary>
+    public double EncodedSeconds => Interlocked.Read(ref _encodedSamples) / 16000.0;
+
+    private long _encoderRuns;
+    private long _silenceSkips;
+    private long _roomToneSkips;
+    private long _encodedSamples;
+
     /// <summary>
     /// Loads a quantization folder (fp32 / int8 / int4) of the exported model.
     /// The folder must contain encoder-model.onnx, decoder_joint-model.onnx,
@@ -277,6 +295,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _audio.AddRange(chunk);
+        _roomTone.Append(chunk);
 
         var ids = Step(flush: false);
         // Trailing silence proves the held word is complete: release it now instead of
@@ -318,6 +337,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _audio.AddRange(chunk);
+        _roomTone.Append(chunk);
 
         AppendUtterances(Step(flush: false));
         if (HasTrailingSilence())
@@ -348,6 +368,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         _examinedSamples = 0;
         _steppedSamples = 0;
         _maxPeak = 0f;
+        _roomTone.Reset();
         _lastStepSeconds = 0;
         _state = new DecoderState(_blankIdx);
         _carriedState = null;
@@ -474,16 +495,22 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         if (!flush && !examineGrew && windowLength < MinPreviewSamples)
             return committed;
 
-        // Silence gate: a near-silent open region with nothing pending carries no
+        // Silence gate: a near-silent or room-tone-only open region with nothing pending carries no
         // information, so account for it as blank without running the encoder.
-        if (!flush && _previewIds.Count == 0 && IsNearSilent(_committedSamples, open))
+        if (!flush && _previewIds.Count == 0)
         {
-            SkipAsSilence(examineSamples);
-            return committed;
+            var nearSilent = IsNearSilent(_committedSamples, open);
+            if (nearSilent || IsRoomTone(_committedSamples, open))
+            {
+                SkipAsSilence(examineSamples, roomTone: !nearSilent);
+                return committed;
+            }
         }
 
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         var window = CollectionsMarshal.AsSpan(_audio).Slice(windowStart, windowLength).ToArray();
+        Interlocked.Increment(ref _encoderRuns);
+        Interlocked.Add(ref _encodedSamples, windowLength);
         var encodings = Encode(window);
         long windowStartAbs = _trimmedSamples + windowStart;
         int totalFrames = encodings.Length;
@@ -587,8 +614,16 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         if (count <= 0)
             return true;
         var threshold = Math.Min(SilencePeakCeiling, _maxPeak * SilencePeakRatio);
-        return Peak(CollectionsMarshal.AsSpan(_audio).Slice(start, count)) < threshold;
+        // "<=": a stream of exact zeros has no peak yet (threshold 0) and is silence, not sound.
+        return Peak(CollectionsMarshal.AsSpan(_audio).Slice(start, count)) <= threshold;
     }
+
+    /// <summary>
+    /// True when the stretch holds nothing but the steady noise floor of the room (<see cref="ParakeetRoomToneGate"/>): the peak rule
+    /// above never fires on a real microphone, whose room tone peaks over -54 dBFS.
+    /// </summary>
+    private bool IsRoomTone(int start, int count) =>
+        count > 0 && _roomTone.IsQuiet(_trimmedSamples + start, _trimmedSamples + start + count);
 
     private static float Peak(ReadOnlySpan<float> samples)
     {
@@ -606,8 +641,11 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// and found blank: the examined frontier and the silence boundary advance, so
     /// endpointing and the encoder-window bound behave the same as on a decoded step.
     /// </summary>
-    private void SkipAsSilence(int examineSamples)
+    private void SkipAsSilence(int examineSamples, bool roomTone)
     {
+        Interlocked.Increment(ref _silenceSkips);
+        if (roomTone)
+            Interlocked.Increment(ref _roomToneSkips);
         int examinedEnd = _committedSamples + examineSamples;
         if (examinedEnd > _examinedSamples)
             _examinedSamples = examinedEnd;
@@ -616,7 +654,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             _committedSamples = examinedEnd - _silenceSamples;
 
         if (TraceEnabled)
-            Console.Error.WriteLine($"[parakeet] step skipped as silence: audio={_trimmedSamples + _audio.Count} committed={_trimmedSamples + _committedSamples} examined={_trimmedSamples + _examinedSamples}");
+            Console.Error.WriteLine($"[parakeet] step skipped as {(roomTone ? "room tone" : "silence")}: audio={_trimmedSamples + _audio.Count} committed={_trimmedSamples + _committedSamples} examined={_trimmedSamples + _examinedSamples}");
 
         TrimConsumedAudio();
     }
