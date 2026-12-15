@@ -204,7 +204,7 @@ public partial class App : Application
 #if DEBUG
                     // VOICETYPE_FILE_AUDIO=<wav>: a real-time file instead of a capture device (Services/Audio/DebugFileAudioSourceFactory.cs).
                     services.AddSingleton<SpeechLib.IAudioSourceFactory>(_ =>
-                        Services.Audio.DebugFileAudioSourceFactory.Wrap(new SpeechLib.Audio.NAudio3AudioSourceFactory()));
+                        DebugFileAudioSourceFactory.Wrap(new SpeechLib.Audio.NAudio3AudioSourceFactory()));
 #else
                     services.AddSingleton<SpeechLib.IAudioSourceFactory, SpeechLib.Audio.NAudio3AudioSourceFactory>();
 #endif
@@ -230,7 +230,7 @@ public partial class App : Application
                             : new PulseAudioSourceFactory();
 #if DEBUG
                         // VOICETYPE_FILE_AUDIO=<wav>: a real-time file instead of a capture device.
-                        real = Services.Audio.DebugFileAudioSourceFactory.Wrap(real);
+                        real = DebugFileAudioSourceFactory.Wrap(real);
 #endif
                         return real;
                     });
