@@ -1,0 +1,19 @@
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/FakeLiveDiarizer.cs
+  s_94617e18fc90e6::t_b5837bbda4d74b 11-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ceabadfceb81d190e8d1fb2879cb2760b4f8b9e",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
