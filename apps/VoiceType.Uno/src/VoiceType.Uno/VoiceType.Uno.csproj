@@ -141,4 +141,23 @@
   <!-- One DXC pair (the LiteRtLmSharp one) when both GPU stacks are in the output: see the file. -->
   <Import Project="..\..\..\..\libraries\SpeechLib\msbuild\DxcSingleCopy.targets" />
 
+  <!-- The WebGPU plugin (0.6.0+) loads the D3D12 Agility SDK from D3D12\ next to onnxruntime_providers_webgpu.dll; without it
+       the process fails fast (0xC0000409) once WebGPU is used. The package copies D3D12\*.dll with a Copy task after build and
+       after publish, so the files are on disk but not in ResolvedFileToPublish, and the MSIX of the WinAppSDK head (packed from
+       that item list) lacked the folder. Add them as publish items, next to wherever the provider itself is published. -->
+  <Target Name="VoiceTypePublishWebGpuAgilitySdk" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="$(TargetFramework.Contains('-windows')) or '$(TargetFramework)' == 'net11.0-desktop'">
+    <ItemGroup>
+      <_VtWebGpuProvider Include="@(ResolvedFileToPublish)"
+                         Condition="'%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'onnxruntime_providers_webgpu.dll' and '%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.EP.WebGpu'" />
+      <_VtAgilitySdk Include="%(_VtWebGpuProvider.RootDir)%(_VtWebGpuProvider.Directory)D3D12\*.dll">
+        <VtRelativeDir>$([System.IO.Path]::GetDirectoryName('%(_VtWebGpuProvider.RelativePath)'))</VtRelativeDir>
+      </_VtAgilitySdk>
+      <ResolvedFileToPublish Include="@(_VtAgilitySdk)"
+                             Condition="'@(_VtAgilitySdk)' != ''"
+                             RelativePath="$([System.IO.Path]::Combine('%(_VtAgilitySdk.VtRelativeDir)', 'D3D12', '%(_VtAgilitySdk.Filename)%(_VtAgilitySdk.Extension)'))"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
 </Project>
