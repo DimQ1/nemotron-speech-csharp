@@ -261,6 +261,10 @@ public partial class App : Application
                     services.AddSingleton<HistoryMaintenance>();
                     // Background jobs (re-recognition from the Queue): runner, executors, device conditions.
                     services.AddHistoryJobs();
+#if !__ANDROID__ && !__IOS__
+                    // Menu > Import audio files and the MCP import (desktop heads).
+                    services.AddAudioImport();
+#endif
                     // Playback of stored recordings: WASAPI / PulseAudio / AudioTrack, picked at runtime.
                     services.AddSingleton<IAudioPlayerFactory, AudioPlayerFactory>();
 

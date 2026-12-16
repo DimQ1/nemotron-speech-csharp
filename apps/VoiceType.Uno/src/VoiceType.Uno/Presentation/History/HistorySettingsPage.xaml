@@ -212,6 +212,31 @@
           </Grid>
         </Border>
 
+        <!-- Import audio files: one job per file, or one batch for all files of an import (desktop heads) -->
+        <Border x:Name="ImportCard" Style="{StaticResource HistoryCardStyle}" Margin="0,8,0,0">
+          <Grid Style="{StaticResource RowGridStyle}" RowSpacing="4">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="24" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <FontIcon Glyph="&#xE8E5;" FontSize="18" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Text="{l:Tr Key=History.Settings.Import}" TextWrapping="Wrap" />
+              <TextBlock Text="{l:Tr Key=History.Settings.ImportDetail}" Style="{StaticResource HistorySecondaryStyle}" />
+            </StackPanel>
+            <ComboBox x:Name="ImportModeCombo" Grid.Column="2" MinHeight="44" MinWidth="150" VerticalAlignment="Center"
+                      AutomationProperties.AutomationId="ImportModeCombo"
+                      AutomationProperties.Name="{l:Tr Key=History.Settings.Import}" SelectionChanged="ImportMode_SelectionChanged" />
+            <TextBlock x:Name="ImportModeDetail" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                       Style="{StaticResource HistorySecondaryStyle}" />
+          </Grid>
+        </Border>
+
         <!-- Speakers (Nemotron 3 Diarization): automatic detection after Stop, CPU threads -->
         <StackPanel x:Name="SpeakersGroup" Visibility="Collapsed">
           <TextBlock Text="{l:Tr Key=History.Settings.Section.Speakers}" Style="{StaticResource HistorySectionHeaderStyle}" />

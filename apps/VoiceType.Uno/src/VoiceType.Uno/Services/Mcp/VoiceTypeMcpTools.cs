@@ -10,7 +10,7 @@ namespace VoiceType.Uno.Mcp;
 /// crash of the app. Every tool's annotations say what it does to the user's data: read-only, destructive, idempotent.
 /// </summary>
 [McpServerToolType]
-internal sealed class VoiceTypeMcpTools(McpHistoryTools history, McpRecordingTools recording, McpFileTranscriber transcriber)
+internal sealed class VoiceTypeMcpTools(McpHistoryTools history, McpRecordingTools recording, McpFileTranscriber transcriber, McpImportTools import)
 {
     // ── Read History ─────────────────────────────────────────────────────────
 
@@ -56,8 +56,9 @@ internal sealed class VoiceTypeMcpTools(McpHistoryTools history, McpRecordingToo
     // ── Transcribe a file ────────────────────────────────────────────────────
 
     [McpServerTool(Name = "transcribe_file", Title = "Transcribe an audio file", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Transcribes an audio file that is on this computer with the speech model currently selected in VoiceType. The file is only read; "
-        + "nothing is saved to History. WAV works everywhere (Ogg Opus too); MP3, M4A and FLAC work on Windows. Can take a while for a long file "
+    [Description("Transcribes an audio file that is on this computer with the speech model currently selected in VoiceType and returns the text "
+        + "right away. The file is only read; nothing is saved to History (use import_audio_files to keep the file as a History recording). "
+        + "WAV works everywhere (Ogg Opus too); MP3, M4A and FLAC work on Windows. Can take a while for a long file "
         + "(about the length of the audio divided by 5 to 20, depending on the model) and reports progress. One file at a time.")]
     public async Task<string> TranscribeFile(
         [Description("Absolute path of the audio file on this computer.")] string path,
@@ -84,6 +85,30 @@ internal sealed class VoiceTypeMcpTools(McpHistoryTools history, McpRecordingToo
             });
         return await Run(() => transcriber.TranscribeAsync(path, language, speakers, relay, cancellationToken));
     }
+
+    // ── Import audio files into History ──────────────────────────────────────
+
+    [McpServerTool(Name = "import_audio_files", Title = "Import audio files into History", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Imports audio files that are on this computer into VoiceType's History, exactly like Menu > Import audio files: every file is "
+        + "re-encoded into the app's own audio format (the original is only read, never changed or referenced), becomes a History recording "
+        + "titled by its file name, and is queued for recognition with the selected speech model; speaker detection and chat preparation follow "
+        + "as the app's settings say. Returns the new recording ids and job ids at once; the recognition runs in the background, one file after "
+        + "another: follow it with import_status, read the text with get_transcript. Unlike transcribe_file this saves to History and does not "
+        + "return the text. Importing the same file twice makes two recordings. WAV works everywhere (Ogg Opus too); MP3, M4A, FLAC and WMA work on Windows.")]
+    public Task<string> ImportAudioFiles(
+        [Description("Absolute paths of the audio files on this computer (at most 50). Network and device paths are refused.")] string[] paths,
+        [Description("'sequential' = one job (one Queue card) per file, queued as each file is saved; 'batch' = all files one batch (one Queue card) "
+            + "that is paused or cancelled as a whole. Default: the app's setting (Settings > History > Import).")] string? mode = null,
+        [Description("Recognition language code (en, ru, de, ...) or auto. Default: the app's language setting.")] string? language = null,
+        CancellationToken cancellationToken = default) =>
+        Run(() => import.ImportAsync(paths, mode, language, cancellationToken));
+
+    [McpServerTool(Name = "import_status", Title = "Status of imported recordings", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("Shows how the recordings made by import_audio_files (or the menu's Import audio files) are doing: waiting, recognizing (with percent), "
+        + "detecting speakers, done, or failed with the reason. Without ids it lists imports that are unfinished, failed or less than two hours old.")]
+    public Task<string> ImportStatus(
+        [Description("Recording ids returned by import_audio_files. Default: the recent and unfinished imports.")] string[]? recordingIds = null) =>
+        Run(() => import.Status(recordingIds));
 
     // ── Change History ───────────────────────────────────────────────────────
 

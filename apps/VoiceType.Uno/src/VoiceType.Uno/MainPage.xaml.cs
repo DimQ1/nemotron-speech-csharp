@@ -639,6 +639,14 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
         Frame?.Navigate(typeof(QueuePage));
     }
 
+    // Import audio files: pick several files (the system dialog), then watch the import and the recognition on the Queue page.
+    private async void ImportAudio_Click(object sender, RoutedEventArgs e)
+    {
+        await ClosePaneAsync();
+        if (await VoiceType.Uno.Presentation.Import.AudioImportUi.PickAndStartAsync(XamlRoot))
+            Frame?.Navigate(typeof(QueuePage));
+    }
+
     /// <summary>"Saved to History · Open": opens the recording that was just saved.</summary>
     private void SnackbarOpen_Click(object sender, RoutedEventArgs e)
     {

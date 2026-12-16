@@ -13,7 +13,7 @@ using ModelContextProtocol.AspNetCore;
 namespace VoiceType.Uno.Mcp;
 
 /// <summary>The Core tool objects one server instance serves (built when the server starts: they need the running app's services).</summary>
-internal sealed record McpToolSet(McpHistoryTools History, McpRecordingTools Recording, McpFileTranscriber Transcriber);
+internal sealed record McpToolSet(McpHistoryTools History, McpRecordingTools Recording, McpFileTranscriber Transcriber, McpImportTools Import);
 
 /// <summary>
 /// The MCP server inside the running app: Kestrel on <b>127.0.0.1 only</b> with the MCP Streamable HTTP transport (stateless) at <c>/mcp</c>.
@@ -96,6 +96,7 @@ internal sealed class McpServerHost : IMcpServerController, IAsyncDisposable
             builder.Services.AddSingleton(tools.History);
             builder.Services.AddSingleton(tools.Recording);
             builder.Services.AddSingleton(tools.Transcriber);
+            builder.Services.AddSingleton(tools.Import);
             builder.Services.AddMcpServer(options =>
             {
                 options.ServerInfo = new() { Name = "VoiceType", Version = AppVersion() };

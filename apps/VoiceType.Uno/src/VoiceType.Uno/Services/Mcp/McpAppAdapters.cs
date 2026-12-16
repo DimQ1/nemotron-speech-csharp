@@ -114,23 +114,6 @@ internal sealed class HistoryRecordingRemover(UiInvoker ui) : IMcpRecordingRemov
     }
 }
 
-/// <summary>Reads any audio file the platform can decode: Ogg Opus (History's own audio), WAV, and on Windows MP3, M4A, FLAC and the rest.</summary>
-internal sealed class NAudioFileReader : IMcpAudioFileReader
-{
-    public float[] ReadMono(string path, int sampleRate)
-    {
-        Span<byte> magic = stackalloc byte[4];
-        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        {
-            if (stream.ReadAtLeast(magic, 4, throwOnEndOfStream: false) < 4)
-                throw new InvalidDataException("The file is too short to be audio.");
-        }
-        return magic.SequenceEqual("OggS"u8)
-            ? RecordingAudioReader.ReadMono(path, sampleRate)
-            : AudioUtils.LoadFile(path, sampleRate);
-    }
-}
-
 /// <summary>The recognizer of the speech model the app has selected (the one the main screen uses), built for one file with its own instance.</summary>
 internal sealed class SelectedModelRecognizerSource(SettingsStore settings) : IMcpRecognizerSource
 {

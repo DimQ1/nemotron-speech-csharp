@@ -330,7 +330,8 @@
             </StackPanel>
           </ScrollViewer>
           <TextBlock Margin="16" Style="{StaticResource HistorySecondaryStyle}" FontSize="13"
-                     Text="{l:Tr Key=Recording.Transcript.Empty}" Visibility="{x:Bind ViewModel.HasNoSegments, Mode=OneWay}" />
+                     Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasNoSegments, Mode=OneWay}"
+                     AutomationProperties.AutomationId="TranscriptEmptyText" />
         </Grid>
       </Border>
     </Grid>

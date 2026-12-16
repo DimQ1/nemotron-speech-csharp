@@ -43,6 +43,15 @@ internal static class HistoryServices
     {
         foreach (var id in ids)
         {
+            // Its waiting or running jobs (an imported file that was not recognized yet, a translation...) have nothing left to work on.
+            try
+            {
+                Jobs.CancelForRecording(id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                Console.WriteLine($"[VoiceType.Uno] Jobs of recording {id} could not be cancelled: {ex.Message}");
+            }
             try
             {
                 Recordings.DeleteRecording(id);

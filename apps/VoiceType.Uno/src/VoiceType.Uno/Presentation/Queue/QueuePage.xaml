@@ -190,6 +190,39 @@
           <TextBlock Text="{l:Tr Key=Queue.Page.PausedNotice}" TextWrapping="Wrap" FontSize="13" />
         </Border>
 
+        <!-- Menu > Import audio files (and the MCP import): progress while the files are read and saved, then what failed. -->
+        <Border Style="{StaticResource JobCardStyle}" Margin="0,8,0,0" Visibility="{x:Bind ViewModel.HasImport, Mode=OneWay}"
+                AutomationProperties.AutomationId="ImportCard">
+          <StackPanel Spacing="6">
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <FontIcon Glyph="&#xE8E5;" FontSize="18" VerticalAlignment="Top" Margin="2,4,4,0" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{x:Bind ViewModel.ImportTitle, Mode=OneWay}" Style="{StaticResource CardTitleStyle}"
+                           AutomationProperties.AutomationId="ImportTitle" />
+                <TextBlock Text="{x:Bind ViewModel.ImportDetail, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}"
+                           AutomationProperties.AutomationId="ImportDetail" />
+              </StackPanel>
+              <Button Grid.Column="2" Content="{l:Tr Key=Queue.Import.Dismiss}" Style="{StaticResource ActionButtonStyle}"
+                      Command="{x:Bind ViewModel.DismissImportCommand}" Visibility="{x:Bind ViewModel.CanDismissImport, Mode=OneWay}"
+                      AutomationProperties.AutomationId="ImportDismiss" />
+            </Grid>
+            <ProgressBar IsIndeterminate="True" Height="6" Visibility="{x:Bind ViewModel.IsImportRunning, Mode=OneWay}" />
+            <ItemsControl ItemsSource="{x:Bind ViewModel.ImportLines}" Visibility="{x:Bind ViewModel.HasImportLines, Mode=OneWay}"
+                          AutomationProperties.AutomationId="ImportFailures">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{x:Bind}" TextWrapping="Wrap" FontSize="13" Foreground="{ThemeResource QueueErrorBrush}" Margin="0,2,0,0" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
         <StackPanel Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" Margin="0,48,0,0" Spacing="8" HorizontalAlignment="Center">
           <FontIcon Glyph="&#xE9D5;" FontSize="32" Opacity="0.6" />
           <TextBlock Text="{l:Tr Key=Queue.Empty.Title}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />

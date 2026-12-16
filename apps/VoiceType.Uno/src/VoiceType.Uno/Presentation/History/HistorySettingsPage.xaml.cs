@@ -72,6 +72,9 @@ public sealed partial class HistorySettingsPage : Page
             ConfirmSwitch.IsOn = h.ConfirmDelete;
             JobsSwitch.IsOn = h.AllowJobsDuringRecording;
             TitlesSwitch.IsOn = h.AutoTitles;
+            ImportCard.Visibility = VoiceType.Uno.Presentation.Import.AudioImportUi.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            Fill(ImportModeCombo, ImportModes.Select(m => ImportModeLabel(m)), Math.Max(0, Array.IndexOf(ImportModes, h.ImportMode)));
+            ImportModeDetail.Text = ImportModeText(h.ImportMode);
             if (!VoiceType.Uno.Services.Jobs.GemmaAvailability.IsInstalled)
                 TitlesDetail.Text = Loc.T("History.Settings.TitlesNeedsGemma");
             InjectSwitch.IsEnabled = h.Enabled;
@@ -420,6 +423,24 @@ public sealed partial class HistorySettingsPage : Page
         QualityDetail.Text = choice.Detail ?? "";
         if (!_loading)
             HistoryServices.UpdateHistorySettings(h => h.AudioQuality = choice.Value);
+    }
+
+    private static readonly AudioImportMode[] ImportModes = [AudioImportMode.Sequential, AudioImportMode.Batch];
+
+    private static string ImportModeLabel(AudioImportMode mode) =>
+        Loc.T(mode == AudioImportMode.Batch ? "History.Settings.Import.Batch" : "History.Settings.Import.Sequential");
+
+    private static string ImportModeText(AudioImportMode mode) =>
+        Loc.T(mode == AudioImportMode.Batch ? "History.Settings.Import.BatchDetail" : "History.Settings.Import.SequentialDetail");
+
+    private void ImportMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ImportModeCombo.SelectedIndex < 0)
+            return;
+        var mode = ImportModes[ImportModeCombo.SelectedIndex];
+        ImportModeDetail.Text = ImportModeText(mode);
+        if (!_loading)
+            HistoryServices.UpdateHistorySettings(h => h.ImportMode = mode);
     }
 
     private static readonly SpeakerAutoMode[] AutoChoices = [SpeakerAutoMode.Off, SpeakerAutoMode.Best];
