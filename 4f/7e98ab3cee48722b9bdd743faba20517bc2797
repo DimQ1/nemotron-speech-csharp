@@ -1,0 +1,25 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/GrowOnlyHeight.cs
+  s_94617e18fc90e6::t_1cfa72797267ec 1-51
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml
+  s_94617e18fc90e6::t_9120f8766c953b 664-668
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml.cs
+  s_94617e18fc90e6::t_5c17da5afb1c4e 23,306-310,315-325
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/GrowOnlyHeightTests.cs
+  s_94617e18fc90e6::t_29eada675a51e3 1-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4f7e98ab3cee48722b9bdd743faba20517bc2797",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
