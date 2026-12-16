@@ -17,7 +17,7 @@ public enum AudioSourceGlyph
 }
 
 /// <summary>The sections of the Settings page (design voicetype-uno-settings §3.3).</summary>
-public enum SettingsSection { Storage, Speech, Audio, Translation, Typing, Hotkeys, General }
+public enum SettingsSection { Storage, Speech, Audio, Translation, Typing, Hotkeys, Mcp, General }
 
 /// <summary>
 /// Human-readable option names and their mapping to the stored values (design §3.3), plus the section list per platform.
@@ -38,9 +38,14 @@ public static class SettingsText
 
     public static bool IsWide(double width) => width >= WideBreakpoint;
 
-    /// <summary>The sections shown on this platform. Typing into apps and Keyboard shortcuts do not exist on Android.</summary>
+    /// <summary>
+    /// The sections shown on this platform. Typing into apps, Keyboard shortcuts and the MCP server are desktop features: they do not
+    /// exist on Android (nor on iOS, whose build has no MCP server at all).
+    /// </summary>
     public static IReadOnlyList<SettingsSection> VisibleSections(bool android) =>
-        Enum.GetValues<SettingsSection>().Where(s => !android || (s != SettingsSection.Typing && s != SettingsSection.Hotkeys)).ToList();
+        Enum.GetValues<SettingsSection>()
+            .Where(s => !android || (s != SettingsSection.Typing && s != SettingsSection.Hotkeys && s != SettingsSection.Mcp))
+            .ToList();
 
     /// <summary>What opens first: Storage on wide windows, the hub (null) on narrow ones.</summary>
     public static SettingsSection? InitialSection(bool wide) => wide ? SettingsSection.Storage : null;
@@ -57,6 +62,7 @@ public static class SettingsText
         SettingsSection.Translation => Loc.T("Settings.Section.Translation"),
         SettingsSection.Typing => Loc.T("Settings.Section.Typing"),
         SettingsSection.Hotkeys => Loc.T("Settings.Section.Hotkeys"),
+        SettingsSection.Mcp => Loc.T("Settings.Section.Mcp"),
         _ => Loc.T("Settings.Section.General"),
     };
 
@@ -295,7 +301,7 @@ public static class SettingsText
     // ── Section subtitles (the hub's second line) ────────────────────────────
 
     /// <summary>Facts the subtitles need that are not in <see cref="AppSettings"/> (measured storage).</summary>
-    public sealed record SubtitleContext(bool Android, string? StorageLine = null);
+    public sealed record SubtitleContext(bool Android, string? StorageLine = null, VoiceType.Uno.Mcp.McpServerStatus? McpStatus = null);
 
     public static string Subtitle(SettingsSection section, AppSettings settings, SubtitleContext context)
     {
@@ -320,6 +326,7 @@ public static class SettingsText
                     ? Loc.F("Settings.Hub.Typing.Paste", NormalizePasteChord(settings.PasteChord))
                     : Loc.T("Settings.Hub.Typing.Type"),
             SettingsSection.Hotkeys => HotkeyText.Summary(settings),
+            SettingsSection.Mcp => VoiceType.Uno.Mcp.McpUiText.HubSubtitle(settings.Mcp, context.McpStatus),
             _ => GeneralSummary(settings, context.Android),
         };
     }

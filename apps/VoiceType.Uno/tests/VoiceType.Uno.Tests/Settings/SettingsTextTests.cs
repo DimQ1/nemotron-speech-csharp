@@ -217,16 +217,31 @@ public class SettingsTextTests
     // ── Sections ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public void VisibleSections_OnDesktop_ShouldListAllSevenInOrder()
+    public void VisibleSections_OnDesktop_ShouldListAllEightInOrder()
         => Assert.Equal(
-            [SettingsSection.Storage, SettingsSection.Speech, SettingsSection.Audio, SettingsSection.Translation, SettingsSection.Typing, SettingsSection.Hotkeys, SettingsSection.General],
+            [SettingsSection.Storage, SettingsSection.Speech, SettingsSection.Audio, SettingsSection.Translation, SettingsSection.Typing, SettingsSection.Hotkeys, SettingsSection.Mcp, SettingsSection.General],
             SettingsText.VisibleSections(android: false));
 
     [Fact]
-    public void VisibleSections_OnAndroid_ShouldHideTypingAndShortcuts()
+    public void VisibleSections_OnAndroid_ShouldHideTypingShortcutsAndTheMcpServer()
         => Assert.Equal(
             [SettingsSection.Storage, SettingsSection.Speech, SettingsSection.Audio, SettingsSection.Translation, SettingsSection.General],
             SettingsText.VisibleSections(android: true));
+
+    [Fact]
+    public void Mcp_ShouldHaveATitleAndAHubSubtitleThatFollowsTheSetting()
+    {
+        var settings = new AppSettings();
+        var context = new SettingsText.SubtitleContext(false);
+
+        Assert.Equal("Integrations (MCP)", SettingsText.Title(SettingsSection.Mcp));
+        Assert.Equal("Off", SettingsText.Subtitle(SettingsSection.Mcp, settings, context));
+        settings.Mcp.Enabled = true;
+        Assert.Equal("Port 47321", SettingsText.Subtitle(SettingsSection.Mcp, settings, context));
+        var running = new SettingsText.SubtitleContext(false, McpStatus: new VoiceType.Uno.Mcp.McpServerStatus(VoiceType.Uno.Mcp.McpServerState.Running, 47321));
+        Assert.Equal("Running on port 47321", SettingsText.Subtitle(SettingsSection.Mcp, settings, running));
+        Assert.Equal(SettingsSection.Storage, SettingsText.Coerce(SettingsSection.Mcp, android: true));
+    }
 
     [Theory]
     [InlineData(839.9, false)]
