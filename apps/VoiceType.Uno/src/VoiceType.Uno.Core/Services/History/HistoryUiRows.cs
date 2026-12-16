@@ -65,12 +65,23 @@ public static class HistoryUiRows
     /// <summary>
     /// Chips of a row: <c>→ RU</c> per translation language, <c>2 chats</c>, the current
     /// version id when there is more than one version, <c>Inject</c>, <c>No audio</c>,
-    /// <c>Recovered</c>.
+    /// <c>Recovered</c>; for an imported file <c>Imported</c>, and while it has no text
+    /// <c>Waiting for recognition</c> (a recognition job is queued or running) or <c>Not recognized</c>.
     /// </summary>
-    public static IReadOnlyList<HistoryUiBadge> Badges(RecordingManifest manifest, int chatCount)
+    /// <param name="recognitionPending">A recognition job of the recording is queued, paused or running.</param>
+    public static IReadOnlyList<HistoryUiBadge> Badges(RecordingManifest manifest, int chatCount, bool recognitionPending = false)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         var badges = new List<HistoryUiBadge>();
+
+        if (manifest.Versions.Count == 0 && manifest.HasAudio && manifest.State == RecordingStates.Complete)
+        {
+            badges.Add(recognitionPending
+                ? new HistoryUiBadge(Loc.T("History.Row.WaitingRecognition"), HistoryBadgeKind.Accent, Loc.T("History.Row.WaitingRecognition"))
+                : new HistoryUiBadge(Loc.T("History.Row.NotRecognized"), HistoryBadgeKind.Warning, Loc.T("History.Row.NotRecognized")));
+        }
+        if (manifest.Import is not null)
+            badges.Add(new HistoryUiBadge(Loc.T("History.Row.Imported"), HistoryBadgeKind.Neutral, Loc.T("History.Row.ImportedName")));
 
         foreach (var language in manifest.Translations
                      .Where(t => t.Status != TranslationStatuses.Failed && !string.IsNullOrWhiteSpace(t.TargetLanguage))
@@ -120,7 +131,7 @@ public static class HistoryUiRows
     }
 
     public static HistoryUiRow Build(
-        RecordingManifest manifest, int chatCount, DateTimeOffset now, SearchHit? hit = null, long audioBytes = 0)
+        RecordingManifest manifest, int chatCount, DateTimeOffset now, SearchHit? hit = null, long audioBytes = 0, bool recognitionPending = false)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         var duration = HistoryUiFormat.DurationSeconds(manifest);
@@ -129,7 +140,7 @@ public static class HistoryUiRows
             manifest.EffectiveTitle,
             HistoryUiFormat.Duration(duration),
             HistoryUiFormat.RowMeta(manifest, now),
-            Badges(manifest, chatCount),
+            Badges(manifest, chatCount, recognitionPending),
             Snippet(hit),
             manifest.StartedAt,
             duration,

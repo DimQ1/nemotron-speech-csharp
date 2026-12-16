@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "No files were chosen.",
+  "Import.Error.QueueReadOnly": "The job queue was written by a newer VoiceType (schema {0}) and is read-only here, so nothing can be imported.",
+  "Import.Error.NoModel": "No speech model is installed. Download one in Models first, then import the files.",
+  "Import.Error.TooBig": "The file is too big to be decoded in memory.",
+  "Import.Error.Unreadable": "The audio could not be read: {0}",
+  "Import.Error.NotFound": "{0} was not found.",
+  "Import.Error.Empty": "The file is empty.",
+  "Import.Error.TooLarge": "The file is too large ({0} MB; the limit is {1} MB).",
+  "Import.Error.NoAudio": "The file holds no audio.",
+  "Import.Error.OggNotOpus": "This Ogg file is not Ogg Opus (Ogg Vorbis cannot be read here). Convert it to WAV, FLAC or MP3."
+}

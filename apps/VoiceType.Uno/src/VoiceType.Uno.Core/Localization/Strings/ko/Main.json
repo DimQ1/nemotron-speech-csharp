@@ -124,5 +124,7 @@
   "Main.Capture.StoppedAfterStart": "오디오 소스가 시작 직후 중지되었습니다.",
   "Main.Capture.HelperStopped": "{0} 캡처 도우미가 중지되었습니다(종료 코드 {1}).",
   "Main.Capture.ExitCodeUnknown": "알 수 없음",
-  "Main.Capture.HelperMissing": "VoiceType.app(Contents/MacOS)에 오디오 도우미 voicetype-audio가 없습니다."
+  "Main.Capture.HelperMissing": "VoiceType.app(Contents/MacOS)에 오디오 도우미 voicetype-audio가 없습니다.",
+  "Main.Menu.ImportAudio": "오디오 파일 가져오기…",
+  "Main.Menu.ImportAudioHint": "파일을 기록에 추가하고 인식합니다"
 }

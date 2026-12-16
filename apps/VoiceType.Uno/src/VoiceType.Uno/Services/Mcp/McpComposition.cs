@@ -38,8 +38,10 @@ internal static class McpComposition
             id => HistoryServices.DeletesIfCreated?.Pending.IsRecordingHidden(id) == true);
         var recording = new McpRecordingTools(new MainViewModelRecordingControl(sp.GetRequiredService<MainViewModel>(), ui));
         var transcriber = new McpFileTranscriber(
-            new NAudioFileReader(), new SelectedModelRecognizerSource(settings), sp.GetService<IDiarizerFactory>(), () => settings.Current.History);
-        return new McpToolSet(history, recording, transcriber);
+            new AppAudioFileReader(), new SelectedModelRecognizerSource(settings), sp.GetService<IDiarizerFactory>(), () => settings.Current.History);
+        var import = new McpImportTools(
+            sp.GetRequiredService<AudioImportCoordinator>(), sp.GetRequiredService<JobQueue>(), sp.GetRequiredService<RecordingStore>());
+        return new McpToolSet(history, recording, transcriber, import);
     }
 
     /// <summary>One line per event in <c>mcp.log</c> of the data root: start, stop, port problems. Never a token, never a request.</summary>

@@ -369,7 +369,9 @@ public sealed class JobRunner : IAsyncDisposable
 
     private static JobNotice Notice(HistoryJob job, JobRunStatus? status)
     {
-        var title = job.Kind == HistoryJobKind.Rerecognize ? Loc.T("Services.Jobs.Notice.Rerecognizing") : JobDisplay.KindTitle(job.Kind);
+        var title = job.Kind == HistoryJobKind.Rerecognize && job.Parameters.Origin != ReprocessOrigins.Import
+            ? Loc.T("Services.Jobs.Notice.Rerecognizing")
+            : JobDisplay.KindTitle(job);
         if (status is null)
             return new JobNotice(title, Loc.T("Services.Jobs.Notice.Starting"), null);
         var percent = (int)Math.Floor(status.Fraction * 100);

@@ -127,5 +127,7 @@
   "Main.Capture.StoppedAfterStart": "Ses kaynağı başladıktan hemen sonra durdu.",
   "Main.Capture.HelperStopped": "{0} yakalama yardımcısı durdu (çıkış kodu {1}).",
   "Main.Capture.ExitCodeUnknown": "bilinmiyor",
-  "Main.Capture.HelperMissing": "voicetype-audio ses yardımcısı VoiceType.app içinde (Contents/MacOS) bulunamadı."
+  "Main.Capture.HelperMissing": "voicetype-audio ses yardımcısı VoiceType.app içinde (Contents/MacOS) bulunamadı.",
+  "Main.Menu.ImportAudio": "Ses dosyalarını içe aktar…",
+  "Main.Menu.ImportAudioHint": "Dosyaları geçmişe ekle ve tanı"
 }

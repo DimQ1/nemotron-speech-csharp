@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "Файлы не выбраны.",
+  "Import.Error.QueueReadOnly": "Очередь задач записана более новой версией VoiceType (схема {0}) и здесь доступна только для чтения, поэтому импорт невозможен.",
+  "Import.Error.NoModel": "Не установлена ни одна модель распознавания речи. Сначала скачайте её в разделе «Модели», затем импортируйте файлы.",
+  "Import.Error.TooBig": "Файл слишком большой, чтобы декодировать его в памяти.",
+  "Import.Error.Unreadable": "Не удалось прочитать аудио: {0}",
+  "Import.Error.NotFound": "Файл {0} не найден.",
+  "Import.Error.Empty": "Файл пуст.",
+  "Import.Error.TooLarge": "Файл слишком большой ({0} МБ; предел {1} МБ).",
+  "Import.Error.NoAudio": "В файле нет звука.",
+  "Import.Error.OggNotOpus": "Это файл Ogg, но не Ogg Opus (Ogg Vorbis здесь не читается). Преобразуйте его в WAV, FLAC или MP3."
+}

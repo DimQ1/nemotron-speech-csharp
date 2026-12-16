@@ -25,7 +25,8 @@ public sealed partial class QueuePage : Page
             App.Services.GetRequiredService<JobQueue>(),
             App.Services.GetRequiredService<JobRunner>(),
             App.Services.GetRequiredService<RecordingStore>(),
-            Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+            Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread(),
+            App.Services.GetService<AudioImportCoordinator>());
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         InitializeComponent();
     }

@@ -89,5 +89,14 @@
   "Queue.Params.From": "depuis {0}",
   "Queue.Params.NewTitle": "nouveau titre",
   "Queue.Params.GemmaTitle": "titre par Gemma",
-  "Queue.Params.SummaryForChats": "résumé pour les conversations"
+  "Queue.Params.SummaryForChats": "résumé pour les conversations",
+  "Queue.Kind.Import": "Import",
+  "Queue.Import.Title": "Import de fichiers audio",
+  "Queue.Import.TitleDone": "Import terminé",
+  "Queue.Import.Reading": "Lecture de {2} ({0} sur {1})",
+  "Queue.Import.Saving": "Enregistrement de {2} ({0} sur {1})",
+  "Queue.Import.Saved.one": "{0} fichier enregistré dans l'historique",
+  "Queue.Import.Saved.other": "{0} fichiers enregistrés dans l'historique",
+  "Queue.Import.FailureLine": "{0} : {1}",
+  "Queue.Import.Dismiss": "Fermer"
 }

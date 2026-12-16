@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "Er zijn geen bestanden gekozen.",
+  "Import.Error.QueueReadOnly": "De takenwachtrij is geschreven door een nieuwere versie van VoiceType (schema {0}) en is hier alleen-lezen, dus er kan niets worden geïmporteerd.",
+  "Import.Error.NoModel": "Er is geen spraakherkenningsmodel geïnstalleerd. Download er eerst een bij Modellen en importeer daarna de bestanden.",
+  "Import.Error.TooBig": "Het bestand is te groot om in het geheugen te worden gedecodeerd.",
+  "Import.Error.Unreadable": "De audio kon niet worden gelezen: {0}",
+  "Import.Error.NotFound": "{0} is niet gevonden.",
+  "Import.Error.Empty": "Het bestand is leeg.",
+  "Import.Error.TooLarge": "Het bestand is te groot ({0} MB; de limiet is {1} MB).",
+  "Import.Error.NoAudio": "Het bestand bevat geen audio.",
+  "Import.Error.OggNotOpus": "Dit Ogg-bestand is geen Ogg Opus (Ogg Vorbis kan hier niet worden gelezen). Zet het om naar WAV, FLAC of MP3."
+}

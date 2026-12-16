@@ -124,5 +124,7 @@
   "Main.Capture.StoppedAfterStart": "音频源在启动后立即停止了。",
   "Main.Capture.HelperStopped": "{0} 采集辅助程序已停止（退出代码 {1}）。",
   "Main.Capture.ExitCodeUnknown": "未知",
-  "Main.Capture.HelperMissing": "VoiceType.app (Contents/MacOS) 中缺少音频辅助程序 voicetype-audio。"
+  "Main.Capture.HelperMissing": "VoiceType.app (Contents/MacOS) 中缺少音频辅助程序 voicetype-audio。",
+  "Main.Menu.ImportAudio": "导入音频文件…",
+  "Main.Menu.ImportAudioHint": "将文件添加到历史记录并识别"
 }

@@ -1209,6 +1209,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsQueueBadgeVisible => PendingJobCount > 0;
 
+    /// <summary>Menu > Import audio files exists on this head (desktop heads: the service is registered there only).</summary>
+    public bool IsAudioImportAvailable => VoiceType.Uno.Presentation.Import.AudioImportUi.IsAvailable;
+
     public string QueueSummary => PendingJobCount == 0
         ? Loc.T("Main.Menu.QueueSummary.None")
         : Loc.Plural("Main.Menu.QueueSummary.Count", PendingJobCount);

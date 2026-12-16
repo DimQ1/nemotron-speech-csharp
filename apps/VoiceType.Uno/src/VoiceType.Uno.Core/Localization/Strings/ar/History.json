@@ -312,5 +312,15 @@
   "History.Retention.Days.two": "يومان",
   "History.Retention.Days.few": "{0} أيام",
   "History.Retention.Days.many": "{0} يومًا",
-  "History.Retention.Days.other": "{0} يوم"
+  "History.Retention.Days.other": "{0} يوم",
+  "History.Settings.Import": "استيراد ملفات صوتية",
+  "History.Settings.ImportDetail": "كيف تُضاف ملفات الاستيراد الواحد إلى قائمة الانتظار. في الحالتين يتم التعرف عليها واحدًا تلو الآخر.",
+  "History.Settings.Import.Sequential": "واحدًا تلو الآخر",
+  "History.Settings.Import.SequentialDetail": "كل ملف مهمة مستقلة في قائمة الانتظار وتُضاف فور حفظه، فتظهر أول نتيجة مبكرًا.",
+  "History.Settings.Import.Batch": "كدفعة واحدة",
+  "History.Settings.Import.BatchDetail": "كل ملفات الاستيراد بطاقة دفعة واحدة في قائمة الانتظار: تُضاف معًا وتُوقَف مؤقتًا أو تُلغى أو تُعاد جدولتها كوحدة واحدة.",
+  "History.Row.Imported": "مستورد",
+  "History.Row.ImportedName": "مستورد من ملف صوتي",
+  "History.Row.WaitingRecognition": "بانتظار التعرف",
+  "History.Row.NotRecognized": "لم يتم التعرف"
 }

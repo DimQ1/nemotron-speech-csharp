@@ -167,7 +167,7 @@ public class McpFileTranscriberTests : IDisposable
         return path;
     }
 
-    private sealed class FakeReader(double seconds) : IMcpAudioFileReader
+    private sealed class FakeReader(double seconds) : IAudioFileReader
     {
         public List<int> Rates { get; } = [];
 
@@ -247,7 +247,7 @@ public class McpFileTranscriberTests : IDisposable
     }
 
     private McpFileTranscriber Transcriber(
-        FakeSource? source = null, FakeDiarizers? diarizers = null, double seconds = 10, IMcpAudioFileReader? reader = null) =>
+        FakeSource? source = null, FakeDiarizers? diarizers = null, double seconds = 10, IAudioFileReader? reader = null) =>
         new(reader ?? new FakeReader(seconds), source ?? new FakeSource(), diarizers ?? new FakeDiarizers(), () => new HistorySettings());
 
     [Fact]
@@ -365,7 +365,7 @@ public class McpFileTranscriberTests : IDisposable
         Assert.Contains("convert to WAV", error.Message);
     }
 
-    private sealed class ThrowingReader : IMcpAudioFileReader
+    private sealed class ThrowingReader : IAudioFileReader
     {
         public float[] ReadMono(string path, int sampleRate) => throw new NotSupportedException("convert to WAV first");
     }

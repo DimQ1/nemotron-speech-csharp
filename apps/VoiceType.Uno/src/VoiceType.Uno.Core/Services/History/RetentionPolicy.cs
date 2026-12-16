@@ -78,7 +78,8 @@ public static class RetentionPolicy
         return recordings
             .Select(e => new RetentionCandidate(
                 e.Id,
-                e.Manifest.EndedAt ?? e.Manifest.StartedAt,
+                // An imported file keeps the (possibly years old) time of its recording for sorting; its audio ages from the import.
+                e.Manifest.Import?.ImportedAt ?? e.Manifest.EndedAt ?? e.Manifest.StartedAt,
                 e.Manifest.Audio is { RemovedAt: not null } ? 0 : RecordingStore.MeasureAudioBytes(e.FolderPath),
                 e.Manifest.State == RecordingStates.Recording || (protectedIds?.Contains(e.Id) ?? false)))
             .ToList();

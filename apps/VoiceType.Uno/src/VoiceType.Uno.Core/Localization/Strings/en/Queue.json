@@ -89,5 +89,14 @@
   "Queue.Params.From": "from {0}",
   "Queue.Params.NewTitle": "new title",
   "Queue.Params.GemmaTitle": "Gemma title",
-  "Queue.Params.SummaryForChats": "summary for chats"
+  "Queue.Params.SummaryForChats": "summary for chats",
+  "Queue.Kind.Import": "Import",
+  "Queue.Import.Title": "Importing audio files",
+  "Queue.Import.TitleDone": "Import finished",
+  "Queue.Import.Reading": "Reading {2} ({0} of {1})",
+  "Queue.Import.Saving": "Saving {2} ({0} of {1})",
+  "Queue.Import.Saved.one": "{0} file saved to History",
+  "Queue.Import.Saved.other": "{0} files saved to History",
+  "Queue.Import.FailureLine": "{0}: {1}",
+  "Queue.Import.Dismiss": "Dismiss"
 }

@@ -202,6 +202,27 @@
               </Grid>
             </Button>
 
+            <!-- Import audio files (desktop heads): several files into History, recognized through the queue. -->
+            <Button Style="{StaticResource PaneItemButtonStyle}"
+                    Click="ImportAudio_Click"
+                    Visibility="{x:Bind ViewModel.IsAudioImportAvailable}"
+                    AutomationProperties.AutomationId="MenuImportAudio"
+                    AutomationProperties.Name="{l:Tr Key=Main.Menu.ImportAudio}">
+              <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Grid.Column="0" Glyph="&#xE8E5;" FontSize="18" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{l:Tr Key=Main.Menu.ImportAudio}" />
+                  <TextBlock Text="{l:Tr Key=Main.Menu.ImportAudioHint}"
+                             Style="{StaticResource SecondaryLineStyle}"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
+            </Button>
+
             <TextBlock Text="{l:Tr Key=Main.Menu.Section.Mode}" Style="{StaticResource SectionHeaderStyle}" />
 
             <Grid MinHeight="48" Padding="12,4" ColumnSpacing="12"

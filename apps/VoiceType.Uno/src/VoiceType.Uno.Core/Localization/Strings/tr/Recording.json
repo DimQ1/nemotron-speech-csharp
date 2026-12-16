@@ -238,5 +238,7 @@
   "Recording.Jobs.TranscriptGone": "Döküm {0} artık mevcut değil.",
   "Recording.Jobs.NoTargetLanguage": "Hedef dil seçilmedi.",
   "Recording.Jobs.StillRecording": "Kayıt hâlâ devam ediyor.",
-  "Recording.Jobs.NoTranscript": "Kaydın dökümü yok."
+  "Recording.Jobs.NoTranscript": "Kaydın dökümü yok.",
+  "Recording.Transcript.Waiting": "Tanıma bekliyor. Dosya tanındığında metin burada görünür.",
+  "Recording.Transcript.NotRecognized": "Bu kaydın henüz metni yok. Tanımak için kayıt menüsündeki “Yeniden tanı” seçeneğini kullanın."
 }

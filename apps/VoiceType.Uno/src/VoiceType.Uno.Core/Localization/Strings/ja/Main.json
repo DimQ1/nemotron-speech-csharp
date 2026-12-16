@@ -124,5 +124,7 @@
   "Main.Capture.StoppedAfterStart": "音声ソースが開始直後に停止しました。",
   "Main.Capture.HelperStopped": "{0} キャプチャヘルパーが停止しました（終了コード {1}）。",
   "Main.Capture.ExitCodeUnknown": "不明",
-  "Main.Capture.HelperMissing": "VoiceType.app (Contents/MacOS) に音声ヘルパー voicetype-audio がありません。"
+  "Main.Capture.HelperMissing": "VoiceType.app (Contents/MacOS) に音声ヘルパー voicetype-audio がありません。",
+  "Main.Menu.ImportAudio": "音声ファイルをインポート…",
+  "Main.Menu.ImportAudioHint": "ファイルを履歴に追加して認識します"
 }

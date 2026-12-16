@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "Hiç dosya seçilmedi.",
+  "Import.Error.QueueReadOnly": "İş kuyruğu VoiceType'ın daha yeni bir sürümü tarafından yazılmış (şema {0}) ve burada salt okunur, bu yüzden hiçbir şey içe aktarılamaz.",
+  "Import.Error.NoModel": "Yüklü bir konuşma tanıma modeli yok. Önce Modeller bölümünden bir tane indirin, sonra dosyaları içe aktarın.",
+  "Import.Error.TooBig": "Dosya bellekte çözülemeyecek kadar büyük.",
+  "Import.Error.Unreadable": "Ses okunamadı: {0}",
+  "Import.Error.NotFound": "{0} bulunamadı.",
+  "Import.Error.Empty": "Dosya boş.",
+  "Import.Error.TooLarge": "Dosya çok büyük ({0} MB; sınır {1} MB).",
+  "Import.Error.NoAudio": "Dosyada ses yok.",
+  "Import.Error.OggNotOpus": "Bu Ogg dosyası Ogg Opus değil (Ogg Vorbis burada okunamaz). WAV, FLAC veya MP3'e dönüştürün."
+}

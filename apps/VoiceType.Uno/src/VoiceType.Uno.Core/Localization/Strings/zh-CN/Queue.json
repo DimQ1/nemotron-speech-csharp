@@ -86,5 +86,13 @@
   "Queue.Params.From": "基于 {0}",
   "Queue.Params.NewTitle": "新标题",
   "Queue.Params.GemmaTitle": "Gemma 标题",
-  "Queue.Params.SummaryForChats": "用于对话的摘要"
+  "Queue.Params.SummaryForChats": "用于对话的摘要",
+  "Queue.Kind.Import": "导入",
+  "Queue.Import.Title": "正在导入音频文件",
+  "Queue.Import.TitleDone": "导入完成",
+  "Queue.Import.Reading": "正在读取 {2}（{0}/{1}）",
+  "Queue.Import.Saving": "正在保存 {2}（{0}/{1}）",
+  "Queue.Import.Saved.other": "已将 {0} 个文件保存到历史记录",
+  "Queue.Import.FailureLine": "{0}：{1}",
+  "Queue.Import.Dismiss": "关闭"
 }

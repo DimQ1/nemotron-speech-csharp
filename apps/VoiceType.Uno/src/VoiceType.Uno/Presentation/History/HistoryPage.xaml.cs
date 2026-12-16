@@ -54,6 +54,8 @@ public sealed partial class HistoryPage : Page
         HistoryServices.Recordings.Changed += OnStoreChanged;
         HistoryServices.Chats.Changed += OnStoreChanged;
         HistoryServices.Deletes.Changed += OnDeletesChanged;
+        _recognizing = HistoryViewModel.RecognizingIds();
+        HistoryServices.Jobs.Changed += OnJobsChanged;
         SubscribeSystemBack();
     }
 
@@ -63,6 +65,7 @@ public sealed partial class HistoryPage : Page
         HistoryServices.Recordings.Changed -= OnStoreChanged;
         HistoryServices.Chats.Changed -= OnStoreChanged;
         HistoryServices.Deletes.Changed -= OnDeletesChanged;
+        HistoryServices.Jobs.Changed -= OnJobsChanged;
         UnsubscribeSystemBack();
         _searchTimer.Stop();
         _reloadTimer.Stop();
@@ -90,6 +93,19 @@ public sealed partial class HistoryPage : Page
     {
         _reloadTimer.Stop();
         _reloadTimer.Start();
+    });
+
+    // The "Waiting for recognition" chip of an imported file follows its job: redraw the rows when the set of recognizing recordings changes
+    // (the queue file is also saved for progress every few seconds; that changes nothing here).
+    private HashSet<string> _recognizing = [];
+
+    private void OnJobsChanged() => _dispatcher.TryEnqueue(() =>
+    {
+        var now = HistoryViewModel.RecognizingIds();
+        if (now.SetEquals(_recognizing))
+            return;
+        _recognizing = now;
+        ViewModel.Apply();
     });
 
     private void OnDeletesChanged()

@@ -127,5 +127,7 @@
   "Main.Capture.StoppedAfterStart": "De audiobron stopte direct na het starten.",
   "Main.Capture.HelperStopped": "Het opnamehulpprogramma voor {0} is gestopt (afsluitcode {1}).",
   "Main.Capture.ExitCodeUnknown": "onbekend",
-  "Main.Capture.HelperMissing": "Het audiohulpprogramma voicetype-audio ontbreekt in VoiceType.app (Contents/MacOS)."
+  "Main.Capture.HelperMissing": "Het audiohulpprogramma voicetype-audio ontbreekt in VoiceType.app (Contents/MacOS).",
+  "Main.Menu.ImportAudio": "Audiobestanden importeren…",
+  "Main.Menu.ImportAudioHint": "Bestanden aan de geschiedenis toevoegen en herkennen"
 }

@@ -238,5 +238,7 @@
   "Recording.Jobs.TranscriptGone": "La transcripción {0} ya no existe.",
   "Recording.Jobs.NoTargetLanguage": "No se eligió ningún idioma de destino.",
   "Recording.Jobs.StillRecording": "La grabación todavía está en curso.",
-  "Recording.Jobs.NoTranscript": "La grabación no tiene transcripción."
+  "Recording.Jobs.NoTranscript": "La grabación no tiene transcripción.",
+  "Recording.Transcript.Waiting": "Esperando reconocimiento. El texto aparecerá aquí cuando se reconozca el archivo.",
+  "Recording.Transcript.NotRecognized": "Esta grabación aún no tiene texto. Use «Volver a reconocer» en el menú de la grabación para reconocerla."
 }

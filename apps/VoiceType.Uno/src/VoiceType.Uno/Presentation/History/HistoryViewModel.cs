@@ -348,14 +348,31 @@ public sealed class HistoryViewModel : ObservableObject
     private IEnumerable<HistorySearchDocument> VisibleDocuments =>
         _documents.Where(d => !HistoryServices.Deletes.Pending.IsRecordingHidden(d.RecordingId));
 
+    /// <summary>Recordings with a recognition job that is queued, paused or running (an imported file waits for it).</summary>
+    public static HashSet<string> RecognizingIds()
+    {
+        try
+        {
+            return HistoryServices.Jobs.Jobs
+                .Where(j => !j.IsFinished && j.Kind == HistoryJobKind.Rerecognize)
+                .Select(j => j.RecordingId)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>Re-runs search, filter, sort and grouping in memory (pending deletes are hidden).</summary>
     public void Apply()
     {
         var now = DateTimeOffset.Now;
         var hits = HistoryUiQuery.Run(VisibleDocuments, _manifests, _query, _filter);
+        var recognizing = RecognizingIds();
         var rows = hits.Select(h => new HistoryRowViewModel(HistoryUiRows.Build(
             _manifests[h.Document.RecordingId], h.Document.ChatCount, now, h,
-            _audioBytes.GetValueOrDefault(h.Document.RecordingId))))
+            _audioBytes.GetValueOrDefault(h.Document.RecordingId), recognizing.Contains(h.Document.RecordingId))))
             .ToList();
 
         foreach (var row in rows)

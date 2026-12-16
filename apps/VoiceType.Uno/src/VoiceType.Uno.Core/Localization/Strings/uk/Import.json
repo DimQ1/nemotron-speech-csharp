@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "Файли не вибрано.",
+  "Import.Error.QueueReadOnly": "Чергу завдань записала новіша версія VoiceType (схема {0}), тут вона лише для читання, тому імпорт неможливий.",
+  "Import.Error.NoModel": "Не встановлено жодної моделі розпізнавання мовлення. Спершу завантажте її в розділі «Моделі», потім імпортуйте файли.",
+  "Import.Error.TooBig": "Файл завеликий, щоб декодувати його в пам'яті.",
+  "Import.Error.Unreadable": "Не вдалося прочитати аудіо: {0}",
+  "Import.Error.NotFound": "Файл {0} не знайдено.",
+  "Import.Error.Empty": "Файл порожній.",
+  "Import.Error.TooLarge": "Файл завеликий ({0} МБ; ліміт {1} МБ).",
+  "Import.Error.NoAudio": "У файлі немає звуку.",
+  "Import.Error.OggNotOpus": "Це файл Ogg, але не Ogg Opus (Ogg Vorbis тут не читається). Перетворіть його на WAV, FLAC або MP3."
+}

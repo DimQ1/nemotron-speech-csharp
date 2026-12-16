@@ -254,5 +254,7 @@
   "Recording.Jobs.TranscriptGone": "Transkrypcja {0} już nie istnieje.",
   "Recording.Jobs.NoTargetLanguage": "Nie wybrano języka docelowego.",
   "Recording.Jobs.StillRecording": "Nagranie jest wciąż nagrywane.",
-  "Recording.Jobs.NoTranscript": "Nagranie nie ma transkrypcji."
+  "Recording.Jobs.NoTranscript": "Nagranie nie ma transkrypcji.",
+  "Recording.Transcript.Waiting": "Czeka na rozpoznanie. Tekst pojawi się tutaj, gdy plik zostanie rozpoznany.",
+  "Recording.Transcript.NotRecognized": "To nagranie nie ma jeszcze tekstu. Użyj „Rozpoznaj ponownie” w menu nagrania, aby je rozpoznać."
 }

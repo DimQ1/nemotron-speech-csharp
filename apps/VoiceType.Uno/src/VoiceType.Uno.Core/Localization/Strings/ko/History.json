@@ -241,5 +241,15 @@
   "History.Storage.CardDetailForever": "오디오 영구 보관, 받아쓰기 영구 보관",
   "History.Retention.Forever": "영구",
   "History.Retention.OneYear": "1년",
-  "History.Retention.Days.other": "{0}일"
+  "History.Retention.Days.other": "{0}일",
+  "History.Settings.Import": "오디오 파일 가져오기",
+  "History.Settings.ImportDetail": "한 번에 가져온 파일을 대기열에 넣는 방식입니다. 어느 쪽이든 하나씩 차례로 인식됩니다.",
+  "History.Settings.Import.Sequential": "하나씩",
+  "History.Settings.Import.SequentialDetail": "각 파일이 대기열의 별도 작업이 되며 저장되는 즉시 대기열에 들어가므로 첫 결과가 빨리 나옵니다.",
+  "History.Settings.Import.Batch": "일괄로",
+  "History.Settings.Import.BatchDetail": "가져온 모든 파일이 대기열의 일괄 카드 하나가 되어 함께 대기열에 들어가고 한꺼번에 일시 중지, 취소, 일정 변경됩니다.",
+  "History.Row.Imported": "가져옴",
+  "History.Row.ImportedName": "오디오 파일에서 가져옴",
+  "History.Row.WaitingRecognition": "인식 대기 중",
+  "History.Row.NotRecognized": "인식 안 됨"
 }

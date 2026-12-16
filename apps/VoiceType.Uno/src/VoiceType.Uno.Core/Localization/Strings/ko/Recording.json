@@ -230,5 +230,7 @@
   "Recording.Jobs.TranscriptGone": "받아쓰기 {0}이(가) 더 이상 존재하지 않습니다.",
   "Recording.Jobs.NoTargetLanguage": "대상 언어가 선택되지 않았습니다.",
   "Recording.Jobs.StillRecording": "녹음이 아직 진행 중입니다.",
-  "Recording.Jobs.NoTranscript": "이 녹음에는 받아쓰기가 없습니다."
+  "Recording.Jobs.NoTranscript": "이 녹음에는 받아쓰기가 없습니다.",
+  "Recording.Transcript.Waiting": "인식 대기 중입니다. 파일이 인식되면 여기에 텍스트가 나타납니다.",
+  "Recording.Transcript.NotRecognized": "이 녹음에는 아직 텍스트가 없습니다. 녹음 메뉴의 ‘다시 인식’으로 인식하세요."
 }

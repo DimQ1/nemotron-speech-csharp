@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "कोई फ़ाइल नहीं चुनी गई।",
+  "Import.Error.QueueReadOnly": "कार्य कतार VoiceType के नए संस्करण (स्कीमा {0}) ने लिखी है और यहाँ केवल पढ़ने योग्य है, इसलिए कुछ भी आयात नहीं किया जा सकता।",
+  "Import.Error.NoModel": "कोई वाक् पहचान मॉडल स्थापित नहीं है। पहले मॉडल में से एक डाउनलोड करें, फिर फ़ाइलें आयात करें।",
+  "Import.Error.TooBig": "फ़ाइल इतनी बड़ी है कि मेमोरी में डिकोड नहीं हो सकती।",
+  "Import.Error.Unreadable": "ऑडियो पढ़ा नहीं जा सका: {0}",
+  "Import.Error.NotFound": "{0} नहीं मिली।",
+  "Import.Error.Empty": "फ़ाइल खाली है।",
+  "Import.Error.TooLarge": "फ़ाइल बहुत बड़ी है ({0} MB; सीमा {1} MB है)।",
+  "Import.Error.NoAudio": "फ़ाइल में कोई ऑडियो नहीं है।",
+  "Import.Error.OggNotOpus": "यह Ogg फ़ाइल Ogg Opus नहीं है (Ogg Vorbis यहाँ नहीं पढ़ी जा सकती)। इसे WAV, FLAC या MP3 में बदलें।"
+}

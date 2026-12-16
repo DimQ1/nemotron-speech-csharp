@@ -230,5 +230,7 @@
   "Recording.Jobs.TranscriptGone": "转写 {0} 已不存在。",
   "Recording.Jobs.NoTargetLanguage": "未选择目标语言。",
   "Recording.Jobs.StillRecording": "该录音仍在录制中。",
-  "Recording.Jobs.NoTranscript": "该录音没有转写。"
+  "Recording.Jobs.NoTranscript": "该录音没有转写。",
+  "Recording.Transcript.Waiting": "等待识别。文件识别完成后，文字会显示在这里。",
+  "Recording.Transcript.NotRecognized": "这段录音还没有文字。请使用录音菜单中的“重新识别”来识别它。"
 }

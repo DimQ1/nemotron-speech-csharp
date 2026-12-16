@@ -208,6 +208,11 @@ public sealed partial class RecordingViewModel : ObservableObject
     public bool HasSegments => Segments.Count > 0;
     public bool HasNoSegments => _manifest is not null && Segments.Count == 0;
 
+    /// <summary>The line shown instead of text: an imported file waits for (or never got) its recognition, else an empty version.</summary>
+    public string EmptyText => _manifest is { Versions.Count: 0 }
+        ? Loc.T(HistoryViewModel.RecognizingIds().Contains(RecordingId) ? "Recording.Transcript.Waiting" : "Recording.Transcript.NotRecognized")
+        : Loc.T("Recording.Transcript.Empty");
+
     // ── Tabs ──────────────────────────────────────────────────────────────
 
     public RecordingTab Tab
@@ -556,7 +561,7 @@ public sealed partial class RecordingViewModel : ObservableObject
                  {
                      nameof(IsMissing), nameof(Title), nameof(Subtitle), nameof(HasAudio), nameof(HasNoAudio),
                      nameof(NoAudioText), nameof(ViewedVersionId), nameof(ViewedVersionLabel), nameof(HasSegments),
-                     nameof(HasNoSegments), nameof(ChatsHeader), nameof(TranslateText), nameof(VersionsHint),
+                     nameof(HasNoSegments), nameof(EmptyText), nameof(ChatsHeader), nameof(TranslateText), nameof(VersionsHint),
                      nameof(ChatCount), nameof(AudioPath),
                  })
             OnPropertyChanged(name);

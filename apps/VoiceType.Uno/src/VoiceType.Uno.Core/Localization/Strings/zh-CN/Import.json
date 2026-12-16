@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "未选择任何文件。",
+  "Import.Error.QueueReadOnly": "任务队列由较新版本的 VoiceType 写入（架构 {0}），在此为只读，因此无法导入任何内容。",
+  "Import.Error.NoModel": "尚未安装语音识别模型。请先在“模型”中下载一个，然后再导入文件。",
+  "Import.Error.TooBig": "文件太大，无法在内存中解码。",
+  "Import.Error.Unreadable": "无法读取音频：{0}",
+  "Import.Error.NotFound": "找不到 {0}。",
+  "Import.Error.Empty": "文件为空。",
+  "Import.Error.TooLarge": "文件过大（{0} MB；上限为 {1} MB）。",
+  "Import.Error.NoAudio": "文件中没有音频。",
+  "Import.Error.OggNotOpus": "此 Ogg 文件不是 Ogg Opus（此处无法读取 Ogg Vorbis）。请转换为 WAV、FLAC 或 MP3。"
+}

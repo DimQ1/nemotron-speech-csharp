@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "لم يتم اختيار أي ملفات.",
+  "Import.Error.QueueReadOnly": "كُتبت قائمة المهام بإصدار أحدث من VoiceType (المخطط {0}) وهي للقراءة فقط هنا، لذا لا يمكن استيراد أي شيء.",
+  "Import.Error.NoModel": "لا يوجد نموذج للتعرف على الكلام مثبّت. نزّل واحدًا أولًا من النماذج ثم استورد الملفات.",
+  "Import.Error.TooBig": "الملف كبير جدًا بحيث لا يمكن فك ترميزه في الذاكرة.",
+  "Import.Error.Unreadable": "تعذّرت قراءة الصوت: {0}",
+  "Import.Error.NotFound": "لم يتم العثور على {0}.",
+  "Import.Error.Empty": "الملف فارغ.",
+  "Import.Error.TooLarge": "الملف كبير جدًا ({0} ميغابايت؛ الحد {1} ميغابايت).",
+  "Import.Error.NoAudio": "لا يحتوي الملف على صوت.",
+  "Import.Error.OggNotOpus": "ملف Ogg هذا ليس بصيغة Ogg Opus (لا يمكن قراءة Ogg Vorbis هنا). حوّله إلى WAV أو FLAC أو MP3."
+}

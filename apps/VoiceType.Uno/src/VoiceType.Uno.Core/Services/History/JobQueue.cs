@@ -314,6 +314,19 @@ public sealed class JobQueue
     public bool MarkChainApplied(string jobId) =>
         Transition(jobId, j => j.ChainApplied != true, j => j.ChainApplied = true);
 
+    /// <summary>
+    /// Cancels every unfinished job of a recording that was deleted (last queued first, so a later step of a chain is not
+    /// mistaken for a casualty of its predecessor); a running one is stopped by the runner. Returns how many were cancelled.
+    /// </summary>
+    public int CancelForRecording(string recordingId)
+    {
+        List<string> ids;
+        lock (_gate)
+            ids = _document.Jobs.Where(j => j.RecordingId == recordingId && !j.IsFinished).Select(j => j.Id).ToList();
+        ids.Reverse();
+        return ids.Count(Cancel);
+    }
+
     public int PauseBatch(string batchId) => ForBatch(batchId, Pause);
     public int ResumeBatch(string batchId) => ForBatch(batchId, Resume);
     public int CancelBatch(string batchId) => ForBatch(batchId, Cancel);

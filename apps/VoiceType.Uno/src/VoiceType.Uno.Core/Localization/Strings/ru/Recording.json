@@ -254,5 +254,7 @@
   "Recording.Jobs.TranscriptGone": "Расшифровки {0} больше не существует.",
   "Recording.Jobs.NoTargetLanguage": "Не выбран язык перевода.",
   "Recording.Jobs.StillRecording": "Запись ещё продолжается.",
-  "Recording.Jobs.NoTranscript": "У записи нет расшифровки."
+  "Recording.Jobs.NoTranscript": "У записи нет расшифровки.",
+  "Recording.Transcript.Waiting": "Ждёт распознавания. Текст появится здесь, когда файл будет распознан.",
+  "Recording.Transcript.NotRecognized": "В этой записи пока нет текста. Чтобы распознать её, выберите «Распознать заново» в меню записи."
 }

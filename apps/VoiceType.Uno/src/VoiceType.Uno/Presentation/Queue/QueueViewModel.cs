@@ -19,17 +19,20 @@ public sealed partial class QueueViewModel : ObservableObject
     private readonly JobRunner _runner;
     private readonly RecordingStore _store;
     private readonly DispatcherQueue _dispatcher;
+    private readonly AudioImportCoordinator? _import;
     private readonly Dictionary<string, RecordingManifest?> _recordings = new(StringComparer.Ordinal);
     private bool _refreshPending;
     private bool _attached;
     private string? _signature;
 
-    public QueueViewModel(JobQueue queue, JobRunner runner, RecordingStore store, DispatcherQueue dispatcher)
+    public QueueViewModel(JobQueue queue, JobRunner runner, RecordingStore store, DispatcherQueue dispatcher, AudioImportCoordinator? import = null)
     {
         _queue = queue;
         _runner = runner;
         _store = store;
         _dispatcher = dispatcher;
+        _import = import;
+        DismissImportCommand = new RelayCommand(() => _import?.Dismiss());
         TogglePauseAllCommand = new RelayCommand(() => _queue.SetPaused(!_queue.IsPaused), () => !_queue.IsReadOnly);
         ClearFinishedCommand = new RelayCommand(() => _queue.RemoveFinished(includeFailed: true));
     }
@@ -38,6 +41,11 @@ public sealed partial class QueueViewModel : ObservableObject
     public ObservableCollection<JobCardViewModel> Scheduled { get; } = [];
     public ObservableCollection<JobCardViewModel> Waiting { get; } = [];
     public ObservableCollection<JobCardViewModel> Failed { get; } = [];
+
+    /// <summary>Failure lines of the import card ("name: reason").</summary>
+    public ObservableCollection<string> ImportLines { get; } = [];
+
+    public IRelayCommand DismissImportCommand { get; }
 
     public IRelayCommand TogglePauseAllCommand { get; }
     public IRelayCommand ClearFinishedCommand { get; }
@@ -57,6 +65,14 @@ public sealed partial class QueueViewModel : ObservableObject
     [ObservableProperty] private bool _showPausedNotice;
     [ObservableProperty] private string _runsWhenText = "";
 
+    // Import card: what Menu > Import audio files (or the MCP tool) is doing and what failed.
+    [ObservableProperty] private bool _hasImport;
+    [ObservableProperty] private bool _isImportRunning;
+    [ObservableProperty] private bool _canDismissImport;
+    [ObservableProperty] private bool _hasImportLines;
+    [ObservableProperty] private string _importTitle = "";
+    [ObservableProperty] private string _importDetail = "";
+
     public void Attach()
     {
         if (_attached)
@@ -65,6 +81,9 @@ public sealed partial class QueueViewModel : ObservableObject
         _queue.Changed += OnQueueChanged;
         _store.Changed += OnRecordingChanged;
         _runner.StatusChanged += OnRunnerStatusChanged;
+        if (_import is not null)
+            _import.Changed += OnImportChanged;
+        RefreshImport();
         Refresh();
     }
 
@@ -76,7 +95,50 @@ public sealed partial class QueueViewModel : ObservableObject
         _queue.Changed -= OnQueueChanged;
         _store.Changed -= OnRecordingChanged;
         _runner.StatusChanged -= OnRunnerStatusChanged;
+        if (_import is not null)
+            _import.Changed -= OnImportChanged;
     }
+
+    private void OnImportChanged() => _dispatcher.TryEnqueue(() =>
+    {
+        if (_attached)
+            RefreshImport();
+    });
+
+    /// <summary>Texts of the import card from <see cref="AudioImportCoordinator.Snapshot"/>.</summary>
+    private void RefreshImport()
+    {
+        var snapshot = _import?.Snapshot;
+        if (snapshot is null || !snapshot.HasContent)
+        {
+            HasImport = IsImportRunning = CanDismissImport = HasImportLines = false;
+            ImportLines.Clear();
+            ImportTitle = ImportDetail = "";
+            UpdateEmpty();
+            return;
+        }
+
+        IsImportRunning = snapshot.IsRunning;
+        ImportTitle = snapshot.IsRunning ? Loc.T("Queue.Import.Title") : Loc.T("Queue.Import.TitleDone");
+        var parts = new List<string>();
+        if (snapshot.Progress is { } p)
+            parts.Add(Loc.F(p.Stage == ImportStage.Saving ? "Queue.Import.Saving" : "Queue.Import.Reading", p.Index, p.Total, p.FileName));
+        if (snapshot.Imported > 0)
+            parts.Add(Loc.Plural("Queue.Import.Saved", snapshot.Imported));
+        ImportDetail = string.Join("  ·  ", parts);
+
+        ImportLines.Clear();
+        if (snapshot.Notice is { } notice)
+            ImportLines.Add(notice);
+        foreach (var failure in snapshot.Failures)
+            ImportLines.Add(Loc.F("Queue.Import.FailureLine", failure.FileName, failure.Reason));
+        HasImportLines = ImportLines.Count > 0;
+        CanDismissImport = !snapshot.IsRunning;
+        HasImport = true;
+        UpdateEmpty();
+    }
+
+    private void UpdateEmpty() => IsEmpty = !HasRunning && !HasScheduled && !HasWaiting && !HasFailed && !HasImport;
 
     // ── Card actions (called by the cards and the ⋯ menu) ──────────────────
 
@@ -263,7 +325,7 @@ public sealed partial class QueueViewModel : ObservableObject
         HasScheduled = Scheduled.Count > 0;
         HasWaiting = Waiting.Count > 0;
         HasFailed = Failed.Count > 0;
-        IsEmpty = !HasRunning && !HasScheduled && !HasWaiting && !HasFailed;
+        UpdateEmpty();
         TogglePauseAllCommand.NotifyCanExecuteChanged();
     }
 
@@ -343,13 +405,16 @@ public sealed partial class JobCardViewModel : ObservableObject
         var manifests = jobs.Select(j => recording(j.RecordingId)).ToList();
         IsBatch = jobs.Count > 1;
 
-        var kind = JobDisplay.KindTitle(lead.Kind);
-        Title = IsBatch
-            ? Loc.Plural("Queue.Card.BatchTitle", jobs.Count, kind)
+        // A batch of chains (re-recognize, speakers, ...) is named by its recognition step, counted in recordings, not in steps.
+        var head = jobs.FirstOrDefault(j => j.Kind == HistoryJobKind.Rerecognize) ?? lead;
+        var recordingIds = jobs.Select(j => j.RecordingId).Distinct(StringComparer.Ordinal).ToList();
+        var kind = JobDisplay.KindTitle(head);
+        Title = recordingIds.Count > 1
+            ? Loc.Plural("Queue.Card.BatchTitle", recordingIds.Count, kind)
             : $"{kind} · {manifests[0]?.EffectiveTitle ?? Loc.T("Queue.Card.DeletedRecording")}";
-        Subtitle = DescribeParameters(lead, IsBatch ? null : manifests[0]);
-        Lines = IsBatch
-            ? manifests.Select(m => m is null ? Loc.T("Queue.Card.DeletedRecording") : $"{m.EffectiveTitle} · {JobDisplay.FormatClock(m.Audio?.DurationSec ?? 0)}").ToList()
+        Subtitle = DescribeParameters(head, recordingIds.Count > 1 ? null : manifests[0]);
+        Lines = recordingIds.Count > 1
+            ? recordingIds.Select(recording).Select(m => m is null ? Loc.T("Queue.Card.DeletedRecording") : $"{m.EffectiveTitle} · {JobDisplay.FormatClock(m.Audio?.DurationSec ?? 0)}").ToList()
             : [];
         HasLines = Lines.Count > 0;
         Glyph = lead.Kind == HistoryJobKind.Rerecognize ? "" : ""; // Refresh / Translate-ish

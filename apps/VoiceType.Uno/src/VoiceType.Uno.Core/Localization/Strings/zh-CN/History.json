@@ -241,5 +241,15 @@
   "History.Storage.CardDetailForever": "音频永久保留，转写永久保留",
   "History.Retention.Forever": "永久",
   "History.Retention.OneYear": "1 年",
-  "History.Retention.Days.other": "{0} 天"
+  "History.Retention.Days.other": "{0} 天",
+  "History.Settings.Import": "导入音频文件",
+  "History.Settings.ImportDetail": "一次导入的文件如何加入队列。无论哪种方式，都会依次逐个识别。",
+  "History.Settings.Import.Sequential": "逐个",
+  "History.Settings.Import.SequentialDetail": "每个文件是队列中的独立任务，保存后立即入队，因此第一个结果出得早。",
+  "History.Settings.Import.Batch": "作为一个批次",
+  "History.Settings.Import.BatchDetail": "一次导入的所有文件在队列中是一张批量卡片：一起入队，并作为整体暂停、取消或重新安排。",
+  "History.Row.Imported": "已导入",
+  "History.Row.ImportedName": "从音频文件导入",
+  "History.Row.WaitingRecognition": "等待识别",
+  "History.Row.NotRecognized": "未识别"
 }

@@ -127,5 +127,7 @@
   "Main.Capture.StoppedAfterStart": "ऑडियो स्रोत शुरू होते ही बंद हो गया।",
   "Main.Capture.HelperStopped": "{0} कैप्चर सहायक बंद हो गया (निकास कोड {1})।",
   "Main.Capture.ExitCodeUnknown": "अज्ञात",
-  "Main.Capture.HelperMissing": "ऑडियो सहायक voicetype-audio VoiceType.app (Contents/MacOS) में मौजूद नहीं है।"
+  "Main.Capture.HelperMissing": "ऑडियो सहायक voicetype-audio VoiceType.app (Contents/MacOS) में मौजूद नहीं है।",
+  "Main.Menu.ImportAudio": "ऑडियो फ़ाइलें आयात करें…",
+  "Main.Menu.ImportAudioHint": "फ़ाइलें इतिहास में जोड़ें और उन्हें पहचानें"
 }

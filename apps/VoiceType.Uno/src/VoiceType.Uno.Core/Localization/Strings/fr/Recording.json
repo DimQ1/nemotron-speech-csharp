@@ -238,5 +238,7 @@
   "Recording.Jobs.TranscriptGone": "La transcription {0} n'existe plus.",
   "Recording.Jobs.NoTargetLanguage": "Aucune langue cible n'a été choisie.",
   "Recording.Jobs.StillRecording": "L'enregistrement est toujours en cours.",
-  "Recording.Jobs.NoTranscript": "L'enregistrement n'a pas de transcription."
+  "Recording.Jobs.NoTranscript": "L'enregistrement n'a pas de transcription.",
+  "Recording.Transcript.Waiting": "En attente de transcription. Le texte apparaîtra ici une fois le fichier transcrit.",
+  "Recording.Transcript.NotRecognized": "Cet enregistrement n'a pas encore de texte. Utilisez « Retranscrire » dans le menu de l'enregistrement pour le transcrire."
 }

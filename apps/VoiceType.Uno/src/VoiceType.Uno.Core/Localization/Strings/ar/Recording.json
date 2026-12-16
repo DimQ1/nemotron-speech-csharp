@@ -270,5 +270,7 @@
   "Recording.Jobs.TranscriptGone": "لم يعد النص {0} موجودًا.",
   "Recording.Jobs.NoTargetLanguage": "لم تُختر لغة هدف.",
   "Recording.Jobs.StillRecording": "لا يزال التسجيل جاريًا.",
-  "Recording.Jobs.NoTranscript": "لا يحتوي التسجيل على نص."
+  "Recording.Jobs.NoTranscript": "لا يحتوي التسجيل على نص.",
+  "Recording.Transcript.Waiting": "بانتظار التعرف. سيظهر النص هنا عند التعرف على الملف.",
+  "Recording.Transcript.NotRecognized": "لا يوجد نص لهذا التسجيل بعد. استخدم «إعادة التعرف» من قائمة التسجيل للتعرف عليه."
 }

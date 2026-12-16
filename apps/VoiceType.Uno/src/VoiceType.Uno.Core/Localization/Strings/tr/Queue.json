@@ -89,5 +89,14 @@
   "Queue.Params.From": "kaynak: {0}",
   "Queue.Params.NewTitle": "yeni başlık",
   "Queue.Params.GemmaTitle": "Gemma başlığı",
-  "Queue.Params.SummaryForChats": "sohbetler için özet"
+  "Queue.Params.SummaryForChats": "sohbetler için özet",
+  "Queue.Kind.Import": "İçe aktarma",
+  "Queue.Import.Title": "Ses dosyaları içe aktarılıyor",
+  "Queue.Import.TitleDone": "İçe aktarma bitti",
+  "Queue.Import.Reading": "{2} okunuyor ({0}/{1})",
+  "Queue.Import.Saving": "{2} kaydediliyor ({0}/{1})",
+  "Queue.Import.Saved.one": "{0} dosya geçmişe kaydedildi",
+  "Queue.Import.Saved.other": "{0} dosya geçmişe kaydedildi",
+  "Queue.Import.FailureLine": "{0}: {1}",
+  "Queue.Import.Dismiss": "Kapat"
 }
