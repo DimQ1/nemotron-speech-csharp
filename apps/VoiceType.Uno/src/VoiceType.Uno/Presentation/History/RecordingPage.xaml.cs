@@ -317,13 +317,11 @@ public sealed partial class RecordingPage : Page
         menu.ShowAt((FrameworkElement)sender);
     }
 
-    private void Copy_Click(object sender, RoutedEventArgs e)
+    private async void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.ViewedTranscript is not { } transcript)
+        if (ViewModel.ViewedTranscript is null)
             return;
-        var package = new DataPackage();
-        package.SetText(TranscriptDocument.JoinSegments(transcript.Segments));
-        Clipboard.SetContent(package);
+        await TranscriptCopyMenu.ShowAsync((FrameworkElement)sender, RecordingId, ViewModel.ViewedVersionId);
     }
 
     private async void Export_Click(object sender, RoutedEventArgs e) => await ExportAsync(ViewModel.ViewedVersionId);
@@ -702,16 +700,19 @@ public sealed partial class RecordingPage : Page
         await RenderDiffAsync();
     }
 
-    private void VersionMore_Click(object sender, RoutedEventArgs e)
+    private async void VersionMore_Click(object sender, RoutedEventArgs e)
     {
         if (CardOf(sender) is not { } card)
             return;
+        var copy = await TranscriptCopyMenu.SubItemAsync(RecordingId, card.Id);
         var menu = new MenuFlyout();
         menu.Items.Add(Item(Loc.T("Recording.VersionMenu.ViewTranscript"), Symbol.View, async () =>
         {
             SelectTab(RecordingTab.Transcript);
             await ReloadAsync(card.Id);
         }));
+        if (copy is not null)
+            menu.Items.Add(copy);
         menu.Items.Add(Item(Loc.T("Recording.Menu.Export"), Symbol.Save, () => ExportAsync(card.Id)));
         if (SpeakerServices.Current is not null)
         {
