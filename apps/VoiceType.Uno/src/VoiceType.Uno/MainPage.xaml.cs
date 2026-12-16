@@ -20,6 +20,7 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
     private bool _isKeyboardOpen;
     private bool _compactShowsTranslation;
     private bool _platformHooksAttached;
+    private readonly GrowOnlyHeight _translationHeight = new();
 
     public MainPage()
     {
@@ -302,10 +303,24 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
                 if (ViewModel.IsAutoScrollEnabled)
                     DispatcherQueue.TryEnqueue(() => ScrollToEnd(TranslationTurnsScroll));
                 break;
-            case nameof(MainViewModel.TranslatedText) when ViewModel.IsAutoScrollEnabled:
-                DispatcherQueue.TryEnqueue(() => ScrollToEnd(TranslationScroll));
+            case nameof(MainViewModel.TranslatedText):
+                if (string.IsNullOrEmpty(ViewModel.TranslatedText))
+                    TranslatedTextBlock.MinHeight = _translationHeight.Reset();
+                if (ViewModel.IsAutoScrollEnabled)
+                    DispatcherQueue.TryEnqueue(() => ScrollToEnd(TranslationScroll));
                 break;
         }
+    }
+
+    /// <summary>
+    /// Keeps the translation's height from shrinking while drafts revise its tail (see <see cref="GrowOnlyHeight"/>):
+    /// the grown height becomes the MinHeight, a width change measures again.
+    /// </summary>
+    private void TranslatedText_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var reserved = _translationHeight.Observe(e.NewSize.Width, e.NewSize.Height);
+        if (Math.Abs(TranslatedTextBlock.MinHeight - reserved) > 0.5)
+            TranslatedTextBlock.MinHeight = reserved;
     }
 
     /// <summary>
