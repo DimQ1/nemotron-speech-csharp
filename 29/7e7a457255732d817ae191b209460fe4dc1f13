@@ -1,0 +1,64 @@
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistoryPage.xaml.cs
+  s_94617e18fc90e6::t_591d0bdfc7d0b3 57-58,68,98-108
+  s_94617e18fc90e6::t_26d05938cd7a41 109-110
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml
+  s_94617e18fc90e6::t_c8c5ad41f360d5 205-225
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Import/AudioImportUi.cs
+  s_94617e18fc90e6::t_036e784149676a 1-76
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.cs
+  s_94617e18fc90e6::t_d2b7d5f3a55660 1212-1214
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml.cs
+  s_94617e18fc90e6::t_f3db697710a38e 642-649
+apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj
+  s_94617e18fc90e6::t_8c5dfe3481e0d9 110-111
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistoryViewModel.cs
+  s_94617e18fc90e6::t_0ba9d0458037ef 351-366,372,375
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Queue/QueuePage.xaml.cs
+  s_94617e18fc90e6::t_829ded518d00c5 28-29
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Queue/QueueViewModel.cs
+  s_94617e18fc90e6::t_92ce27f954c4fa 22,28,34-35,45-49,68-75,84-86,98-138,141-142,328,408-413,415-417
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/JobRunner.cs
+  s_94617e18fc90e6::t_286393d06aac00 372-374
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml.cs
+  s_94617e18fc90e6::t_772b0bde5e7fcb 75-77,428-443
+  s_94617e18fc90e6::t_307404a2ce55ca 444-445
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/RecordingPage.xaml
+  s_94617e18fc90e6::t_3f494514c23d09 333-334
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Mcp/McpComposition.cs
+  s_94617e18fc90e6::t_42cd3c4805ab9c 41-44
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistoryServices.cs
+  s_94617e18fc90e6::t_e552839a962410 46-54
+apps/VoiceType.Uno/src/VoiceType.Uno/App.xaml.cs
+  s_94617e18fc90e6::t_6d87aae7f56152 264-267
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Mcp/VoiceTypeMcpTools.cs
+  s_94617e18fc90e6::t_3211d4ef5ca400 13,59-61,89-111
+  s_94617e18fc90e6::t_abc0672c05a661 112
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Queue/QueuePage.xaml
+  s_94617e18fc90e6::t_e5dff3eca330a4 193-225
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Import/AppAudioFileReader.cs
+  s_94617e18fc90e6::t_7ba7650aecf509 1-45
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Mcp/McpServerHost.cs
+  s_94617e18fc90e6::t_f14f2dc0f58d36 16,99
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/HistorySettingsPage.xaml
+  s_94617e18fc90e6::t_a2934c614f8f37 215-239
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Import/AudioImportRegistration.cs
+  s_94617e18fc90e6::t_a3f278d0155e36 1-43
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/RecordingViewModel.cs
+  s_94617e18fc90e6::t_f2c5a150934d4d 211-215,564
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "297e7a457255732d817ae191b209460fe4dc1f13",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
