@@ -661,7 +661,11 @@
                          TextTrimming="CharacterEllipsis" />
               <ScrollViewer x:Name="TranslationScroll" Grid.Row="1" Padding="12,6,12,12"
                             Visibility="{x:Bind ViewModel.IsTranslationPlainVisible, Mode=OneWay}">
-                <TextBlock Text="{x:Bind ViewModel.TranslatedText, Mode=OneWay}"
+                <!-- Top-aligned with a grow-only MinHeight (TranslatedText_SizeChanged): a line a draft added stays
+                     reserved when the next draft is shorter, so the text and the auto-scroll do not jump. -->
+                <TextBlock x:Name="TranslatedTextBlock" VerticalAlignment="Top"
+                           SizeChanged="TranslatedText_SizeChanged"
+                           Text="{x:Bind ViewModel.TranslatedText, Mode=OneWay}"
                            AutomationProperties.Name="{l:Tr Key=Main.Translation.Name}"
                            FontSize="15"
                            TextWrapping="Wrap" IsTextSelectionEnabled="True" />
