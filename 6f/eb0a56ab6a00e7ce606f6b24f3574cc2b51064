@@ -1,0 +1,95 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Settings.json
+  s_94617e18fc90e6::t_5faa8f7b3d60b6 232-262
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Settings.json
+  s_94617e18fc90e6::t_6cd09576ce4c1d 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Settings.json
+  s_94617e18fc90e6::t_70e9d7c4d634f1 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Settings.json
+  s_94617e18fc90e6::t_ac3c2e802bc8e3 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Settings.json
+  s_94617e18fc90e6::t_ac8495a9cf04ca 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Settings.json
+  s_94617e18fc90e6::t_9c8baf7892c9b3 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Settings.json
+  s_94617e18fc90e6::t_4ffa9b23d81f1e 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Settings.json
+  s_94617e18fc90e6::t_a2a113dfd1e4dc 222-252
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Settings.json
+  s_94617e18fc90e6::t_f71d767a0485f0 222-252
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Settings.json
+  s_94617e18fc90e6::t_b4e8d4ceaf7957 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Settings.json
+  s_94617e18fc90e6::t_c994de187aa3c6 228-258
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Settings.json
+  s_94617e18fc90e6::t_a9762016aea45e 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Settings.json
+  s_94617e18fc90e6::t_95f18dd80c5e09 228-258
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Settings.json
+  s_94617e18fc90e6::t_044ff6be740d6e 224-254
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Settings.json
+  s_94617e18fc90e6::t_aaba07e4c7a6da 228-258
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Settings.json
+  s_94617e18fc90e6::t_a6e3ac683990a2 222-252
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/AppSettings.cs
+  s_fd6420a39877a1::t_49335bc8c6764b 2,126-138,143
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpDtos.cs
+  s_fd6420a39877a1::t_aa9b82715765fe 1-62
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/0
+  s_3895275f705c6c::t_62bec1a3acd205 1
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpFileTranscriber.cs
+  s_3895275f705c6c::t_acc08cb0f4be7a 1-213
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpHistoryTools.cs
+  s_3895275f705c6c::t_307798998e4fec 1-409
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpRecordingTools.cs
+  s_3895275f705c6c::t_da85ef6a5832ae 1-95
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpRequestGuard.cs
+  s_3895275f705c6c::t_c75983dbecb4eb 1-97
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpServerStatus.cs
+  s_3895275f705c6c::t_85cfbbf9f43513 1-91
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpSettings.cs
+  s_3895275f705c6c::t_c65282d40e0e2b 1-32
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpToken.cs
+  s_3895275f705c6c::t_c1b5afc5b7808f 1-133
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Settings/SettingsText.cs
+  s_3895275f705c6c::t_32d63bf94d1cbc 20,41-44,46-48,65,304,329
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Mcp/McpHistoryToolsTests.cs
+  s_3895275f705c6c::t_fca32fba8b248e 1-470
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Mcp/McpRecordingAndFileTests.cs
+  s_3895275f705c6c::t_6d9b5d518193a4 1-429
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Mcp/McpSecurityTests.cs
+  s_3895275f705c6c::t_a2b33e59bdfdd1 1-364
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Settings/SettingsTextTests.cs
+  s_3895275f705c6c::t_80f62d312c4a36 220,222,226,231-245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6feb0a56ab6a00e7ce606f6b24f3574cc2b51064",
+  "prompts": {},
+  "sessions": {
+    "s_3895275f705c6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a3800afac2d01f2e2",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    },
+    "s_fd6420a39877a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c901d9a-1ec4-42d0-8dd2-d3c5c977ad19",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
