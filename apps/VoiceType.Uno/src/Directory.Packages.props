@@ -7,6 +7,8 @@
     See https://aka.platform.uno/using-uno-sdk#implicit-packages for more information regarding the Implicit Packages.
   -->
   <ItemGroup>
+    <!-- The MCP server of the desktop heads (VoiceType.Uno: Services/Mcp). Stable 2.x line; it brings ModelContextProtocol. -->
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <!-- Only referenced by VoiceType.Uno for RuntimeIdentifier osx-arm64 (macOS publish). Keep the version in step with
          the LiteRtLmSharp packages of libraries/SpeechLib/src/SpeechLib.LiteRT.Native. -->
     <PackageVersion Include="LiteRtLmSharp.runtime.osx-arm64" Version="[$(LiteRtLmSharpVersion)]" />

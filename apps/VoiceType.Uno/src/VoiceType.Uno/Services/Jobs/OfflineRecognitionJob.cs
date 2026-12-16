@@ -174,7 +174,8 @@ public sealed class OfflineRecognitionJob : IJobExecutor
         return string.IsNullOrWhiteSpace(previous) ? AutoLanguage : previous;
     }
 
-    private static RecognizerFactoryOptions BuildOptions(
+    /// <summary>The recognizer options of an offline run (also the MCP "transcribe a file" tool, <c>Services/Mcp</c>).</summary>
+    internal static RecognizerFactoryOptions BuildOptions(
         InstalledAsrModel model, string language, Dictionary<string, JsonElement>? settings, AppSettings app) => new()
     {
         ModelPath = model.Path,

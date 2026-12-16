@@ -69,6 +69,26 @@
     <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
   </PropertyGroup>
 
+  <!-- MCP server (Services/Mcp, Presentation/Settings/McpSection.cs): desktop heads only. Kestrel needs the ASP.NET Core shared framework, which
+       Android and iOS never get: for them the MCP sources are removed from the compilation, VOICE_TYPE_MCP is not defined (so the few call
+       sites in shared files compile out too), and the framework and package references are not there at all. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-windows10.0.26100' or '$(TargetFramework)' == 'net11.0-desktop'">
+    <DefineConstants>$(DefineConstants);VOICE_TYPE_MCP</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- With the ASP.NET Core shared framework on the desktop heads, Microsoft.Extensions.Logging.Console is part of the framework, but the Uno SDK
+         (UnoFeatures Hosting) still adds it as a package: NuGet says it will not be pruned. Not ours to remove; the warning is silenced here (restore sees no TFM). -->
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-windows10.0.26100' or '$(TargetFramework)' == 'net11.0-desktop'">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net11.0-windows10.0.26100' and '$(TargetFramework)' != 'net11.0-desktop'">
+    <Compile Remove="Services\Mcp\**" />
+    <Compile Remove="Presentation\Settings\McpSection.cs" />
+  </ItemGroup>
+
   <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
     <!-- ONNX Runtime AAR declares minSdk 24 (uses APIs not available below);
          align the app's minSdk with the library instead of overrideLibrary. -->

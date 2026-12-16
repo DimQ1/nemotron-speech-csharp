@@ -1,4 +1,5 @@
 using VoiceType.Uno.History;
+using VoiceType.Uno.Mcp;
 
 namespace VoiceType.Uno.Services;
 
@@ -122,10 +123,24 @@ public sealed class AppSettings
         set => _history = value ?? new HistorySettings();
     }
 
+    // ── MCP server (desktop heads; Services/Mcp) ────────────────────────────
+    private McpSettings _mcp = new();
+
+    /// <summary>
+    /// The MCP server inside the app (on/off, port). Off by default; the Android and iOS heads never read it. The access token is
+    /// in its own file, not here.
+    /// </summary>
+    public McpSettings Mcp
+    {
+        get => _mcp;
+        set => _mcp = value ?? new McpSettings();
+    }
+
     public AppSettings Clone()
     {
         var clone = (AppSettings)MemberwiseClone();
         clone._history = _history.Clone();
+        clone._mcp = _mcp.Clone();
         return clone;
     }
 }

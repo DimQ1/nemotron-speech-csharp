@@ -1444,6 +1444,8 @@ public sealed partial class MainViewModel : ObservableObject
             // Settings apply at once now, so only a real shortcut change re-registers the global hotkeys.
             if (!HotkeysEqual(previousSettings, newSettings))
                 _ = ReregisterHotkeysAsync();
+            // The MCP server (desktop heads) follows its switch and port at once; a no-op while they are unchanged.
+            ApplyMcpSettings(newSettings);
 
             var previousModelPath = _recognition.LoadedModelPath;
             var newModelPath = ModelPathResolver.FindExistingModelPath(newSettings) ?? newSettings.ModelPath;

@@ -27,6 +27,7 @@ public sealed partial class SettingsPage : Page
     private bool _wide;
     private bool _built;
     private TextBlock? _historySubtitle;
+    private VoiceType.Uno.Mcp.IMcpServerController? _mcp;
 #if !VOICE_TYPE_WINDOWS
     private Windows.UI.Core.SystemNavigationManager? _systemNavigation;
 #endif
@@ -63,11 +64,18 @@ public sealed partial class SettingsPage : Page
         BuildList();
         ShowSection(_shown);
         SubscribeSystemBack();
+        // The hub line of the MCP section follows the server (starting, running, port busy).
+        _mcp = App.Services.GetService<VoiceType.Uno.Mcp.IMcpServerController>();
+        if (_mcp is not null)
+            _mcp.StatusChanged += RefreshHub;
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        if (_mcp is not null)
+            _mcp.StatusChanged -= RefreshHub;
+        _mcp = null;
         _view?.OnHidden();
         UnsubscribeSystemBack();
     }
@@ -183,6 +191,7 @@ public sealed partial class SettingsPage : Page
         SettingsSection.Translation => Microsoft.UI.Xaml.Controls.Symbol.Globe,
         SettingsSection.Typing => Microsoft.UI.Xaml.Controls.Symbol.Keyboard,
         SettingsSection.Hotkeys => Microsoft.UI.Xaml.Controls.Symbol.SwitchApps,
+        SettingsSection.Mcp => Microsoft.UI.Xaml.Controls.Symbol.Link,
         _ => Microsoft.UI.Xaml.Controls.Symbol.Setting,
     };
 
@@ -198,7 +207,7 @@ public sealed partial class SettingsPage : Page
         }
 
         var settings = _context.Live;
-        var context = new SettingsText.SubtitleContext(Android, StorageSection.LastHubLine);
+        var context = new SettingsText.SubtitleContext(Android, StorageSection.LastHubLine, App.Services.GetService<VoiceType.Uno.Mcp.IMcpServerController>()?.Status);
         foreach (var (section, item) in _navItems)
             item.Subtitle.Text = SettingsText.Subtitle(section, settings, context);
         if (_historySubtitle is not null)

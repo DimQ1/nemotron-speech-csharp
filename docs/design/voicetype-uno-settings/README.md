@@ -55,6 +55,7 @@
 | **Translation and Gemma** | Translate while recording; язык; движок On this device / Local server; модель Gemma → Models; CPU/GPU; адрес сервера (только для Local server); доп. инструкции | `TranslationEnabled`, `TranslationTargetLanguage`, `TranslationBackend`, `TranslationComputeBackend`, `TranslationServerUrl`, `TranslationSystemPrompt` |
 | **Typing into apps*** | Type into other apps; Stop when focus moves; Paste shortcut (радио) | `IsTextInjectionEnabled`, `DisableInjectionOnFocusChange` (ключ есть, но Uno его не читает: переключатель показывать только вместе с реализацией), `PasteChord` |
 | **Keyboard shortcuts*** | Три поля-рекордера с клавишами-чипами; ошибка регистрации показывается в строке и баннером | `ToggleHotkey`, `MuteHotkey`, `InjectTextHotkey` |
+| **Integrations (MCP)*** | Сервер MCP внутри приложения, выключен по умолчанию: переключатель; порт (127.0.0.1, по умолчанию 47321); строка состояния (Running / Port busy / Error); токен доступа (скрыт, Show / Copy / Regenerate с вопросом); Copy client config и Copy for VS Code (готовый JSON с адресом и заголовком Bearer). Только десктоп-головы | `Mcp.Enabled`, `Mcp.Port`; токен не в настройках, а в файле `mcp-token.txt` корня данных |
 | **General** | Follow new text; Start when the model is ready; Keep window on top*; Clear transcript on model change; Reset settings to defaults | `IsAutoScrollEnabled`, `AutoStartRecognition`, `AlwaysOnTop`, `ClearTextOnModelOrSessionChange` |
 | *Also in Settings* | History → существующая Settings › History; Models → страница Models | — |
 
@@ -180,6 +181,7 @@
 - **Горячие клавиши**: пока поле слушает, глобальные хоткеи сняты (иначе зарегистрированная комбинация запускала бы действие); нужен Ctrl, Alt или Win;
   дубликат и клавиши без имени отклоняются; ошибка регистрации: в строке ("Not registered") и баннером (`MainViewModel.FailedHotkeys`).
   Повторная регистрация теперь только при смене комбинации и под замком.
+- **Integrations (MCP)** (добавлен после макета): раздел только на десктопных головах (на Android и iOS его нет, как Typing и Keyboard shortcuts); переключатель и порт применяются сразу через тот же путь (`SettingsApplier` -> `DeferredSettingsApplier` -> `MainViewModel.ApplySettingsAsync` -> `IMcpServerController.ApplyAsync`): сервер запускается, останавливается или переезжает на другой порт. Токен скрыт точками, имя для программы чтения с экрана становится самим токеном только после Show. Сброс настроек (Reset) сервер не трогает. Устройство и тесты: `AGENTS.md`, строка "MCP server (Uno)".
 - **Reset** сбрасывает опции; папки, выбранные модели, Gemma-compute и History не трогает.
 - Шрифт путей: Consolas / Menlo / DejaVu Sans Mono / monospace по платформе; пути переносятся без вставки невидимых символов (копирование чистое), поэтому перенос строки может встать после "C:".
 - На широком окне у разделов списка нет шевронов (только у History и Models), как в макете.

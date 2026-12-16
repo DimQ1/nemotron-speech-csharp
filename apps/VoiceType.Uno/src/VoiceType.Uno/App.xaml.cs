@@ -381,6 +381,11 @@ public partial class App : Application
                     // Updates from GitHub Releases (off in the Store package).
                     services.AddSingleton<UpdateService>();
 
+#if VOICE_TYPE_MCP
+                    // MCP server inside the app (Settings > Integrations): desktop heads only, off until the user switches it on.
+                    VoiceType.Uno.Mcp.McpComposition.Register(services);
+#endif
+
                     // ---- ViewModels ----
                     services.AddSingleton<MainViewModel>();
                 })
@@ -419,6 +424,9 @@ public partial class App : Application
         Host.Services.GetRequiredService<SpeakerModelAutoDownloader>().Start();
         if (UpdateService.IsSupported)
             _ = mainViewModel.CheckForUpdatesOnStartAsync(Host.Services.GetRequiredService<UpdateService>());
+#if VOICE_TYPE_MCP
+        VoiceType.Uno.Mcp.McpComposition.StartIfEnabled(Host.Services, settingsStore.Current.Mcp);
+#endif
 
         // Do not repeat app initialization when the Window already has content,
         // just ensure that the window is active
