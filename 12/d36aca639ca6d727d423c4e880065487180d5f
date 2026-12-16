@@ -1,0 +1,21 @@
+docs/research/asr/nemotron-context-biasing.md
+  s_64a477cf3f003c::t_d2a082b452157e 1-135
+docs/research/asr/plan-auto-dictionary-and-live-speaker-names.md
+  s_64a477cf3f003c::t_c9da48b909eb3a 1-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "12d36aca639ca6d727d423c4e880065487180d5f",
+  "prompts": {},
+  "sessions": {
+    "s_64a477cf3f003c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "022be61e-ce5c-4c8f-996e-bfa85ec8ad62",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
