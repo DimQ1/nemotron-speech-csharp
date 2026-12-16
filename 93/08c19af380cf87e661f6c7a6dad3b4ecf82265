@@ -1,0 +1,41 @@
+libraries/SpeechLib/src/SpeechLib.Providers/Qwen3/Qwen3AsrRecognizer.cs
+  s_94617e18fc90e6::t_9445256026ef7a 13,46-47,123,125,127,129,144,147-150,509-526,529,569-572,596,603,675-686
+libraries/SpeechLib/src/SpeechLib.Providers/Qwen3/Qwen3StreamingTextAligner.cs
+  s_94617e18fc90e6::t_e0c7d19336ac9d 11,15,100,151-178,186-214,247-267
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_Qwen3StreamingTextAlignerTests.cs
+  s_94617e18fc90e6::t_334124145cd229 51-130
+tools/converters/Qwen3Asr/README.md
+  s_94617e18fc90e6::t_ed5fd2281c1209 6-7,24-26,34-79
+tools/converters/Qwen3Asr/quantize_int4.py
+  s_94617e18fc90e6::t_6b32ac04bbf527 32,198-207,216-217,219-222,226-246,258-301,310-312,316-325,330,336,339-351
+tools/converters/README.md
+  s_94617e18fc90e6::t_04bb76a2f767fa 10-12
+libraries/SpeechLib/src/SpeechLib.Providers/Qwen3/Qwen3EmbeddingTable.cs
+  s_94617e18fc90e6::t_8cd9212fef0b66 1-87
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_Qwen3ExecutionProviderTests.cs
+  s_94617e18fc90e6::t_d4fab0fd2d38e2 1-75
+tools/converters/NemotronTranscribe/README.md
+  s_94617e18fc90e6::t_606f3b86b9533f 1-147
+tools/converters/NemotronTranscribe/probe_moe_layer.py
+  s_94617e18fc90e6::t_901183750c470a 1-227
+tools/converters/NemotronTranscribe/strip_gguf_tensors.py
+  s_94617e18fc90e6::t_b6f1e6a309994d 1-227
+tools/converters/Qwen3Asr/build_optimized.py
+  s_94617e18fc90e6::t_df4c01aade1ae4 1-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9308c19af380cf87e661f6c7a6dad3b4ecf82265",
+  "prompts": {},
+  "sessions": {
+    "s_94617e18fc90e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb55ae1c-c9c4-4a9d-a819-7459f9ec1176",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
