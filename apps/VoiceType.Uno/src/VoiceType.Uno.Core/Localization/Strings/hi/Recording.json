@@ -238,5 +238,7 @@
   "Recording.Jobs.TranscriptGone": "ट्रांसक्रिप्ट {0} अब मौजूद नहीं है।",
   "Recording.Jobs.NoTargetLanguage": "कोई लक्ष्य भाषा नहीं चुनी गई।",
   "Recording.Jobs.StillRecording": "रिकॉर्डिंग अभी भी चल रही है।",
-  "Recording.Jobs.NoTranscript": "रिकॉर्डिंग में कोई ट्रांसक्रिप्ट नहीं है।"
+  "Recording.Jobs.NoTranscript": "रिकॉर्डिंग में कोई ट्रांसक्रिप्ट नहीं है।",
+  "Recording.Transcript.Waiting": "पहचान की प्रतीक्षा में। फ़ाइल पहचाने जाने पर पाठ यहाँ दिखेगा।",
+  "Recording.Transcript.NotRecognized": "इस रिकॉर्डिंग में अभी पाठ नहीं है। इसे पहचानने के लिए रिकॉर्डिंग मेनू में “फिर से पहचानें” चुनें।"
 }

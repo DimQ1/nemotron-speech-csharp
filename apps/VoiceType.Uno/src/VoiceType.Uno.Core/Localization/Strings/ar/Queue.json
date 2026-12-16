@@ -101,5 +101,18 @@
   "Queue.Params.From": "من {0}",
   "Queue.Params.NewTitle": "عنوان جديد",
   "Queue.Params.GemmaTitle": "عنوان من Gemma",
-  "Queue.Params.SummaryForChats": "ملخص للمحادثات"
+  "Queue.Params.SummaryForChats": "ملخص للمحادثات",
+  "Queue.Kind.Import": "استيراد",
+  "Queue.Import.Title": "جارٍ استيراد الملفات الصوتية",
+  "Queue.Import.TitleDone": "اكتمل الاستيراد",
+  "Queue.Import.Reading": "قراءة {2} ({0} من {1})",
+  "Queue.Import.Saving": "حفظ {2} ({0} من {1})",
+  "Queue.Import.Saved.zero": "لم يُحفظ أي ملف في السجل",
+  "Queue.Import.Saved.one": "حُفظ ملف واحد في السجل",
+  "Queue.Import.Saved.two": "حُفظ ملفان في السجل",
+  "Queue.Import.Saved.few": "حُفظت {0} ملفات في السجل",
+  "Queue.Import.Saved.many": "حُفظ {0} ملفًا في السجل",
+  "Queue.Import.Saved.other": "حُفظ {0} ملف في السجل",
+  "Queue.Import.FailureLine": "{0}: {1}",
+  "Queue.Import.Dismiss": "إغلاق"
 }

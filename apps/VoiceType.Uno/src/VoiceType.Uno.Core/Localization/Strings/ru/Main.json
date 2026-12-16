@@ -133,5 +133,7 @@
   "Main.Capture.StoppedAfterStart": "Источник звука остановился сразу после запуска.",
   "Main.Capture.HelperStopped": "Помощник захвата {0} остановился (код выхода {1}).",
   "Main.Capture.ExitCodeUnknown": "неизвестен",
-  "Main.Capture.HelperMissing": "В VoiceType.app (Contents/MacOS) нет звукового помощника voicetype-audio."
+  "Main.Capture.HelperMissing": "В VoiceType.app (Contents/MacOS) нет звукового помощника voicetype-audio.",
+  "Main.Menu.ImportAudio": "Импорт аудиофайлов…",
+  "Main.Menu.ImportAudioHint": "Добавить файлы в историю и распознать их"
 }

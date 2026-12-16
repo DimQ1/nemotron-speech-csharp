@@ -241,5 +241,15 @@
   "History.Storage.CardDetailForever": "音声も文字起こしも無期限に保持",
   "History.Retention.Forever": "無期限",
   "History.Retention.OneYear": "1 年",
-  "History.Retention.Days.other": "{0} 日"
+  "History.Retention.Days.other": "{0} 日",
+  "History.Settings.Import": "音声ファイルのインポート",
+  "History.Settings.ImportDetail": "1 回のインポートのファイルをキューに入れる方法です。どちらでも 1 件ずつ順に認識されます。",
+  "History.Settings.Import.Sequential": "1 件ずつ",
+  "History.Settings.Import.SequentialDetail": "各ファイルがキュー内の個別のジョブになり、保存されるとすぐにキューに入るので、最初の結果が早く出ます。",
+  "History.Settings.Import.Batch": "一括",
+  "History.Settings.Import.BatchDetail": "インポートした全ファイルがキュー内の 1 枚の一括カードになり、まとめてキューに入り、まとめて一時停止・キャンセル・再スケジュールされます。",
+  "History.Row.Imported": "インポート",
+  "History.Row.ImportedName": "音声ファイルからインポート",
+  "History.Row.WaitingRecognition": "認識待ち",
+  "History.Row.NotRecognized": "未認識"
 }

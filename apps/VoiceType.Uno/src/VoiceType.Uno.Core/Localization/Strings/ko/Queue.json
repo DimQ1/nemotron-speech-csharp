@@ -86,5 +86,13 @@
   "Queue.Params.From": "{0} 기준",
   "Queue.Params.NewTitle": "새 제목",
   "Queue.Params.GemmaTitle": "Gemma 제목",
-  "Queue.Params.SummaryForChats": "채팅용 요약"
+  "Queue.Params.SummaryForChats": "채팅용 요약",
+  "Queue.Kind.Import": "가져오기",
+  "Queue.Import.Title": "오디오 파일을 가져오는 중",
+  "Queue.Import.TitleDone": "가져오기 완료",
+  "Queue.Import.Reading": "{2} 읽는 중({0}/{1})",
+  "Queue.Import.Saving": "{2} 저장 중({0}/{1})",
+  "Queue.Import.Saved.other": "파일 {0}개를 기록에 저장했습니다",
+  "Queue.Import.FailureLine": "{0}: {1}",
+  "Queue.Import.Dismiss": "닫기"
 }

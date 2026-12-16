@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "Es wurden keine Dateien ausgewählt.",
+  "Import.Error.QueueReadOnly": "Die Aufgabenwarteschlange wurde von einer neueren VoiceType-Version geschrieben (Schema {0}) und ist hier schreibgeschützt, daher kann nichts importiert werden.",
+  "Import.Error.NoModel": "Es ist kein Spracherkennungsmodell installiert. Laden Sie zuerst eines unter „Modelle“ herunter und importieren Sie dann die Dateien.",
+  "Import.Error.TooBig": "Die Datei ist zu groß, um im Speicher dekodiert zu werden.",
+  "Import.Error.Unreadable": "Das Audio konnte nicht gelesen werden: {0}",
+  "Import.Error.NotFound": "{0} wurde nicht gefunden.",
+  "Import.Error.Empty": "Die Datei ist leer.",
+  "Import.Error.TooLarge": "Die Datei ist zu groß ({0} MB; das Limit liegt bei {1} MB).",
+  "Import.Error.NoAudio": "Die Datei enthält kein Audio.",
+  "Import.Error.OggNotOpus": "Diese Ogg-Datei ist kein Ogg Opus (Ogg Vorbis kann hier nicht gelesen werden). Konvertieren Sie sie in WAV, FLAC oder MP3."
+}

@@ -278,5 +278,15 @@
   "History.Retention.Days.one": "{0} день",
   "History.Retention.Days.few": "{0} дня",
   "History.Retention.Days.many": "{0} дней",
-  "History.Retention.Days.other": "{0} дня"
+  "History.Retention.Days.other": "{0} дня",
+  "History.Settings.Import": "Импорт аудиофайлов",
+  "History.Settings.ImportDetail": "Как ставить в очередь файлы одного импорта. В любом случае они распознаются один за другим.",
+  "History.Settings.Import.Sequential": "По одному",
+  "History.Settings.Import.SequentialDetail": "Каждый файл — отдельная задача в очереди, она ставится сразу после сохранения файла, поэтому первый результат появляется раньше.",
+  "History.Settings.Import.Batch": "Одним пакетом",
+  "History.Settings.Import.BatchDetail": "Все файлы импорта — одна карточка-пакет в очереди: ставятся вместе, приостанавливаются, отменяются и переносятся целиком.",
+  "History.Row.Imported": "Импорт",
+  "History.Row.ImportedName": "Импортировано из аудиофайла",
+  "History.Row.WaitingRecognition": "Ждёт распознавания",
+  "History.Row.NotRecognized": "Не распознано"
 }

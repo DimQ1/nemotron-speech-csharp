@@ -89,5 +89,14 @@
   "Queue.Params.From": "uit {0}",
   "Queue.Params.NewTitle": "nieuwe titel",
   "Queue.Params.GemmaTitle": "Gemma-titel",
-  "Queue.Params.SummaryForChats": "samenvatting voor chats"
+  "Queue.Params.SummaryForChats": "samenvatting voor chats",
+  "Queue.Kind.Import": "Import",
+  "Queue.Import.Title": "Audiobestanden importeren",
+  "Queue.Import.TitleDone": "Import voltooid",
+  "Queue.Import.Reading": "{2} lezen ({0} van {1})",
+  "Queue.Import.Saving": "{2} opslaan ({0} van {1})",
+  "Queue.Import.Saved.one": "{0} bestand opgeslagen in de geschiedenis",
+  "Queue.Import.Saved.other": "{0} bestanden opgeslagen in de geschiedenis",
+  "Queue.Import.FailureLine": "{0}: {1}",
+  "Queue.Import.Dismiss": "Sluiten"
 }

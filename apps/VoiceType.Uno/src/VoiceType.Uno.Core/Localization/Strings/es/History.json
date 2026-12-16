@@ -258,5 +258,15 @@
   "History.Retention.Forever": "Para siempre",
   "History.Retention.OneYear": "1 año",
   "History.Retention.Days.one": "{0} día",
-  "History.Retention.Days.other": "{0} días"
+  "History.Retention.Days.other": "{0} días",
+  "History.Settings.Import": "Importar archivos de audio",
+  "History.Settings.ImportDetail": "Cómo se ponen en cola los archivos de una importación. En ambos casos se reconocen uno tras otro.",
+  "History.Settings.Import.Sequential": "Uno por uno",
+  "History.Settings.Import.SequentialDetail": "Cada archivo es una tarea propia en la cola, que se pone en cola en cuanto se guarda, así que el primer resultado llega pronto.",
+  "History.Settings.Import.Batch": "Como un lote",
+  "History.Settings.Import.BatchDetail": "Todos los archivos de una importación son una tarjeta de lote en la cola: se ponen en cola juntos y se pausan, cancelan o reprograman en bloque.",
+  "History.Row.Imported": "Importado",
+  "History.Row.ImportedName": "Importado desde un archivo de audio",
+  "History.Row.WaitingRecognition": "Esperando reconocimiento",
+  "History.Row.NotRecognized": "Sin reconocer"
 }

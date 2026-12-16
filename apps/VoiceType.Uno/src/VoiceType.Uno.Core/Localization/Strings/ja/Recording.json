@@ -230,5 +230,7 @@
   "Recording.Jobs.TranscriptGone": "文字起こし {0} はもう存在しません。",
   "Recording.Jobs.NoTargetLanguage": "翻訳先の言語が選択されていません。",
   "Recording.Jobs.StillRecording": "この録音はまだ録音中です。",
-  "Recording.Jobs.NoTranscript": "この録音には文字起こしがありません。"
+  "Recording.Jobs.NoTranscript": "この録音には文字起こしがありません。",
+  "Recording.Transcript.Waiting": "認識待ちです。ファイルが認識されると、ここにテキストが表示されます。",
+  "Recording.Transcript.NotRecognized": "この録音にはまだテキストがありません。録音メニューの「再認識」で認識してください。"
 }

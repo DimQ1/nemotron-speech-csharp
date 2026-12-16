@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "ファイルが選択されていません。",
+  "Import.Error.QueueReadOnly": "ジョブキューは新しいバージョンの VoiceType（スキーマ {0}）が書き込んだもので、ここでは読み取り専用のため、何もインポートできません。",
+  "Import.Error.NoModel": "音声認識モデルがインストールされていません。先に「モデル」でダウンロードしてから、ファイルをインポートしてください。",
+  "Import.Error.TooBig": "ファイルが大きすぎて、メモリ上でデコードできません。",
+  "Import.Error.Unreadable": "音声を読み込めませんでした: {0}",
+  "Import.Error.NotFound": "{0} が見つかりません。",
+  "Import.Error.Empty": "ファイルが空です。",
+  "Import.Error.TooLarge": "ファイルが大きすぎます（{0} MB。上限は {1} MB）。",
+  "Import.Error.NoAudio": "ファイルに音声がありません。",
+  "Import.Error.OggNotOpus": "この Ogg ファイルは Ogg Opus ではありません（Ogg Vorbis はここでは読み込めません）。WAV、FLAC、MP3 に変換してください。"
+}

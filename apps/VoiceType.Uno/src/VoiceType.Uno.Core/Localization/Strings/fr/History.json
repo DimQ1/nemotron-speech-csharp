@@ -258,5 +258,15 @@
   "History.Retention.Forever": "Indéfiniment",
   "History.Retention.OneYear": "1 an",
   "History.Retention.Days.one": "{0} jour",
-  "History.Retention.Days.other": "{0} jours"
+  "History.Retention.Days.other": "{0} jours",
+  "History.Settings.Import": "Importer des fichiers audio",
+  "History.Settings.ImportDetail": "Comment les fichiers d'un import sont mis en file. Dans les deux cas, ils sont transcrits l'un après l'autre.",
+  "History.Settings.Import.Sequential": "Un par un",
+  "History.Settings.Import.SequentialDetail": "Chaque fichier est une tâche à part dans la file, mise en file dès qu'il est enregistré : le premier résultat arrive tôt.",
+  "History.Settings.Import.Batch": "En un seul lot",
+  "History.Settings.Import.BatchDetail": "Tous les fichiers d'un import forment une seule carte de lot dans la file : mis en file ensemble, mis en pause, annulés ou reprogrammés en bloc.",
+  "History.Row.Imported": "Importé",
+  "History.Row.ImportedName": "Importé depuis un fichier audio",
+  "History.Row.WaitingRecognition": "En attente de transcription",
+  "History.Row.NotRecognized": "Non transcrit"
 }

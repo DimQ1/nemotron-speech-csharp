@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "선택한 파일이 없습니다.",
+  "Import.Error.QueueReadOnly": "작업 대기열이 더 새로운 VoiceType(스키마 {0})에서 기록되어 여기서는 읽기 전용이므로 아무것도 가져올 수 없습니다.",
+  "Import.Error.NoModel": "설치된 음성 인식 모델이 없습니다. 먼저 모델에서 하나를 다운로드한 다음 파일을 가져오세요.",
+  "Import.Error.TooBig": "파일이 너무 커서 메모리에서 디코딩할 수 없습니다.",
+  "Import.Error.Unreadable": "오디오를 읽을 수 없습니다: {0}",
+  "Import.Error.NotFound": "{0}을(를) 찾을 수 없습니다.",
+  "Import.Error.Empty": "파일이 비어 있습니다.",
+  "Import.Error.TooLarge": "파일이 너무 큽니다({0}MB, 한도 {1}MB).",
+  "Import.Error.NoAudio": "파일에 오디오가 없습니다.",
+  "Import.Error.OggNotOpus": "이 Ogg 파일은 Ogg Opus가 아닙니다(Ogg Vorbis는 여기서 읽을 수 없습니다). WAV, FLAC 또는 MP3로 변환하세요."
+}

@@ -29,6 +29,12 @@ public static class JobDisplay
         _ => Loc.T("Queue.Kind.Unknown"),
     };
 
+    /// <summary>Title of a job's card: the recognition of an imported file reads "Import", the rest by kind.</summary>
+    public static string KindTitle(HistoryJob job) =>
+        job.Kind == HistoryJobKind.Rerecognize && job.Parameters.Origin == ReprocessOrigins.Import
+            ? Loc.T("Queue.Kind.Import")
+            : KindTitle(job.Kind);
+
     /// <summary>Chips for a job's start condition, e.g. <c>Tonight 01:00–06:00</c>, <c>When charging</c>.</summary>
     public static IReadOnlyList<string> ConditionChips(JobCondition? condition, DateTimeOffset now)
     {

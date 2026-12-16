@@ -127,5 +127,7 @@
   "Main.Capture.StoppedAfterStart": "Die Audioquelle wurde direkt nach dem Start beendet.",
   "Main.Capture.HelperStopped": "Das Aufnahmehilfsprogramm für {0} wurde beendet (Exitcode {1}).",
   "Main.Capture.ExitCodeUnknown": "unbekannt",
-  "Main.Capture.HelperMissing": "Das Audio-Hilfsprogramm voicetype-audio fehlt in VoiceType.app (Contents/MacOS)."
+  "Main.Capture.HelperMissing": "Das Audio-Hilfsprogramm voicetype-audio fehlt in VoiceType.app (Contents/MacOS).",
+  "Main.Menu.ImportAudio": "Audiodateien importieren…",
+  "Main.Menu.ImportAudioHint": "Dateien zum Verlauf hinzufügen und erkennen"
 }

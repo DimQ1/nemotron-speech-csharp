@@ -23,6 +23,9 @@ public sealed record ReprocessOptions
     public bool Analyze { get; init; } = true;
     public AnalysisJobParameters? Analysis { get; init; }
 
+    /// <summary>Last step: prepare the recording for chat (map-reduce summary, <see cref="HistoryJobKind.Summarize"/>). Off unless asked for.</summary>
+    public bool Summarize { get; init; }
+
     /// <summary>Make the new version current when the whole chain is over (a re-recognition step is needed).</summary>
     public bool MakeCurrent { get; init; } = true;
 
@@ -43,6 +46,9 @@ public static class ReprocessOrigins
     public const string User = "user";
     public const string Auto = "auto";
     public const string LiveFallback = "liveFallback";
+
+    /// <summary>The recording was imported from an audio file (Menu > Import audio files, MCP <c>import_audio_files</c>).</summary>
+    public const string Import = "import";
 }
 
 /// <summary>
@@ -78,15 +84,29 @@ public sealed class ReprocessChain
         var ids = recordingIds.Distinct(StringComparer.Ordinal).ToList();
         if (ids.Count == 0)
             throw new ArgumentException("Nothing to reprocess.", nameof(recordingIds));
-        if (!options.Rerecognize && !options.Diarize && !options.Analyze)
-            throw new ArgumentException("Switch on at least one step.", nameof(options));
+        return Enqueue(ids.Select(id => (id, options)).ToList(), asBatch: ids.Count > 1);
+    }
 
+    /// <summary>
+    /// The same with steps of its own per recording (an import decides speakers and summaries by each file's length). The start
+    /// condition and the priority are the first item's. <paramref name="asBatch"/> gives all chains one batch id (one Queue card).
+    /// </summary>
+    public IReadOnlyList<HistoryJob> Enqueue(IReadOnlyList<(string RecordingId, ReprocessOptions Options)> items, bool asBatch)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (items.Count == 0)
+            throw new ArgumentException("Nothing to reprocess.", nameof(items));
         var chains = new List<(string, IReadOnlyList<JobQueue.ChainStep>)>();
-        foreach (var id in ids)
+        foreach (var (id, options) in items)
+        {
+            if (!options.Rerecognize && !options.Diarize && !options.Analyze && !options.Summarize)
+                throw new ArgumentException("Switch on at least one step.", nameof(items));
             chains.Add((id, BuildSteps(id, options)));
-        var batchId = ids.Count > 1 ? "b" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(5)).ToLowerInvariant() : null;
-        var priority = options.Origin == ReprocessOrigins.Auto ? JobPriorities.Low : options.Priority;
-        return _queue.EnqueueChains(chains, options.Condition, priority, batchId).SelectMany(c => c).ToList();
+        }
+        var first = items[0].Options;
+        var batchId = asBatch && items.Count > 1 ? "b" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(5)).ToLowerInvariant() : null;
+        var priority = first.Origin == ReprocessOrigins.Auto ? JobPriorities.Low : first.Priority;
+        return _queue.EnqueueChains(chains, first.Condition, priority, batchId).SelectMany(c => c).ToList();
     }
 
     private List<JobQueue.ChainStep> BuildSteps(string recordingId, ReprocessOptions options)
@@ -95,11 +115,12 @@ public sealed class ReprocessChain
         if (options.Rerecognize) names.Add("rerecognize");
         if (options.Diarize) names.Add("diarize");
         if (options.Analyze) names.Add("analyze");
+        if (options.Summarize) names.Add("summarize");
 
         var manifest = _store.Get(recordingId)?.Manifest
             ?? throw new InvalidOperationException(Loc.F("Speakers.Chain.RecordingGone", recordingId));
         var steps = new List<JobQueue.ChainStep>();
-        var later = options.Diarize || options.Analyze;
+        var later = options.Diarize || options.Analyze || options.Summarize;
 
         if (options.Rerecognize)
         {
@@ -134,6 +155,15 @@ public sealed class ReprocessChain
             {
                 SourceVersion = pinned,
                 Analysis = options.Analysis ?? new AnalysisJobParameters(),
+                Origin = options.Origin,
+                ChainSteps = names,
+            }));
+        }
+        if (options.Summarize)
+        {
+            steps.Add(new JobQueue.ChainStep(HistoryJobKind.Summarize, new JobParameters
+            {
+                SourceVersion = pinned,
                 Origin = options.Origin,
                 ChainSteps = names,
             }));

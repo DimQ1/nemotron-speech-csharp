@@ -139,5 +139,7 @@
   "Main.Capture.StoppedAfterStart": "توقف مصدر الصوت مباشرة بعد بدئه.",
   "Main.Capture.HelperStopped": "توقفت أداة التقاط {0} المساعدة (رمز الخروج {1}).",
   "Main.Capture.ExitCodeUnknown": "غير معروف",
-  "Main.Capture.HelperMissing": "أداة الصوت المساعدة voicetype-audio غير موجودة في VoiceType.app (Contents/MacOS)."
+  "Main.Capture.HelperMissing": "أداة الصوت المساعدة voicetype-audio غير موجودة في VoiceType.app (Contents/MacOS).",
+  "Main.Menu.ImportAudio": "استيراد ملفات صوتية…",
+  "Main.Menu.ImportAudioHint": "إضافة الملفات إلى السجل والتعرف عليها"
 }

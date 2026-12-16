@@ -95,6 +95,12 @@ public sealed class RecordingManifest
     /// <summary>Analyze steps of Reprocess chains (<c>analysis/vN.sK.insights.json</c>).</summary>
     public List<AnalysisInfo> Analyses { get; set; } = [];
 
+    /// <summary>
+    /// Set when the recording was made by importing an audio file (Menu > Import audio files, MCP <c>import_audio_files</c>) instead of
+    /// recording live. Additive: schema stays 1, an older app keeps it as extension data.
+    /// </summary>
+    public ImportInfo? Import { get; set; }
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
@@ -136,6 +142,28 @@ public sealed class RecordingMode
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }
 
+/// <summary>Where an imported recording came from. The original file is never kept or referenced: the audio is re-encoded into the recording folder.</summary>
+public sealed class ImportInfo
+{
+    /// <summary>File name as picked, with its extension; never the folder.</summary>
+    public string? FileName { get; set; }
+
+    /// <summary>Extension of the original in lower case, without the dot (<c>mp3</c>, <c>m4a</c>…).</summary>
+    public string? Format { get; set; }
+
+    /// <summary>Size of the original file.</summary>
+    public long SourceBytes { get; set; }
+
+    /// <summary>Last-modified time of the original: the end of the recording, the start is this minus the duration.</summary>
+    public DateTimeOffset? SourceModifiedAt { get; set; }
+
+    /// <summary>When the file was imported (retention counts from here, not from the possibly old recording time).</summary>
+    public DateTimeOffset ImportedAt { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+}
+
 public sealed class AudioInfo
 {
     /// <summary>File name relative to the recording folder (e.g. <c>audio.ogg</c>).</summary>
@@ -147,7 +175,7 @@ public sealed class AudioInfo
     public double DurationSec { get; set; }
     public long Bytes { get; set; }
 
-    /// <summary><c>AppSettings.AudioSource</c> the recording started with: Mic | Loopback | Mix.</summary>
+    /// <summary><c>AppSettings.AudioSource</c> the recording started with: Mic | Loopback | Mix; <c>File</c> for an imported audio file.</summary>
     public string? Source { get; set; }
 
     /// <summary>

@@ -278,5 +278,15 @@
   "History.Retention.Days.one": "{0} dzień",
   "History.Retention.Days.few": "{0} dni",
   "History.Retention.Days.many": "{0} dni",
-  "History.Retention.Days.other": "{0} dnia"
+  "History.Retention.Days.other": "{0} dnia",
+  "History.Settings.Import": "Importuj pliki audio",
+  "History.Settings.ImportDetail": "Jak pliki jednego importu trafiają do kolejki. W obu przypadkach są rozpoznawane jeden po drugim.",
+  "History.Settings.Import.Sequential": "Pojedynczo",
+  "History.Settings.Import.SequentialDetail": "Każdy plik to osobne zadanie w kolejce, dodawane zaraz po zapisaniu pliku, więc pierwszy wynik pojawia się szybko.",
+  "History.Settings.Import.Batch": "Jako jedna partia",
+  "History.Settings.Import.BatchDetail": "Wszystkie pliki importu to jedna karta partii w kolejce: dodawane razem, wstrzymywane, anulowane i przekładane łącznie.",
+  "History.Row.Imported": "Zaimportowano",
+  "History.Row.ImportedName": "Zaimportowano z pliku audio",
+  "History.Row.WaitingRecognition": "Czeka na rozpoznanie",
+  "History.Row.NotRecognized": "Nierozpoznane"
 }

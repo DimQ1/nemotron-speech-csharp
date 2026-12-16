@@ -89,5 +89,14 @@
   "Queue.Params.From": "{0} से",
   "Queue.Params.NewTitle": "नया शीर्षक",
   "Queue.Params.GemmaTitle": "Gemma शीर्षक",
-  "Queue.Params.SummaryForChats": "चैट के लिए सारांश"
+  "Queue.Params.SummaryForChats": "चैट के लिए सारांश",
+  "Queue.Kind.Import": "आयात",
+  "Queue.Import.Title": "ऑडियो फ़ाइलें आयात हो रही हैं",
+  "Queue.Import.TitleDone": "आयात पूरा हुआ",
+  "Queue.Import.Reading": "{2} पढ़ी जा रही है ({0}/{1})",
+  "Queue.Import.Saving": "{2} सहेजी जा रही है ({0}/{1})",
+  "Queue.Import.Saved.one": "{0} फ़ाइल इतिहास में सहेजी गई",
+  "Queue.Import.Saved.other": "{0} फ़ाइलें इतिहास में सहेजी गईं",
+  "Queue.Import.FailureLine": "{0}: {1}",
+  "Queue.Import.Dismiss": "बंद करें"
 }

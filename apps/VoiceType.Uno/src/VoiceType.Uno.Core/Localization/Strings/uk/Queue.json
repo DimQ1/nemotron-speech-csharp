@@ -95,5 +95,16 @@
   "Queue.Params.From": "з {0}",
   "Queue.Params.NewTitle": "нова назва",
   "Queue.Params.GemmaTitle": "назва від Gemma",
-  "Queue.Params.SummaryForChats": "короткий зміст для чатів"
+  "Queue.Params.SummaryForChats": "короткий зміст для чатів",
+  "Queue.Kind.Import": "Імпорт",
+  "Queue.Import.Title": "Імпорт аудіофайлів",
+  "Queue.Import.TitleDone": "Імпорт завершено",
+  "Queue.Import.Reading": "Читання: {2} ({0} з {1})",
+  "Queue.Import.Saving": "Збереження: {2} ({0} з {1})",
+  "Queue.Import.Saved.one": "{0} файл збережено в історію",
+  "Queue.Import.Saved.few": "{0} файли збережено в історію",
+  "Queue.Import.Saved.many": "{0} файлів збережено в історію",
+  "Queue.Import.Saved.other": "{0} файлу збережено в історію",
+  "Queue.Import.FailureLine": "{0}: {1}",
+  "Queue.Import.Dismiss": "Закрити"
 }

@@ -7,12 +7,6 @@ using VoiceType.Uno.History;
 
 namespace VoiceType.Uno.Mcp;
 
-/// <summary>Reads an audio file to mono float samples at a rate (the app uses the NAudio decoder: WAV everywhere, MP3/M4A/FLAC on Windows).</summary>
-public interface IMcpAudioFileReader
-{
-    float[] ReadMono(string path, int sampleRate);
-}
-
 /// <summary>A recognizer of the speech model the app has selected, for one file; the caller disposes it.</summary>
 public interface IMcpRecognizerSource
 {
@@ -26,23 +20,23 @@ public interface IMcpRecognizerSource
 /// <summary>
 /// "Transcribe this audio file": the offline path History re-recognition uses (<see cref="OfflineTranscriber"/> over a recognizer of the selected
 /// model that is private to the call), plus speaker labels from the installed speaker-detection model when asked. Read-only on the file; nothing is
-/// written to History. The work runs on the thread pool; one file at a time.
+/// written to History (<c>import_audio_files</c> is the variant that saves). The work runs on the thread pool; one file at a time.
 /// </summary>
 public sealed class McpFileTranscriber
 {
     /// <summary>Files larger than this are refused (decoded audio would not fit in memory: 2 GB of PCM is about 3 hours at 16 kHz stereo float).</summary>
-    public const long MaxFileBytes = 2L * 1024 * 1024 * 1024;
+    public const long MaxFileBytes = AudioImportService.MaxFileBytes;
 
     private const double DiarizationBlockSeconds = 5;
 
-    private readonly IMcpAudioFileReader _reader;
+    private readonly IAudioFileReader _reader;
     private readonly IMcpRecognizerSource _recognizers;
     private readonly IDiarizerFactory? _diarizers;
     private readonly Func<HistorySettings> _settings;
     private readonly SemaphoreSlim _one = new(1, 1);
 
     public McpFileTranscriber(
-        IMcpAudioFileReader reader, IMcpRecognizerSource recognizers, IDiarizerFactory? diarizers, Func<HistorySettings> settings)
+        IAudioFileReader reader, IMcpRecognizerSource recognizers, IDiarizerFactory? diarizers, Func<HistorySettings> settings)
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
         _recognizers = recognizers ?? throw new ArgumentNullException(nameof(recognizers));
@@ -113,7 +107,8 @@ public sealed class McpFileTranscriber
         {
             samples = _reader.ReadMono(path, recognizer.SampleRate);
         }
-        catch (Exception ex) when (ex is NotSupportedException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is NotSupportedException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException
+            or System.Runtime.InteropServices.ExternalException)
         {
             throw new McpToolException($"The audio file could not be read: {ex.Message}");
         }

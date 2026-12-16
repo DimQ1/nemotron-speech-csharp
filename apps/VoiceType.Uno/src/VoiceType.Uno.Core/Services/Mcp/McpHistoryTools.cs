@@ -277,7 +277,9 @@ public sealed class McpHistoryTools
         if (string.IsNullOrWhiteSpace(versionId))
         {
             return manifest.Current
-                ?? throw new McpToolException($"Recording {manifest.Id} has no transcript version yet ({manifest.State}).");
+                ?? throw new McpToolException(manifest.Import is not null
+                    ? $"Recording {manifest.Id} was imported from {manifest.Import.FileName} and has no transcript yet: it is waiting for recognition (see import_status)."
+                    : $"Recording {manifest.Id} has no transcript version yet ({manifest.State}).");
         }
         return manifest.FindVersion(versionId.Trim())
             ?? throw new McpToolException(
@@ -389,7 +391,7 @@ public sealed class McpHistoryTools
             languages, manifest.CurrentVersion, versions,
             manifest.Translations.Where(t => t.Status != TranslationStatuses.Failed).Select(t => t.TargetLanguage)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            speakerCount, manifest.HasAudio, current?.Excerpt);
+            speakerCount, manifest.HasAudio, current?.Excerpt, manifest.Import?.FileName);
     }
 
     private static IReadOnlyList<string> MatchedFields(SearchField fields)

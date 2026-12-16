@@ -16,6 +16,16 @@ public enum AudioQuality
     Compact,
 }
 
+/// <summary>How the files of one "Import audio files" are queued for recognition (<see cref="HistorySettings.ImportMode"/>).</summary>
+[JsonConverter(typeof(LenientEnumConverter<AudioImportMode>))]
+public enum AudioImportMode
+{
+    /// <summary>Every file is its own job (its own Queue card), queued as soon as the file is saved; the jobs run one after another.</summary>
+    Sequential = 0,
+    /// <summary>All files of one import are one batch: one Queue card, queued together once every file is saved, paused / cancelled / rescheduled as a whole.</summary>
+    Batch,
+}
+
 /// <summary>The "History" section of <c>settings.json</c>.</summary>
 public sealed class HistorySettings
 {
@@ -44,6 +54,11 @@ public sealed class HistorySettings
 
     /// <summary>Let Gemma write a title for every saved recording (low-priority job; needs the translation model).</summary>
     public bool AutoTitles { get; set; } = true;
+
+    /// <summary>
+    /// Menu > Import audio files (and the MCP <c>import_audio_files</c> tool): one job per file, or one batch for all files of the import.
+    /// </summary>
+    public AudioImportMode ImportMode { get; set; } = AudioImportMode.Sequential;
 
     /// <summary>Speaker detection (<c>Speakers.*</c>, design §11.5).</summary>
     public SpeakerSettings Speakers

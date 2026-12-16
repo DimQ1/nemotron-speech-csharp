@@ -258,5 +258,15 @@
   "History.Retention.Forever": "Forever",
   "History.Retention.OneYear": "1 year",
   "History.Retention.Days.one": "{0} day",
-  "History.Retention.Days.other": "{0} days"
+  "History.Retention.Days.other": "{0} days",
+  "History.Settings.Import": "Import audio files",
+  "History.Settings.ImportDetail": "How the files of one import are queued. Either way they are recognized one after another.",
+  "History.Settings.Import.Sequential": "One by one",
+  "History.Settings.Import.SequentialDetail": "Each file is its own job in the Queue, queued as soon as it is saved, so the first result comes early.",
+  "History.Settings.Import.Batch": "As one batch",
+  "History.Settings.Import.BatchDetail": "All files of an import are one batch card in the Queue, queued together and paused, cancelled or rescheduled as a whole.",
+  "History.Row.Imported": "Imported",
+  "History.Row.ImportedName": "Imported from an audio file",
+  "History.Row.WaitingRecognition": "Waiting for recognition",
+  "History.Row.NotRecognized": "Not recognized"
 }

@@ -127,5 +127,7 @@
   "Main.Capture.StoppedAfterStart": "The audio source stopped right after it started.",
   "Main.Capture.HelperStopped": "The {0} capture helper stopped (exit code {1}).",
   "Main.Capture.ExitCodeUnknown": "unknown",
-  "Main.Capture.HelperMissing": "The audio helper voicetype-audio is missing from VoiceType.app (Contents/MacOS)."
+  "Main.Capture.HelperMissing": "The audio helper voicetype-audio is missing from VoiceType.app (Contents/MacOS).",
+  "Main.Menu.ImportAudio": "Import audio files…",
+  "Main.Menu.ImportAudioHint": "Add files to History and recognize them"
 }

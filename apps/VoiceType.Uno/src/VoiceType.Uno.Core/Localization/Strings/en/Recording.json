@@ -238,5 +238,7 @@
   "Recording.Jobs.TranscriptGone": "Transcript {0} no longer exists.",
   "Recording.Jobs.NoTargetLanguage": "No target language was chosen.",
   "Recording.Jobs.StillRecording": "The recording is still being recorded.",
-  "Recording.Jobs.NoTranscript": "The recording has no transcript."
+  "Recording.Jobs.NoTranscript": "The recording has no transcript.",
+  "Recording.Transcript.Waiting": "Waiting for recognition. The text appears here when the file has been recognized.",
+  "Recording.Transcript.NotRecognized": "This recording has no text yet. Use Re-recognize in the recording menu to recognize it."
 }

@@ -244,5 +244,15 @@
   "History.Retention.Forever": "हमेशा",
   "History.Retention.OneYear": "1 वर्ष",
   "History.Retention.Days.one": "{0} दिन",
-  "History.Retention.Days.other": "{0} दिन"
+  "History.Retention.Days.other": "{0} दिन",
+  "History.Settings.Import": "ऑडियो फ़ाइलें आयात करें",
+  "History.Settings.ImportDetail": "एक आयात की फ़ाइलें कतार में कैसे लगें। दोनों तरह से वे एक के बाद एक पहचानी जाती हैं।",
+  "History.Settings.Import.Sequential": "एक-एक करके",
+  "History.Settings.Import.SequentialDetail": "हर फ़ाइल कतार में अपना अलग कार्य है और सहेजते ही कतार में लग जाती है, इसलिए पहला नतीजा जल्दी आता है।",
+  "History.Settings.Import.Batch": "एक बैच के रूप में",
+  "History.Settings.Import.BatchDetail": "एक आयात की सभी फ़ाइलें कतार में एक बैच कार्ड होती हैं: साथ में कतार में लगती हैं और पूरी तरह रोकी, रद्द या पुनर्निर्धारित की जाती हैं।",
+  "History.Row.Imported": "आयातित",
+  "History.Row.ImportedName": "ऑडियो फ़ाइल से आयात किया गया",
+  "History.Row.WaitingRecognition": "पहचान की प्रतीक्षा में",
+  "History.Row.NotRecognized": "पहचाना नहीं गया"
 }

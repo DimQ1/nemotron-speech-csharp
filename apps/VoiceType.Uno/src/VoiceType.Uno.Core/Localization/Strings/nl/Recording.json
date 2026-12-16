@@ -238,5 +238,7 @@
   "Recording.Jobs.TranscriptGone": "Transcript {0} bestaat niet meer.",
   "Recording.Jobs.NoTargetLanguage": "Er is geen doeltaal gekozen.",
   "Recording.Jobs.StillRecording": "De opname loopt nog.",
-  "Recording.Jobs.NoTranscript": "De opname heeft geen transcript."
+  "Recording.Jobs.NoTranscript": "De opname heeft geen transcript.",
+  "Recording.Transcript.Waiting": "Wacht op herkenning. De tekst verschijnt hier zodra het bestand is herkend.",
+  "Recording.Transcript.NotRecognized": "Deze opname heeft nog geen tekst. Kies 'Opnieuw herkennen' in het opnamemenu om hem te herkennen."
 }

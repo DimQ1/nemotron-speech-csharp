@@ -244,5 +244,15 @@
   "History.Retention.Forever": "Süresiz",
   "History.Retention.OneYear": "1 yıl",
   "History.Retention.Days.one": "{0} gün",
-  "History.Retention.Days.other": "{0} gün"
+  "History.Retention.Days.other": "{0} gün",
+  "History.Settings.Import": "Ses dosyalarını içe aktar",
+  "History.Settings.ImportDetail": "Bir içe aktarmanın dosyalarının kuyruğa nasıl alınacağı. İki durumda da sırayla, birbiri ardına tanınırlar.",
+  "History.Settings.Import.Sequential": "Tek tek",
+  "History.Settings.Import.SequentialDetail": "Her dosya kuyrukta ayrı bir iştir ve kaydedilir kaydedilmez kuyruğa alınır; ilk sonuç erken gelir.",
+  "History.Settings.Import.Batch": "Tek toplu iş olarak",
+  "History.Settings.Import.BatchDetail": "Bir içe aktarmanın tüm dosyaları kuyrukta tek bir toplu iş kartıdır: birlikte kuyruğa alınır, birlikte duraklatılır, iptal edilir veya ertelenir.",
+  "History.Row.Imported": "İçe aktarıldı",
+  "History.Row.ImportedName": "Bir ses dosyasından içe aktarıldı",
+  "History.Row.WaitingRecognition": "Tanıma bekliyor",
+  "History.Row.NotRecognized": "Tanınmadı"
 }

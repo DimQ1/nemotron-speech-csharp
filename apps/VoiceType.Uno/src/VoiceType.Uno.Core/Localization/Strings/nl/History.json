@@ -258,5 +258,15 @@
   "History.Retention.Forever": "Altijd",
   "History.Retention.OneYear": "1 jaar",
   "History.Retention.Days.one": "{0} dag",
-  "History.Retention.Days.other": "{0} dagen"
+  "History.Retention.Days.other": "{0} dagen",
+  "History.Settings.Import": "Audiobestanden importeren",
+  "History.Settings.ImportDetail": "Hoe de bestanden van één import in de wachtrij komen. In beide gevallen worden ze na elkaar herkend.",
+  "History.Settings.Import.Sequential": "Een voor een",
+  "History.Settings.Import.SequentialDetail": "Elk bestand is een eigen taak in de wachtrij en komt erin zodra het is opgeslagen, zodat het eerste resultaat snel komt.",
+  "History.Settings.Import.Batch": "Als één batch",
+  "History.Settings.Import.BatchDetail": "Alle bestanden van een import zijn één batchkaart in de wachtrij: samen in de wachtrij gezet en als geheel gepauzeerd, geannuleerd of verplaatst.",
+  "History.Row.Imported": "Geïmporteerd",
+  "History.Row.ImportedName": "Geïmporteerd uit een audiobestand",
+  "History.Row.WaitingRecognition": "Wacht op herkenning",
+  "History.Row.NotRecognized": "Niet herkend"
 }

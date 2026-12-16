@@ -127,5 +127,7 @@
   "Main.Capture.StoppedAfterStart": "La fuente de audio se detuvo justo después de iniciarse.",
   "Main.Capture.HelperStopped": "El asistente de captura {0} se detuvo (código de salida {1}).",
   "Main.Capture.ExitCodeUnknown": "desconocido",
-  "Main.Capture.HelperMissing": "Falta el asistente de audio voicetype-audio en VoiceType.app (Contents/MacOS)."
+  "Main.Capture.HelperMissing": "Falta el asistente de audio voicetype-audio en VoiceType.app (Contents/MacOS).",
+  "Main.Menu.ImportAudio": "Importar archivos de audio…",
+  "Main.Menu.ImportAudioHint": "Añadir archivos al historial y reconocerlos"
 }

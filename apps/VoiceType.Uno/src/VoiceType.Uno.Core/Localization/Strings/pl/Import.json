@@ -1,0 +1,12 @@
+{
+  "Import.Error.NoFiles": "Nie wybrano żadnych plików.",
+  "Import.Error.QueueReadOnly": "Kolejka zadań została zapisana przez nowszą wersję VoiceType (schemat {0}) i tutaj jest tylko do odczytu, więc nic nie można zaimportować.",
+  "Import.Error.NoModel": "Nie zainstalowano żadnego modelu rozpoznawania mowy. Najpierw pobierz jeden w sekcji Modele, a potem zaimportuj pliki.",
+  "Import.Error.TooBig": "Plik jest zbyt duży, aby zdekodować go w pamięci.",
+  "Import.Error.Unreadable": "Nie udało się odczytać dźwięku: {0}",
+  "Import.Error.NotFound": "Nie znaleziono pliku {0}.",
+  "Import.Error.Empty": "Plik jest pusty.",
+  "Import.Error.TooLarge": "Plik jest zbyt duży ({0} MB; limit to {1} MB).",
+  "Import.Error.NoAudio": "Plik nie zawiera dźwięku.",
+  "Import.Error.OggNotOpus": "Ten plik Ogg nie jest w formacie Ogg Opus (Ogg Vorbis nie może być tu odczytany). Przekonwertuj go na WAV, FLAC lub MP3."
+}
