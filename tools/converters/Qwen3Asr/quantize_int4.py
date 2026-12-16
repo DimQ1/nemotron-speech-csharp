@@ -29,6 +29,7 @@ import os
 import shutil
 from pathlib import Path
 
+import numpy as np
 import onnx
 from onnxruntime.quantization.matmul_nbits_quantizer import (
     MatMulNBitsQuantizer,
@@ -194,7 +195,16 @@ def copy_support_files(input_dir: Path, output_dir: Path) -> None:
     shutil.copy2(encoder_data_source, Path(f"{encoder_target}.data"))
 
 
-def write_config(input_dir: Path, output_dir: Path, block_size: int, accuracy_level: int) -> None:
+def write_config(
+    input_dir: Path,
+    output_dir: Path,
+    block_size: int,
+    init_accuracy_level: int,
+    step_accuracy_level: int,
+    profile: str,
+    encoder_storage: str,
+    embedding_dtype: str,
+) -> None:
     config_path = input_dir / "config.json"
     if not config_path.exists():
         return
@@ -203,12 +213,35 @@ def write_config(input_dir: Path, output_dir: Path, block_size: int, accuracy_le
     quantization = config.get("quantization", {})
     if not isinstance(quantization, dict):
         quantization = {}
-    tag = f"int4_rtn_block{block_size}_al{accuracy_level}"
-    quantization["decoder_init"] = tag
-    quantization["decoder_step"] = tag
+    quantization["decoder_init"] = f"int4_rtn_block{block_size}_al{init_accuracy_level}"
+    quantization["decoder_step"] = f"int4_rtn_block{block_size}_al{step_accuracy_level}"
     config["quantization"] = quantization
-    config["int4_encoder_storage"] = "fp32"
+    config["int4_encoder_storage"] = encoder_storage
+    config["inference_profile"] = profile
+    config["decoder_init_logits"] = "last_position"
+    config["embed_tokens_dtype"] = embedding_dtype
     (output_dir / "config.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+
+
+def convert_embeddings(input_dir: Path, output_dir: Path, dtype: str) -> None:
+    source = input_dir / "embed_tokens.bin"
+    if not source.exists():
+        return
+
+    if dtype == "float32":
+        return
+
+    target = output_dir / source.name
+    if target.exists():
+        target.unlink()
+    values = np.memmap(source, mode="r", dtype=np.float32)
+    values.astype(np.float16).tofile(target)
+
+    config_path = output_dir / "config.json"
+    if config_path.exists():
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        config["embed_tokens_dtype"] = "float16"
+        config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
 def validate_input(input_dir: Path) -> None:
@@ -222,7 +255,50 @@ def main() -> None:
     parser.add_argument("--input", required=True, type=Path, help="FP32 Qwen3 ONNX export directory")
     parser.add_argument("--output", required=True, type=Path, help="Output INT4 package directory")
     parser.add_argument("--block-size", type=int, default=64, choices=(32, 64, 128))
-    parser.add_argument("--accuracy-level", type=int, default=4, choices=(0, 1, 2, 3, 4))
+    parser.add_argument(
+        "--accuracy-level",
+        type=int,
+        choices=(0, 1, 2, 3, 4),
+        help="Legacy override applied to both decoder graphs.",
+    )
+    parser.add_argument(
+        "--init-accuracy-level",
+        type=int,
+        default=0,
+        choices=(0, 1, 2, 3, 4),
+        help="Accuracy level for the wide decoder_init graph (default: 0).",
+    )
+    parser.add_argument(
+        "--step-accuracy-level",
+        type=int,
+        default=4,
+        choices=(0, 1, 2, 3, 4),
+        help="Accuracy level for the one-token decoder_step graph (default: 4).",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=("cpu", "webgpu"),
+        default="cpu",
+        help="Records the target runtime profile in config.json.",
+    )
+    parser.add_argument(
+        "--quantize-encoder",
+        action="store_true",
+        help="Quantize MatMul weights in the CPU encoder as MatMulNBits INT4.",
+    )
+    parser.add_argument(
+        "--encoder-accuracy-level",
+        type=int,
+        default=4,
+        choices=(0, 1, 2, 3, 4),
+        help="Accuracy level for the optional INT4 encoder (default: 4).",
+    )
+    parser.add_argument(
+        "--embedding-dtype",
+        choices=("float32", "float16"),
+        default="float32",
+        help="Embedding storage dtype (memory-mapped in the C# runtime).",
+    )
     args = parser.parse_args()
 
     input_dir = args.input.resolve()
@@ -231,24 +307,48 @@ def main() -> None:
     if input_dir == output_dir:
         raise ValueError("Use a separate output directory; the FP32 source must be preserved.")
 
+    init_accuracy_level = args.accuracy_level if args.accuracy_level is not None else args.init_accuracy_level
+    step_accuracy_level = args.accuracy_level if args.accuracy_level is not None else args.step_accuracy_level
+
     print(f"Input : {input_dir}")
     print(f"Output: {output_dir}")
     copy_support_files(input_dir, output_dir)
+    if args.quantize_encoder:
+        encoder_target = output_dir / "encoder.int4.onnx"
+        encoder_target.unlink(missing_ok=True)
+        Path(f"{encoder_target}.data").unlink(missing_ok=True)
+        quantize_decoder(
+            input_dir / "encoder.onnx",
+            encoder_target,
+            args.block_size,
+            args.encoder_accuracy_level,
+        )
     quantize_decoder(
         input_dir / "decoder_init.onnx",
         output_dir / "decoder_init.int4.onnx",
         args.block_size,
-        args.accuracy_level,
+        init_accuracy_level,
     )
     quantize_decoder(
         input_dir / "decoder_step.onnx",
         output_dir / "decoder_step.int4.onnx",
         args.block_size,
-        args.accuracy_level,
+        step_accuracy_level,
     )
     share_decoder_weights(output_dir)
-    write_config(input_dir, output_dir, args.block_size, args.accuracy_level)
-    print("Done: decoder graphs are INT4; encoder.int4.onnx is an FP32 CPU encoder.")
+    convert_embeddings(input_dir, output_dir, args.embedding_dtype)
+    write_config(
+        input_dir,
+        output_dir,
+        args.block_size,
+        init_accuracy_level,
+        step_accuracy_level,
+        args.profile,
+        "int4" if args.quantize_encoder else "fp32",
+        args.embedding_dtype,
+    )
+    encoder_label = "INT4" if args.quantize_encoder else "FP32"
+    print(f"Done: decoder graphs are INT4; encoder.int4.onnx is a {encoder_label} CPU encoder.")
 
 
 if __name__ == "__main__":

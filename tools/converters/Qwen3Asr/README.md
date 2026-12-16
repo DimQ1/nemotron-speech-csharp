@@ -3,7 +3,8 @@
 This converter packages an existing FP32 Qwen3-ASR ONNX export for the C#
 SpeechLib provider. It applies ONNX Runtime `MatMulNBits` RTN quantization to
 `decoder_init.onnx` and `decoder_step.onnx` and shares their external weights
-as `decoder_weights.int4.data`.
+as `decoder_weights.int4.data`. `build_optimized.py` is the end-to-end entry
+point when starting from original Qwen3 weights.
 
 The encoder is deliberately copied as `encoder.int4.onnx` without weight
 quantization. It is an FP32 encoder in the shipped CPU package because the
@@ -20,7 +21,9 @@ python tools/converters/Qwen3Asr/quantize_int4.py `
   --input output/qwen3-asr-1.7b `
   --output output/qwen3-asr-1.7b-int4 `
   --block-size 64 `
-  --accuracy-level 4
+  --init-accuracy-level 0 `
+  --step-accuracy-level 4 `
+  --profile cpu
 ```
 
 The output retains tokenizer/configuration files and contains:
@@ -28,7 +31,52 @@ The output retains tokenizer/configuration files and contains:
 - `encoder.int4.onnx` (FP32 storage, compatibility name)
 - `decoder_init.int4.onnx` and `decoder_step.int4.onnx` (`MatMulNBits` INT4)
 - `decoder_weights.int4.data` (shared decoder weights)
-- `embed_tokens.bin` and tokenizer files
+- `embed_tokens.bin` (FP32 for quality profiles, FP16 for compact, memory-mapped
+  by the C# provider) and tokenizer files
+
+`build_optimized.py` applies the verified fusion-before-quantization recipe,
+pruned last-position logits, host-side prompt embeddings, per-graph accuracy
+levels, shared decoder weights and FP16 embeddings. It creates two packages:
+
+```powershell
+python tools/converters/Qwen3Asr/build_optimized.py `
+  --model Qwen/Qwen3-ASR-1.7B `
+  --exporter-repo work/qwen3-asr-onnx `
+  --workspace build/qwen3-asr-1.7b
+```
+
+The `cpu-int4` profile keeps the encoder at FP32 on CPU and both decoders at
+INT4. `cpu-int4-compact` additionally quantizes the encoder to MatMulNBits
+INT4; it is an experimental package that must pass the WER gate before
+becoming a default. The `webgpu-int4` profile uses a native-FP16 streaming
+encoder on WebGPU and keeps `decoder_init`/`decoder_step` on CPU INT4. Quality profiles keep the embedding
+table in FP32; memory mapping avoids a managed RAM penalty. The split is
+intentional: Qwen3's autoregressive decoder crashes or loses output when all
+graphs run on the WebGPU EP, while its encoder is the compute-bound component.
+
+The original-weight exporter must support:
+
+- host-side `input_embeds` for `decoder_init`;
+- last-position-only `logits`;
+- native FP16 encoder export.
+
+## Local validation (Qwen3-ASR 1.7B)
+
+The 2026-11-19 build from original `Qwen/Qwen3-ASR-1.7B` weights produced:
+
+| Profile | Package | EN WER / RTF | RU WER / RTF |
+|---|---:|---:|---:|
+| CPU quality | 4.46 GB | 9.74% / 0.545 | 10.53% / 0.798 |
+| CPU compact | 1.73 GB | 9.28% / 0.595 | 10.29% / 0.918 |
+| WebGPU encoder + CPU decoder | 3.29 GB | 9.74% / 0.506 | 9.57% / 0.759 |
+
+These are 50-file Common Voice 17 runs per language on the maintainer's
+machine, with identical normalization and the production streaming path.
+The compact profile's encoder is MatMulNBits INT4 and its embedding table is
+FP16. It passes the 50-file quality gate, but remains experimental until the
+full 250-file run is complete. The WebGPU profile uses a native-FP16 encoder,
+FP32 mapped embeddings and CPU INT4 decoders; this avoids the native crash
+observed when all Qwen3 graphs used WebGPU.
 
 Requires `onnx` and `onnxruntime` with `MatMulNBitsQuantizer` support. The
 converter does not download the original Hugging Face checkpoint or export

@@ -1,6 +1,5 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
-using System.Runtime.InteropServices;
 
 namespace SpeechLib.Qwen3;
 
@@ -11,7 +10,7 @@ namespace SpeechLib.Qwen3;
 ///   - encoder.int4.onnx          (mel -> audio_features [1, N, 2048])
 ///   - decoder_init.int4.onnx     (prefill: input_ids + audio_features -> logits + KV cache)
 ///   - decoder_step.int4.onnx     (autoregressive step: input_embeds + KV cache)
-///   - embed_tokens.bin           (token embedding matrix [151936, 2048], float16)
+///   - embed_tokens.bin           (token embedding matrix [151936, 2048], float16 or float32)
 ///   - vocab.json + tokenizer.json (byte-level BPE tokenizer)
 ///
 /// Pipeline (ported from qwen3-asr-onnx/src/inference.py):
@@ -44,8 +43,8 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
     private readonly InferenceSession _decoderStep;
     private readonly Qwen3BpeTokenizer _tokenizer;
 
-    // Token embedding matrix kept in managed memory for per-token lookup.
-    private readonly Half[] _embedTokens; // [VocabSize, AudioHidden] float16, as stored on disk
+    private readonly Qwen3EmbeddingTable _embedTokens;
+    private readonly bool _decoderInitUsesEmbeddings;
 
     // Reused across decode steps: the last logits row is the only part of the
     // [1, seq, 151936] decoder output that is ever read.
@@ -121,12 +120,13 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
         // The same applies to the streaming encoder: full cores measured ~2.4%
         // faster end to end, while the step decoder keeps half (5/10/20 threads
         // measured 0.608/0.597/0.601 RTF).
+        var (encoderProvider, decoderProvider) = Qwen3ExecutionProviders.Resolve(executionProvider);
         var encoderOptions = CreateSessionOptions(
-            executionProvider,
+            encoderProvider,
             encoderIntraOpThreads > 0 ? encoderIntraOpThreads : Environment.ProcessorCount);
-        var decoderOptions = CreateSessionOptions(executionProvider, intraOpThreads);
+        var decoderOptions = CreateSessionOptions(decoderProvider, intraOpThreads);
         var decoderInitOptions = CreateSessionOptions(
-            executionProvider,
+            decoderProvider,
             decoderInitIntraOpThreads > 0 ? decoderInitIntraOpThreads : Environment.ProcessorCount);
         _blockStreaming = !string.IsNullOrWhiteSpace(streamingEncoderPath);
         _blockSamples = _blockStreaming
@@ -141,9 +141,13 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
         _encoder = new InferenceSession(encoderPath, encoderOptions);
         _decoderInit = new InferenceSession(Path.Combine(dir, "decoder_init.int4.onnx"), decoderInitOptions);
         _decoderStep = new InferenceSession(Path.Combine(dir, "decoder_step.int4.onnx"), decoderOptions);
+        _decoderInitUsesEmbeddings = _decoderInit.InputMetadata.ContainsKey("input_embeds");
 
         _tokenizer = Qwen3BpeTokenizer.Load(dir);
-        _embedTokens = LoadEmbedTokens(Path.Combine(dir, "embed_tokens.bin"));
+        _embedTokens = Qwen3EmbeddingTable.Open(
+            Path.Combine(dir, "embed_tokens.bin"),
+            VocabSize,
+            AudioHidden);
         _chunkSamples = SecondsToSamples(chunkSeconds, nameof(chunkSeconds));
         _initialWindowSamples = _chunkSamples * 2;
         var effectiveWindowSeconds = windowSeconds > 0
@@ -496,16 +500,33 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
         long[] promptIds, float[] audioFeatures, int audioTokens, int audioOffset)
     {
         int seq = promptIds.Length;
-        var idTensor = new DenseTensor<long>(promptIds, new[] { 1, seq });
         var posTensor = new DenseTensor<long>(new[] { 1, seq });
         for (int i = 0; i < seq; i++) posTensor[0, i] = i;
 
         var audioTensor = new DenseTensor<float>(audioFeatures, new[] { 1, audioTokens, AudioHidden });
         var offsetTensor = new DenseTensor<long>(new[] { (long)audioOffset }, new[] { 1 });
 
+        NamedOnnxValue promptInput;
+        if (_decoderInitUsesEmbeddings)
+        {
+            var embeddings = new float[seq * AudioHidden];
+            for (int i = 0; i < seq; i++)
+                _embedTokens.CopyRow((int)promptIds[i], embeddings.AsSpan(i * AudioHidden, AudioHidden));
+
+            promptInput = NamedOnnxValue.CreateFromTensor(
+                "input_embeds",
+                new DenseTensor<float>(embeddings, new[] { 1, seq, AudioHidden }));
+        }
+        else
+        {
+            promptInput = NamedOnnxValue.CreateFromTensor(
+                "input_ids",
+                new DenseTensor<long>(promptIds, new[] { 1, seq }));
+        }
+
         var inputs = new List<NamedOnnxValue>
         {
-            NamedOnnxValue.CreateFromTensor("input_ids", idTensor),
+            promptInput,
             NamedOnnxValue.CreateFromTensor("position_ids", posTensor),
             NamedOnnxValue.CreateFromTensor("audio_features", audioTensor),
             NamedOnnxValue.CreateFromTensor("audio_offset", offsetTensor),
@@ -545,7 +566,10 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
         // decoder_init tensor is [1, prompt_len, 151936], so copying it whole moved
         // tens of MB per decode for nothing. Read that one row out of the ORT buffer.
         var logits = results[0].AsTensor<float>();
-        int rowOffset = (logitsSequenceLength - 1) * VocabSize;
+        int outputSequenceLength = logits.Dimensions.Length >= 2
+            ? (int)logits.Dimensions[1]
+            : logitsSequenceLength;
+        int rowOffset = (Math.Max(1, outputSequenceLength) - 1) * VocabSize;
         if (logits is DenseTensor<float> dense)
             dense.Buffer.Span.Slice(rowOffset, VocabSize).CopyTo(_logitsRow);
         else
@@ -569,16 +593,14 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
         return best;
     }
 
-    /// <summary>Looks up one token embedding row, widening the stored fp16 row to fp32.</summary>
+    /// <summary>Looks up one token embedding row as float32.</summary>
     private float[] EmbedToken(int token)
     {
         if ((uint)token >= VocabSize)
             throw new InvalidDataException($"Qwen3 token id is outside the vocabulary: {token}");
 
         var row = new float[AudioHidden];
-        var source = _embedTokens.AsSpan(token * AudioHidden, AudioHidden);
-        for (int i = 0; i < row.Length; i++)
-            row[i] = (float)source[i];
+        _embedTokens.CopyRow(token, row);
         return row;
     }
 
@@ -618,34 +640,6 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
     // Setup                                                               //
     // ------------------------------------------------------------------ //
 
-    /// <summary>
-    /// Reads the fp16 token embedding matrix as stored on disk.
-    /// </summary>
-    /// <remarks>
-    /// The table stays in fp16 (594 MB) and each lookup widens the one row it needs
-    /// (2048 values, microseconds). Widening the whole matrix up front cost 637 ms of
-    /// startup, peaked at 1.78 GB of allocations and left 1.19 GB resident for the
-    /// lifetime of the recognizer, for a lookup that only ever reads ~9 rows per decode.
-    /// </remarks>
-    private static Half[] LoadEmbedTokens(string path)
-    {
-        const int expectedValues = VocabSize * AudioHidden;
-        long length = new FileInfo(path).Length;
-        if (length != (long)expectedValues * sizeof(ushort))
-        {
-            throw new InvalidDataException(
-                $"Embedding table has {length} bytes, expected {expectedValues * sizeof(ushort)} " +
-                $"({VocabSize} x {AudioHidden} float16).");
-        }
-
-        // Read straight into the Half[]: going through File.ReadAllBytes added a
-        // second 594 MB buffer that served no purpose.
-        var halves = new Half[expectedValues];
-        using var stream = File.OpenRead(path);
-        stream.ReadExactly(MemoryMarshal.AsBytes(halves.AsSpan()));
-        return halves;
-    }
-
     private static SessionOptions CreateSessionOptions(string executionProvider, int intraOpThreads = 0)
     {
         int threads = intraOpThreads > 0
@@ -678,5 +672,17 @@ public sealed class Qwen3AsrRecognizer : IStreamingSpeechRecognizer, ILanguageCo
         _encoder.Dispose();
         _decoderInit.Dispose();
         _decoderStep.Dispose();
+        _embedTokens.Dispose();
+    }
+}
+
+internal static class Qwen3ExecutionProviders
+{
+    internal static (string Encoder, string Decoder) Resolve(string? requested)
+    {
+        var value = string.IsNullOrWhiteSpace(requested) ? "cpu" : requested;
+        return WebGpuRequest.IsWebGpuRequest(value)
+            ? (value, "cpu")
+            : (value, value);
     }
 }

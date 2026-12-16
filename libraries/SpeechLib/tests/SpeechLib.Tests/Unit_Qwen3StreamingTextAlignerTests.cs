@@ -49,6 +49,86 @@ public sealed class Unit_Qwen3StreamingTextAlignerTests
     }
 
     [Fact]
+    public void Push_SlidingOverlapWithOneRevisedWord_ShouldNotCommitRepeatedText()
+    {
+        var aligner = new Qwen3StreamingTextAligner();
+
+        Assert.Null(aligner.Push("начало старого окна выглядит так будто бы модель слишком перегружена сейчас"));
+        Assert.Equal("начало старого окна", aligner.Push(
+            "выглядит так будто бы модель слишком перегружена сейчас"));
+        Assert.Null(aligner.Push(
+            "выглядит так будто бы модель немного перегружена сейчас"));
+        var tail = aligner.Flush();
+        Assert.NotNull(tail);
+        Assert.Equal(" выглядит так будто бы модель немного перегружена сейчас", tail.ToLowerInvariant());
+    }
+
+    [Fact]
+    public void Push_SlidingWindowThatReplaysCommittedText_ShouldSuppressTheLoop()
+    {
+        var aligner = new Qwen3StreamingTextAligner();
+
+        Assert.Null(aligner.Push("prefix one two three four five six seven eight"));
+        Assert.Equal("prefix", aligner.Push("one two three four five six seven eight extra"));
+        Assert.Equal(
+            " one two three four five six seven",
+            aligner.Push("totally unrelated current window words now"));
+        Assert.Equal(
+            " totally unrelated current window",
+            aligner.Push("one two three four five six seven eight extra"));
+
+        Assert.Null(aligner.Push("fresh unrelated trailing audio in this window"));
+    }
+
+    [Fact]
+    public void Push_SlidingWindowThatReplaysRevisedCommittedText_ShouldSuppressTheLoop()
+    {
+        var aligner = new Qwen3StreamingTextAligner();
+
+        Assert.Null(aligner.Push("prefix one two three four five six seven eight nine ten extra"));
+        Assert.Equal("prefix", aligner.Push("one two three four five six seven eight nine ten extra"));
+        Assert.Equal(
+            " one two three four five six seven eight nine",
+            aligner.Push("x y z q r t"));
+        Assert.Equal(" x y z q", aligner.Push(
+            "one two three four five changed seven eight nine ten extra"));
+
+        Assert.Null(aligner.Push("fresh unrelated trailing audio is currently in this window"));
+    }
+
+    [Fact]
+    public void Flush_AfterOneWordRevisionInRepeatedPhrase_ShouldSuppressCommittedPrefix()
+    {
+        var aligner = new Qwen3StreamingTextAligner();
+
+        aligner.Push("start lead words here now");
+        aligner.Push("выглядит так как будто бы модель немного перегружена и ждать слишком долго для того чтобы");
+        aligner.Push("fresh totally unrelated content here now today");
+        aligner.Push("выглядит так как будто бы модель немного перегружена и ожидает слишком долго для того чтобы");
+        Assert.Null(aligner.Push("completely new tail audio from a different sentence"));
+
+        var tail = aligner.Flush();
+        Assert.NotNull(tail);
+        Assert.Equal(
+            " completely new tail audio from a different sentence",
+            tail.ToLowerInvariant());
+    }
+
+    [Fact]
+    public void Flush_RevisedRussianPhraseAlreadyCommitted_ShouldKeepOnlyNewSuffix()
+    {
+        var aligner = new Qwen3StreamingTextAligner();
+
+        aligner.Push("start lead words here now");
+        aligner.Push("выглядит так как будто бы модель немного перегружена и ждать слишком долго для того чтобы");
+        aligner.Push("fresh totally unrelated content here now today");
+        aligner.Push("модель немного перегружена и ожидает слишком долго для того чтобы");
+        var tail = aligner.Flush();
+        Assert.NotNull(tail);
+        Assert.Equal(" того чтобы", tail);
+    }
+
+    [Fact]
     public void Push_GrowingWindowCommitsStablePrefixWithoutDuplicatingIt()
     {
         var aligner = new Qwen3StreamingTextAligner();

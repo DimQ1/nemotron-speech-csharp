@@ -8,9 +8,11 @@ namespace SpeechLib.Qwen3;
 internal sealed class Qwen3StreamingTextAligner
 {
     private const int FallbackHoldWords = 2;
+    private const int MinRepeatedWords = 4;
     private readonly bool _emitFirstBlock;
     private string[]? _pendingWords;
     private string[]? _growingSnapshot;
+    private readonly List<string> _committedWords = [];
     private int _committedGrowingWords;
     private bool _hasShiftedWindow;
     private bool _emittedText;
@@ -95,6 +97,7 @@ internal sealed class Qwen3StreamingTextAligner
         _committedGrowingWords = 0;
         _hasShiftedWindow = false;
         _emittedText = false;
+        _committedWords.Clear();
     }
 
     private string? PushGrowing(string[] currentWords)
@@ -145,12 +148,68 @@ internal sealed class Qwen3StreamingTextAligner
         if (count <= start)
             return null;
 
-        var text = string.Join(" ", words.Skip(start).Take(count - start));
+        var deltaWords = words.Skip(start).Take(count - start).ToList();
+        if (_hasShiftedWindow)
+        {
+            bool trace = string.Equals(
+                Environment.GetEnvironmentVariable("SPEECHLIB_QWEN_ALIGN_TRACE"),
+                "1",
+                StringComparison.Ordinal);
+            if (trace)
+            {
+                Console.WriteLine(
+                    $"[qwen-align] candidate={string.Join(" ", deltaWords)}; committed-tail={string.Join(" ", _committedWords.TakeLast(24))}");
+            }
+
+            int repeated;
+            while (deltaWords.Count >= MinRepeatedWords &&
+                   (repeated = FindRepeatedCommittedPrefix(deltaWords)) > 0)
+            {
+                if (trace)
+                    Console.WriteLine($"[qwen-align] suppressed={repeated}");
+                deltaWords.RemoveRange(0, repeated);
+            }
+        }
+
+        if (deltaWords.Count == 0)
+            return null;
+
+        _committedWords.AddRange(deltaWords);
+        var text = string.Join(" ", deltaWords);
         if (_emittedText)
             text = " " + text;
 
         _emittedText = true;
         return text;
+    }
+
+    private int FindRepeatedCommittedPrefix(IReadOnlyList<string> words)
+    {
+        int max = Math.Min(words.Count, _committedWords.Count);
+        if (max < MinRepeatedWords)
+            return 0;
+
+        int historyStart = Math.Max(0, _committedWords.Count - 96);
+        for (int length = max; length >= MinRepeatedWords; length--)
+        {
+            for (int position = historyStart; position + length <= _committedWords.Count; position++)
+            {
+                int mismatches = 0;
+                int allowed = length >= 8 ? Math.Max(1, length / 8) : 0;
+                for (int i = 0; i < length; i++)
+                {
+                    if (WordsEqual(words[i], _committedWords[position + i]))
+                        continue;
+                    if (++mismatches > allowed)
+                        break;
+                }
+
+                if (mismatches <= allowed)
+                    return length;
+            }
+        }
+
+        return 0;
     }
 
     private static int FindCommonPrefix(IReadOnlyList<string> left, IReadOnlyList<string> right)
@@ -182,6 +241,27 @@ internal sealed class Qwen3StreamingTextAligner
             }
 
             if (matches)
+                return length;
+        }
+
+        // Adjacent 16-second hypotheses overlap heavily, but the LLM decoder
+        // can revise a word at the boundary. An exact suffix/prefix check then
+        // fails and the fallback commits nearly the whole previous window again,
+        // which visibly loops the same sentence. Accept a small word-error
+        // budget only for long overlaps; short matches stay exact.
+        for (int length = max; length >= 6; length--)
+        {
+            int mismatches = 0;
+            int allowed = Math.Max(1, length / 8);
+            int previousStart = previous.Count - length;
+            for (int i = 0; i < length; i++)
+            {
+                if (!WordsEqual(previous[previousStart + i], current[i]) &&
+                    ++mismatches > allowed)
+                    break;
+            }
+
+            if (mismatches <= allowed)
                 return length;
         }
 
