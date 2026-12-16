@@ -24,6 +24,12 @@ internal static class HistoryServices
     /// <summary>Created on first use on the UI thread (its commit timer needs the dispatcher).</summary>
     public static HistoryDeletes Deletes => s_deletes ??= new HistoryDeletes(DispatcherQueue.GetForCurrentThread());
 
+    /// <summary>
+    /// The pending-delete coordinator if a page or the MCP server has already created it, else null. Safe from any thread (unlike
+    /// <see cref="Deletes"/>, which must be first touched on the UI thread: its commit timer binds to that thread's dispatcher).
+    /// </summary>
+    public static HistoryDeletes? DeletesIfCreated => Volatile.Read(ref s_deletes);
+
     /// <summary>Current history settings (live instance; mutate only through <see cref="SettingsStore"/>).</summary>
     public static HistorySettings HistorySettings => Settings.Current.History;
 
