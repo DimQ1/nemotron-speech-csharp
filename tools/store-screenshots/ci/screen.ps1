@@ -108,7 +108,8 @@ function Show-Background([string]$color = '#1F2733') {
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 `$f = New-Object System.Windows.Forms.Form
 `$f.FormBorderStyle = 'None'; `$f.ShowInTaskbar = `$false; `$f.StartPosition = 'Manual'
-`$f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+# Two lines short of the screen: a window that covers all of it counts as "full screen", and Windows silences notifications then.
+`$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; `$b.Height -= 2; `$f.Bounds = `$b
 `$f.BackColor = [System.Drawing.ColorTranslator]::FromHtml('$color')
 [System.Windows.Forms.Application]::Run(`$f)
 "@
