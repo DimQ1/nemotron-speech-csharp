@@ -217,6 +217,10 @@ def judge(key, label):
     text, heard = transcript(id)
     (out / f"{label}.txt").write_text(text + "\n\n" + json.dumps([recording, speakers], indent=1, ensure_ascii=False), encoding="utf-8")
     print(text, flush=True)
+    talk = script[-1]["end"]
+    last = max((p for p in re.findall(r"^\[(\d+):(\d+):(\d+)\]", text, re.M)), default=("0", "0", "0"))
+    last = int(last[0]) * 3600 + int(last[1]) * 60 + int(last[2])
+    check(f"{label}: the times are right", abs(last - script[-1]["start"]) <= 3, f"the last reply at {last} s, said at {script[-1]['start']:.0f} s of {talk:.0f} s")
     errors, pairs = compare(reference, heard)
     check(f"{label}: words", errors <= 0.08 * len(reference), f"{errors} errors in {len(reference)} words")
     first = len(words(script[0]["text"]))
@@ -245,6 +249,8 @@ def follow(call, label):
 def main():
     check("model loaded", wait("the model", lambda: mcp_json("recording_status").get("modelReady"), 90, 1))
     time.sleep(3)
+    subprocess.run(["xdotool", "mousemove", "322", "492", "click", "1"], check=False)  # "Not now" of the Uno developer window (Debug only)
+    time.sleep(1)
     picture("start")
 
     call = Call("zoom", "kickoff")
