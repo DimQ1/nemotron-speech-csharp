@@ -7,7 +7,7 @@ Texts: v2.3.0/texts.json (one block per language: short, meet, who, model, featu
 make-listing-v2.0.0.py. Screenshots: v2.3.0/screenshots/<lang>/ (new behaviour, tools/store-screenshots) and the ones of
 v2.0.0/screenshots/<lang>/ that are still true; a language without its own set gets the English one. The script writes the upload
 folder (one CSV + screenshots/): Partner Center > Import listings > Import folder. Its name is the start of every screenshot path.
-Afterwards the pictures of some languages are in another order: fix-screenshot-order.py writes the CSV that puts them right.
+Afterwards the pictures of some languages are in another order: order-screenshots.py puts them right.
 """
 import csv
 import importlib.util
