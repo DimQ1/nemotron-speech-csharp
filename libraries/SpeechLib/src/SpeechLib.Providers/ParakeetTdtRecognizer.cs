@@ -115,6 +115,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private int _steppedSamples;    // _audio.Count when the last step ran
     private readonly int _melDim;          // feature channels the preprocessor produces / the encoder takes
     private readonly int _encoderDim;      // encoder output channels
+    private readonly bool _batchedJoint;   // the joint takes more than one frame per run
     private readonly int _frameSamples;    // audio samples per encoder output frame (decoder time step)
     private readonly int _alignSamples;    // grid (absolute samples) encoder windows start on; a multiple of _frameSamples
     private readonly int _chunkSamples;
@@ -124,6 +125,9 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private readonly int _silenceSamples;
     private readonly int _stopEouSamples;
     private readonly bool _previewEnabled;
+    private readonly ParakeetEncoderCache? _encoderCache;   // activations of the left context (null: the graph re-encodes every window)
+    private readonly LogMelStream? _logMel;                 // features of the window, frame by frame (null: computed anew for every window)
+    private double _melSeconds, _encoderSeconds;   // parts of the last step (trace)
     private double _lastStepSeconds;    // compute time of the last encoder step (adaptive step rate)
 
     // ── Decoder state ───────────────────────────────────────────────────
@@ -245,20 +249,36 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
 
         var options = CreateSessionOptions(executionProvider);
         _preprocessor = new InferenceSession(Path.Combine(dir, "nemo128.onnx"), options);
+        var configPath = Path.Combine(dir, "config.json");
+        int cachedLeftFrames = LoadConfigInt(configPath, "cached_left_frames", 0);
+        if (cachedLeftFrames > 0)
+        {
+            // The window of such an encoder grows from step to step: the arena would keep a set of blocks for every length it has seen
+            // (757 instead of 352 MB measured for Parakeet Ultra INT4), and a memory plan per shape is never used again.
+            options.EnableCpuMemArena = false;
+            options.EnableMemoryPattern = false;
+            options.LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR;   // a warning per optional cache input otherwise
+        }
+
         _encoder = new InferenceSession(Path.Combine(dir, "encoder-model.onnx"), options);
+        options.EnableCpuMemArena = true;
+        options.EnableMemoryPattern = true;
+        options.LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING;
+        options.IntraOpNumThreads = Math.Min(options.IntraOpNumThreads, DecoderThreads);
         _decoderJoint = new InferenceSession(Path.Combine(dir, "decoder_joint-model.onnx"), options);
 
         LoadVocab(Path.Combine(dir, "vocab.txt"));
         _vocabSize = _vocab.Count;
         _blankIdx = _vocab.First(kv => kv.Value == "<blk>").Key;
 
-        var configPath = Path.Combine(dir, "config.json");
         _maxTokensPerStep = LoadMaxTokensPerStep(configPath);
 
         // Encoder geometry. Parakeet: 128 mel in, 1024 wide, one frame per 1280 samples. Other trunks (hybrids built with
         // tools/converters/Alloy) say so: the preprocessor's and the encoder's output widths are read from the graphs, the frame
         // length and the grid windows must start on come from config.json (encoder_frame_samples, window_align_samples).
         _melDim = ReadDim(_preprocessor.OutputMetadata[_preprocessor.OutputNames[0]], 128);
+        // A joint with a free time axis takes several frames in one run (the decoder-joint of a hybrid takes one).
+        _batchedJoint = _decoderJoint.InputMetadata.TryGetValue("encoder_outputs", out var joint) && joint.Dimensions is [_, _, < 0];
         _encoderDim = ReadDim(_encoder.OutputMetadata[_encoder.OutputNames[0]], EncoderDim);
         _frameSamples = LoadConfigInt(configPath, "encoder_frame_samples", DefaultSamplesPerFrame);
         _alignSamples = LoadConfigInt(configPath, "window_align_samples", _frameSamples);
@@ -278,6 +298,12 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         _previewEnabled = previewPartials;
         StopHistoryEouSeconds = stopHistoryEouSeconds;
         _state = new DecoderState(_blankIdx);
+        // A window that is encoded from nothing gets _leftSamples of context; a stream whose activations are kept looks further back.
+        int coldFrames = _leftSamples / _alignSamples;
+        _encoderCache = ParakeetEncoderCache.For(_encoder, coldFrames == 0 ? 0 : Math.Max(coldFrames, cachedLeftFrames));
+        // Features that are not normalised go only to an encoder of the same export: it is the one that normalises them itself.
+        if (_encoderCache is not null && _preprocessor.OutputMetadata.ContainsKey(LogMelOutput))
+            _logMel = new LogMelStream(_melDim, RunLogMel);
     }
 
     private int ToFrameSamples(double seconds, int minFrames)
@@ -384,6 +410,8 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         _partialTokens.Clear();
         _pendingFinalTokens.Clear();
         _lastTokenStartSample = long.MinValue;
+        _encoderCache?.Clear();
+        _logMel?.Clear();
     }
 
     /// <summary>
@@ -478,7 +506,13 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         int right = _state.LastToken == _blankIdx ? _onsetSamples : _rightSamples;
 
         // Windows start on the encoder's alignment grid (absolute): a model whose trunk is coarser than its output frame needs it.
-        int windowStart = Math.Max(0, _committedSamples - _leftSamples) / _alignSamples * _alignSamples;
+        // It reaches back as far as the encoder still knows the committed audio: those frames are attended to, not encoded again, their rows
+        // of the encodings are empty and never decoded. The cache counts trunk frames (the window grid), the boundary may lie between two.
+        long boundaryFrame = (_trimmedSamples + _committedSamples) / _alignSamples;
+        int cachedFrames = _encoderCache?.Held(boundaryFrame) ?? 0;
+        int windowStart = cachedFrames > 0
+            ? (int)((boundaryFrame - cachedFrames) * _alignSamples - _trimmedSamples)
+            : Math.Max(0, _committedSamples - _leftSamples) / _alignSamples * _alignSamples;
         int windowLength = _audio.Count - windowStart;
 
         // Phase-1 extent: everything but the trailing right context, on whole frames.
@@ -508,13 +542,17 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         }
 
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var window = CollectionsMarshal.AsSpan(_audio).Slice(windowStart, windowLength).ToArray();
-        Interlocked.Increment(ref _encoderRuns);
-        Interlocked.Add(ref _encodedSamples, windowLength);
-        var encodings = Encode(window);
         long windowStartAbs = _trimmedSamples + windowStart;
-        int totalFrames = encodings.Length;
         int leftFrames = (_committedSamples - windowStart) / _frameSamples;
+        // The energy that refines token times is looked up in the audio around them, however far back the encoder looks.
+        int energyStart = Math.Max(windowStart, _committedSamples - _leftSamples);
+        var energyAudio = CollectionsMarshal.AsSpan(_audio)[energyStart..];
+        long energyStartAbs = _trimmedSamples + energyStart;
+        Interlocked.Increment(ref _encoderRuns);
+        Interlocked.Add(ref _encodedSamples, windowLength - cachedFrames * _alignSamples);
+        using var pass = RunWindow(windowStart, boundaryFrame, cachedFrames);
+        var encodings = pass.Encodings;
+        int totalFrames = encodings.Length;
         int examineEnd = flush
             ? totalFrames
             : Math.Min(totalFrames, leftFrames + examineSamples / _frameSamples);
@@ -542,7 +580,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             }
 
             committed = decoded.Tokens;
-            _stepTokens = RefineTokens(decoded.Timed, window, windowStartAbs, _lastTokenStartSample);
+            _stepTokens = RefineTokens(decoded.Timed, energyAudio, energyStartAbs, _lastTokenStartSample);
             if (_stepTokens.Count > 0)
                 _lastTokenStartSample = _stepTokens[^1].StartSample;
             _eouSplits = decoded.EouSplits;
@@ -582,8 +620,14 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         {
             var tail = DecodeFrames(encodings, nextFrame, totalFrames, windowStartAbs, scratch);
             _previewIds.AddRange(tail.Tokens);
-            _previewTokens = RefineTokens(tail.Timed, window, windowStartAbs, _lastTokenStartSample);
+            _previewTokens = RefineTokens(tail.Timed, energyAudio, energyStartAbs, _lastTokenStartSample);
         }
+
+        if (flush)
+            _encoderCache?.Clear();   // the boundary is the end of the audio now, not a whole frame
+        else
+            _encoderCache?.Advance(pass.Read, windowStartAbs / _alignSamples, boundaryFrame,
+                (_trimmedSamples + _committedSamples) / _alignSamples);
 
         _lastTokenCount = committed.Count;
         _lastStepSeconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds;
@@ -591,9 +635,10 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         {
             Console.Error.WriteLine(
                 $"[parakeet] step flush={flush} audio={_trimmedSamples + _audio.Count} committed={_trimmedSamples + _committedSamples} " +
-                $"examined={_trimmedSamples + _examinedSamples} window={windowStart}+{windowLength} frames={totalFrames} left={leftFrames} " +
+                $"examined={_trimmedSamples + _examinedSamples} window={windowStart}+{windowLength} frames={totalFrames} left={leftFrames} cached={cachedFrames} " +
                 $"examineEnd={examineEnd} right={right / _frameSamples}f tokens={committed.Count} preview={_previewIds.Count} " +
-                $"lastEmit={_state.LastEmitSample} ms={_lastStepSeconds * 1000:F0}");
+                $"lastEmit={_state.LastEmitSample} ms={_lastStepSeconds * 1000:F0} mel={_melSeconds * 1000:F1} enc={_encoderSeconds * 1000:F0} " +
+                $"private={System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64 >> 20} managed={GC.GetTotalMemory(false) >> 20}");
         }
 
         TrimConsumedAudio();
@@ -707,14 +752,15 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     }
 
     /// <summary>
-    /// Drop fully-consumed audio from the head of the buffer once the kept tail
-    /// exceeds twice the left context. Prevents unbounded growth of _audio (and the
+    /// Drop fully-consumed audio from the head of the buffer once it holds a left
+    /// context more than a window can reach back. Prevents unbounded growth of _audio (and the
     /// window copies in every step) during long sessions. Absolute positions are kept
     /// in <see cref="_trimmedSamples"/> so blank-gap endpointing survives the trim.
     /// </summary>
     private void TrimConsumedAudio()
     {
-        int removable = (_committedSamples - _leftSamples) / _alignSamples * _alignSamples;
+        int reach = Math.Max(_leftSamples, (_encoderCache?.Capacity ?? 0) * _alignSamples);
+        int removable = (_committedSamples - reach) / _alignSamples * _alignSamples;
         if (removable <= _leftSamples)
             return;
 
@@ -940,12 +986,56 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
 
     private float[][] Encode(float[] waveform)
     {
-        // 1) log-mel features: waveforms [1,N] -> features [1,128,T], features_lens [1]
         var (features, featuresLens) = RunPreprocessor(waveform);
+        using var pass = RunEncoder(features, featuresLens, boundaryFrame: 0, cachedFrames: 0);
+        return pass.Encodings;
+    }
+
+    /// <summary>
+    /// Encodes the audio from <paramref name="windowStart"/> (relative to <see cref="_audio"/>) to its end. The first
+    /// <paramref name="cachedFrames"/> trunk frames, which end at the absolute frame <paramref name="boundaryFrame"/>, are taken from
+    /// <see cref="_encoderCache"/>.
+    /// </summary>
+    private EncoderPass RunWindow(int windowStart, long boundaryFrame, int cachedFrames)
+    {
+        var audio = CollectionsMarshal.AsSpan(_audio);
+        if (_logMel is not null)
+        {
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var window = _logMel.Window(audio, _trimmedSamples, _trimmedSamples + windowStart, out int frames);
+            _melSeconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds;
+            var pass = RunEncoder(window, frames, boundaryFrame, cachedFrames);
+            _encoderSeconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds - _melSeconds;
+            return pass;
+        }
+
+        // 1) log-mel features: waveforms [1,N] -> features [1,128,T], features_lens [1]
+        var (features, featuresLens) = RunPreprocessor(audio[windowStart..].ToArray());
 
         // 2) encoder: audio_signal [1,128,T] -> encodings [T_enc, 1024]
-        var (encodings, _) = RunEncoder(features, featuresLens);
-        return encodings;
+        return RunEncoder(features, featuresLens, boundaryFrame, cachedFrames);
+    }
+
+    /// <summary>One encoder run: its frames (a row per frame of the window) and, until disposed, everything the graph returned.</summary>
+    private sealed class EncoderPass(float[][] encodings, IReadOnlyList<string> outputNames, IDisposableReadOnlyCollection<OrtValue> outputs) : IDisposable
+    {
+        public float[][] Encodings { get; } = encodings;
+
+        /// <summary>Data and frame count of an output [layers, frames, width].</summary>
+        public ReadOnlySpan<float> Read(string name, out int frames)
+        {
+            for (int i = 0; i < outputNames.Count; i++)
+            {
+                if (outputNames[i] != name)
+                    continue;
+                frames = (int)outputs[i].GetTensorTypeAndShape().Shape[1];
+                return outputs[i].GetTensorDataAsSpan<float>();
+            }
+
+            throw new InvalidOperationException($"The encoder run has no output '{name}'.");
+        }
+
+        public void Dispose() => outputs.Dispose();
     }
 
     /// <summary>
@@ -963,62 +1053,80 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
 
         int t = startFrame;
         int emitted = 0;
+        JointRun? run = null;   // the joint of the frames from runStart on with the current state; a new token makes it stale
+        int runStart = 0;
 
-        while (t < endFrame)
+        try
         {
-            var (logits, nextState1, nextState2) = RunDecoderJoint(encodings, t, state);
-
-            // logits = [vocab (vocabSize)] + [duration (decoderDim - vocabSize)]
-            int token = ArgMax(logits, 0, _vocabSize);
-            int duration = ArgMax(logits, _vocabSize, logits.Length - _vocabSize);
-            int emitFrame = t;
-
-            if (TraceEnabled)
+            while (t < endFrame)
             {
-                int best = -1; float bestLogit = float.NegativeInfinity;
-                for (int i = 0; i < _vocabSize; i++)
-                    if (i != _blankIdx && logits[i] > bestLogit) { bestLogit = logits[i]; best = i; }
-                Console.Error.WriteLine($"[parakeet]   t={t} token={token} dur={duration} blankLogit={logits[_blankIdx]:F2} best={best}('{(best >= 0 && _vocab.TryGetValue(best, out var bt) ? bt : "?")}')={bestLogit:F2} last={state.LastToken}");
-            }
+                if (run is null || t >= runStart + run.Frames)
+                {
+                    run?.Dispose();
+                    run = RunDecoderJoint(encodings, t, _batchedJoint ? Math.Min(endFrame - t, MaxJointFrames) : 1, state);
+                    runStart = t;
+                }
 
-            if (token != _blankIdx)
-            {
-                // Blank-based endpointing: the silence between two emitted tokens
-                // is the run of blank frames between them. A gap longer than
-                // _stopEouSamples marks the start of a new utterance.
-                long absSample = windowStartSample + (long)t * _frameSamples;
-                if (state.LastEmitSample >= 0 && absSample - state.LastEmitSample > _stopEouSamples)
-                    splits.Add(tokens.Count);
-                state.LastEmitSample = absSample;
+                var logits = run.Logits(t - runStart);
 
-                tokens.Add(token);
-                timed.Add(new TimedWordBuilder.RawToken(token, 0, 0)); // positions filled below
-                state.State1 = nextState1;
-                state.State2 = nextState2;
-                state.LastToken = token;
-                emitted++;
-            }
+                // logits = [vocab (vocabSize)] + [duration (decoderDim - vocabSize)]
+                int token = ArgMax(logits, 0, _vocabSize);
+                int duration = ArgMax(logits, _vocabSize, logits.Length - _vocabSize);
+                int emitFrame = t;
 
-            if (duration > 0)
-            {
-                t += duration;
-                emitted = 0;
-            }
-            else if (token == _blankIdx || emitted >= _maxTokensPerStep)
-            {
-                // onnx-asr: advance only on blank or when the per-frame token cap is
-                // reached; a non-blank token with zero duration stays on the SAME frame
-                // (re-decoded with updated state) so co-located tokens are not dropped.
-                t += 1;
-                emitted = 0;
-            }
+                if (TraceEnabled)
+                {
+                    int best = -1; float bestLogit = float.NegativeInfinity;
+                    for (int i = 0; i < _vocabSize; i++)
+                        if (i != _blankIdx && logits[i] > bestLogit) { bestLogit = logits[i]; best = i; }
+                    Console.Error.WriteLine($"[parakeet]   t={t} token={token} dur={duration} blankLogit={logits[_blankIdx]:F2} best={best}('{(best >= 0 && _vocab.TryGetValue(best, out var bt) ? bt : "?")}')={bestLogit:F2} last={state.LastToken}");
+                }
 
-            if (token != _blankIdx)
-            {
-                lastTokenEnd = t;
-                // The frame that emitted the token up to the end of its duration (at least that frame).
-                timed[^1] = PositionToken(token, windowStartSample, emitFrame, t, _frameSamples);
+                if (token != _blankIdx)
+                {
+                    // Blank-based endpointing: the silence between two emitted tokens
+                    // is the run of blank frames between them. A gap longer than
+                    // _stopEouSamples marks the start of a new utterance.
+                    long absSample = windowStartSample + (long)t * _frameSamples;
+                    if (state.LastEmitSample >= 0 && absSample - state.LastEmitSample > _stopEouSamples)
+                        splits.Add(tokens.Count);
+                    state.LastEmitSample = absSample;
+
+                    tokens.Add(token);
+                    timed.Add(new TimedWordBuilder.RawToken(token, 0, 0)); // positions filled below
+                    state.State1 = run.NextState1();
+                    state.State2 = run.NextState2();
+                    state.LastToken = token;
+                    emitted++;
+                    run.Dispose();
+                    run = null;
+                }
+
+                if (duration > 0)
+                {
+                    t += duration;
+                    emitted = 0;
+                }
+                else if (token == _blankIdx || emitted >= _maxTokensPerStep)
+                {
+                    // onnx-asr: advance only on blank or when the per-frame token cap is
+                    // reached; a non-blank token with zero duration stays on the SAME frame
+                    // (re-decoded with updated state) so co-located tokens are not dropped.
+                    t += 1;
+                    emitted = 0;
+                }
+
+                if (token != _blankIdx)
+                {
+                    lastTokenEnd = t;
+                    // The frame that emitted the token up to the end of its duration (at least that frame).
+                    timed[^1] = PositionToken(token, windowStartSample, emitFrame, t, _frameSamples);
+                }
             }
+        }
+        finally
+        {
+            run?.Dispose();
         }
 
         return new DecodeOutput(tokens, splits, lastTokenEnd, t, timed);
@@ -1033,6 +1141,12 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         new(token,
             windowStartSample + (long)emitFrame * frameSamples,
             windowStartSample + (long)Math.Max(nextFrame, emitFrame + 1) * frameSamples);
+
+    /// <summary>
+    /// Threads of the decoder-joint: a run of a millisecond, about ten per step. More threads than this cost CPU time and give nothing
+    /// (int8 joint, 20 logical cores: 1.05 ms with 4 threads, 1.04 with 8, 1.16 with 20).
+    /// </summary>
+    private const int DecoderThreads = 4;
 
     private static SessionOptions CreateSessionOptions(string executionProvider)
     {
@@ -1076,66 +1190,115 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         return (features.ToArray(), featuresLens[0]);
     }
 
-    private (float[][] encodings, int encLen) RunEncoder(float[] features, long featuresLens)
+    /// <summary>Optional output of the preprocessor: the features before their per-window normalisation. Its encoder normalises them itself.</summary>
+    private const string LogMelOutput = "log_mel";
+
+    /// <summary>Log-mel frames [channels, frames] of a piece of audio, not normalised.</summary>
+    private float[] RunLogMel(float[] audio)
     {
-        // nemo128 produced features [1, 128, T]
-        int t = (int)(features.LongLength / _melDim);
-        var audioTensor = new DenseTensor<float>(features, new[] { 1, _melDim, t });
-        var lenTensor = new DenseTensor<long>(new[] { featuresLens }, new[] { 1 });
-
-        var inputs = new List<NamedOnnxValue>
-        {
-            NamedOnnxValue.CreateFromTensor("audio_signal", audioTensor),
-            NamedOnnxValue.CreateFromTensor("length", lenTensor),
-        };
-
-        using var results = _encoder.Run(inputs);
-        var outputs = results[0].AsTensor<float>();        // [1, 1024, T_enc]
-        var encLens = results[1].AsTensor<long>();
-
-        int tEnc = (int)encLens[0];
-        int totalFrames = (int)(outputs.Length / _encoderDim);   // batch(1) * T_enc
-        if (TraceEnabled)
-            Console.Error.WriteLine($"[parakeet] encoder mel={t} featuresLens={featuresLens} encLen={tEnc} frames={totalFrames}");
-
-        // Transpose [1, 1024, T_enc] -> [T_enc, 1024] (row per frame)
-        var encodings = new float[totalFrames][];
-        for (int frame = 0; frame < totalFrames; frame++)
-        {
-            var row = new float[_encoderDim];
-            for (int dim = 0; dim < _encoderDim; dim++)
-                row[dim] = outputs[0, dim, frame];
-            encodings[frame] = row;
-        }
-
-        return (encodings, tEnc);
+        using var samples = OrtValue.CreateTensorValueFromMemory(audio, [1, audio.Length]);
+        using var length = OrtValue.CreateTensorValueFromMemory(new[] { (long)audio.Length }, [1]);
+        using var run = new RunOptions();
+        using var results = _preprocessor.Run(run, ["waveforms", "waveforms_lens"], [samples, length], [LogMelOutput]);
+        return results[0].GetTensorDataAsSpan<float>().ToArray();
     }
 
-    private (float[] logits, float[] state1, float[] state2) RunDecoderJoint(
-        float[][] encodings, int t, DecoderState state)
+    private EncoderPass RunEncoder(Memory<float> features, long featuresLens, long boundaryFrame, int cachedFrames)
     {
-        // encoder_outputs [1, 1024, 1] — single frame
-        var encoderOutputs = new DenseTensor<float>(encodings[t], new[] { 1, _encoderDim, 1 });
-
-        var targets = new DenseTensor<int>(new[] { 1, 1 });
-        targets[0, 0] = state.LastToken;
-        var targetLength = new DenseTensor<int>(new[] { 1 });
-        targetLength[0] = 1;
-
-        var inputs = new List<NamedOnnxValue>
+        // nemo128 produced features [1, 128, T]
+        int melFrames = features.Length / _melDim;
+        var names = new List<string> { "audio_signal", "length" };
+        var values = new List<OrtValue>();
+        try
         {
-            NamedOnnxValue.CreateFromTensor("encoder_outputs", encoderOutputs),
-            NamedOnnxValue.CreateFromTensor("targets", targets),
-            NamedOnnxValue.CreateFromTensor("target_length", targetLength),
-            NamedOnnxValue.CreateFromTensor("input_states_1", new DenseTensor<float>(state.State1, new[] { 2, 1, 640 })),
-            NamedOnnxValue.CreateFromTensor("input_states_2", new DenseTensor<float>(state.State2, new[] { 2, 1, 640 })),
-        };
+            values.Add(OrtValue.CreateTensorValueFromMemory(OrtMemoryInfo.DefaultInstance, features, [1, _melDim, melFrames]));
+            values.Add(OrtValue.CreateTensorValueFromMemory(new[] { featuresLens }, [1]));
+            if (cachedFrames > 0)
+                _encoderCache!.AddInputs(boundaryFrame, names, values);
 
-        using var results = _decoderJoint.Run(inputs);
-        var logits = results[0].AsTensor<float>().ToArray();   // [1, 1, vocab + duration]
-        var next1 = results[2].AsTensor<float>().ToArray();    // [2, 1, 640]
-        var next2 = results[3].AsTensor<float>().ToArray();    // [2, 1, 640]
-        return (logits, next1, next2);
+            using var run = new RunOptions();
+            var outputs = _encoder.Run(run, names, values, _encoder.OutputNames);
+            try
+            {
+                var encoded = outputs[0].GetTensorDataAsSpan<float>();        // [1, 1024, T_enc]
+                int totalFrames = encoded.Length / _encoderDim;               // batch(1) * T_enc
+                if (TraceEnabled)
+                    Console.Error.WriteLine($"[parakeet] encoder mel={melFrames} featuresLens={featuresLens} encLen={outputs[1].GetTensorDataAsSpan<long>()[0]} frames={totalFrames} cached={cachedFrames}");
+
+                // Transpose [1, 1024, T_enc] -> [T_enc, 1024] (row per frame; none for the frames that were decoded in an earlier step)
+                int firstFrame = Math.Min(totalFrames, cachedFrames * (_alignSamples / _frameSamples));
+                var encodings = new float[totalFrames][];
+                for (int frame = 0; frame < totalFrames; frame++)
+                    encodings[frame] = frame < firstFrame ? [] : new float[_encoderDim];
+                for (int dim = 0; dim < _encoderDim; dim++)
+                {
+                    var channel = encoded.Slice(dim * totalFrames, totalFrames);
+                    for (int frame = firstFrame; frame < channel.Length; frame++)
+                        encodings[frame][dim] = channel[frame];
+                }
+
+                return new EncoderPass(encodings, _encoder.OutputNames, outputs);
+            }
+            catch
+            {
+                outputs.Dispose();
+                throw;
+            }
+        }
+        finally
+        {
+            foreach (var value in values)
+                value.Dispose();
+        }
+    }
+
+    /// <summary>Frames one joint run looks at at most: with the state unchanged, the frames after a blank cost almost nothing in the same run.</summary>
+    private const int MaxJointFrames = 16;
+
+    private static readonly string[] JointInputs = ["encoder_outputs", "targets", "target_length", "input_states_1", "input_states_2"];
+
+    /// <summary>One run of the prediction network and the joint over consecutive frames.</summary>
+    private sealed class JointRun(IDisposableReadOnlyCollection<OrtValue> outputs, int frames) : IDisposable
+    {
+        public int Frames { get; } = frames;
+
+        /// <summary>Scores of a frame: [vocabulary | durations].</summary>
+        public ReadOnlySpan<float> Logits(int frame)
+        {
+            var all = outputs[0].GetTensorDataAsSpan<float>();   // [1, frames, 1, vocab + durations]
+            int width = all.Length / Frames;
+            return all.Slice(frame * width, width);
+        }
+
+        public float[] NextState1() => outputs[2].GetTensorDataAsSpan<float>().ToArray();   // [2, 1, 640]
+
+        public float[] NextState2() => outputs[3].GetTensorDataAsSpan<float>().ToArray();
+
+        public void Dispose() => outputs.Dispose();
+    }
+
+    private JointRun RunDecoderJoint(float[][] encodings, int firstFrame, int frames, DecoderState state)
+    {
+        // encoder_outputs [1, 1024, frames]
+        var input = encodings[firstFrame];
+        if (frames > 1)
+        {
+            input = new float[_encoderDim * frames];
+            for (int frame = 0; frame < frames; frame++)
+            {
+                var row = encodings[firstFrame + frame];
+                for (int dim = 0, i = frame; dim < row.Length; dim++, i += frames)
+                    input[i] = row[dim];
+            }
+        }
+
+        using var encoder = OrtValue.CreateTensorValueFromMemory(input, [1, _encoderDim, frames]);
+        using var target = OrtValue.CreateTensorValueFromMemory(new[] { state.LastToken }, [1, 1]);
+        using var length = OrtValue.CreateTensorValueFromMemory(new[] { 1 }, [1]);
+        using var state1 = OrtValue.CreateTensorValueFromMemory(state.State1, [2, 1, 640]);
+        using var state2 = OrtValue.CreateTensorValueFromMemory(state.State2, [2, 1, 640]);
+        using var run = new RunOptions();
+        return new JointRun(_decoderJoint.Run(run, JointInputs, [encoder, target, length, state1, state2], _decoderJoint.OutputNames), frames);
     }
 
     // ------------------------------------------------------------------ //
@@ -1203,7 +1366,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         return DecodeSpacePattern.Replace(sb.ToString(), m => m.Groups[1].Success ? " " : "");
     }
 
-    private static int ArgMax(float[] values, int offset, int count)
+    private static int ArgMax(ReadOnlySpan<float> values, int offset, int count)
     {
         int best = 0;
         float bestVal = float.NegativeInfinity;
