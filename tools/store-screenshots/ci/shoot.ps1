@@ -45,7 +45,7 @@ function Shoot-Language([string]$lang) {
     Save-Screen "$dir\01-meeting-offer.png"
     $banner.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep 2
-    Set-ClientSize $script:h 1920 1080 0 0
+    Set-Borderless
     Wait-Still '(?i)tomorrow' 40 600
     Save-Window "$dir\02-live-speakers.png"
     Get-Text | Set-Content "$Work\logs\$lang-live.txt" -Encoding utf8
@@ -61,7 +61,7 @@ function Shoot-Language([string]$lang) {
     # 03: History with the meeting open.
     Start-App $root
     Start-Sleep 8
-    Set-ClientSize $script:h 1920 1080 0 0
+    Set-Borderless
     Invoke-ByName $script:h (L $lang 'Main.TopBar.OpenMenu') 1500
     Invoke-ByName $script:h (L $lang 'Main.Menu.History') 4000
     $title = [regex]::Escape($script:data.recordings.weekly.title)
@@ -75,20 +75,14 @@ function Shoot-Language([string]$lang) {
     foreach ($page in @(@('settings:meetings', '04-meetings-settings.png'), @('history-settings', '05-voices.png'))) {
         Start-App $root @{ VOICETYPE_START_PAGE = $page[0] }
         Start-Sleep 8
-        Set-ClientSize $script:h 1920 1080 0 0
+        Set-Borderless
         Start-Sleep 2
         if ($page[0] -eq 'history-settings') {
-            # Down to the Voices group (the end of the page is checked by eye).
-            $last = (Get-Names $script:h 600) -join "`n"
+            # The Voices group is the last one of the page: to the end of every scrolling area.
             foreach ($el in [Windows.Automation.AutomationElement]::FromHandle($script:h).FindAll([Windows.Automation.TreeScope]::Descendants,
                     (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty), $true))) {
                 $scroll = $el.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern)
-                if ($scroll.Current.VerticallyScrollable) {
-                    $voices = $el.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Anna'))
-                    $item = $null
-                    if ($voices -and $voices.TryGetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern, [ref]$item)) { $item.ScrollIntoView() }
-                    else { $scroll.SetScrollPercent(-1, 55) }
-                }
+                if ($scroll.Current.VerticallyScrollable) { $scroll.SetScrollPercent(-1, 100); Start-Sleep 1; $scroll.SetScrollPercent(-1, 100) }
             }
             Start-Sleep 2
         }

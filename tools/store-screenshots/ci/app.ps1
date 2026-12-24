@@ -95,9 +95,19 @@ function Set-Window([int]$x, [int]$y, [int]$w, [int]$h) {
     Start-Sleep 1
 }
 
-# The window alone, its client area exactly 1920x1080.
+# The window alone, exactly 1920x1080: a window with a title bar cannot be taller than the screen, so its frame goes.
+function Set-Borderless {
+    $style = [CiKeys]::GetWindowLong($script:h, -16)
+    [void][CiKeys]::SetWindowLong($script:h, -16, $style -band (-bnot 0x00C40000))   # WS_CAPTION | WS_THICKFRAME
+    [void][StoreShot]::SetWindowPos($script:h, [IntPtr]::Zero, 0, 0, 1920, 1080, 0x0060)   # SWP_FRAMECHANGED | SWP_SHOWWINDOW
+    Start-Sleep 2
+}
+
 function Save-Window([string]$file) {
-    Set-ClientSize $script:h 1920 1080 0 0
+    Set-Borderless
+    # A real click on an empty part of the header takes the keyboard focus frame off whatever was opened last.
+    [CiKeys]::Click(1150, 40)
+    [void][CiKeys]::SetCursorPos(1919, 500)
     Start-Sleep 2
     Save-Client $script:h $file
 }
