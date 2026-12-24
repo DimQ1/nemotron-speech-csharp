@@ -1,0 +1,31 @@
+name: Store screenshots
+
+# Takes the Microsoft Store pictures of VoiceType on a runner's own screen (tools/store-screenshots/README.md).
+# While the workflow is not on the default branch it starts by a push to feat/store-shots; the commit message selects the job.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/store-shots]
+    paths:
+      - '.github/workflows/store-screenshots.yml'
+      - 'tools/store-screenshots/**'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: contains(github.event.head_commit.message, '[probe]')
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        run: ./tools/store-screenshots/ci/probe.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: build/probe
+          retention-days: 3
