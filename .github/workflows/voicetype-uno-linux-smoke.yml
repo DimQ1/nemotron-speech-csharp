@@ -26,7 +26,7 @@ on:
         description: Pictures as language:width:height
         default: en:1100:900 de:420:900 ar:1100:900
       clicks:
-        description: Places to click in the first picture, x,y x,y (the settings file is printed afterwards)
+        description: Clicks and keys in the first picture, for example 916,130 key:Return (the settings file is printed afterwards)
         default: ''
   push:
     branches:

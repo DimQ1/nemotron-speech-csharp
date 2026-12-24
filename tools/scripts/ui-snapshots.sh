@@ -3,7 +3,7 @@
 #   ui-snapshots.sh <folder of a Debug build> <output folder>
 # PAGE   VOICETYPE_START_PAGE, for example settings:meetings
 # SHOTS  language:width:height ...   one start of the app each, with its own throw-away data root; two pictures: as opened, scrolled down
-# CLICKS x,y x,y ...                 clicked one after the other in the first of them, a picture after each
+# CLICKS x,y key:Tab ...             clicked or pressed one after the other in the first of them, a picture after each
 # The settings file is copied next to the pictures afterwards.
 set -uo pipefail
 app=$(realpath "$1"); out=$2; mkdir -p "$out"; out=$(realpath "$out")
@@ -27,7 +27,9 @@ for shot in ${SHOTS:-en:1100:900}; do
   n=1
   if [[ -n "${CLICKS:-}" && $display -eq 91 ]]; then
     for at in $CLICKS; do
-      n=$((n + 1)); xdotool mousemove "${at%,*}" "${at#*,}" click 1; sleep 2; import -window root "$out/$name-$n.png"
+      n=$((n + 1))
+      if [[ $at == key:* ]]; then xdotool key "${at#key:}"; else xdotool mousemove "${at%,*}" "${at#*,}" click 1; fi
+      sleep 2; import -window root "$out/$name-$n.png"
     done
   fi
   xdotool mousemove $((width * 2 / 3)) $((height / 2)); xdotool click --repeat 40 --delay 30 5; sleep 2

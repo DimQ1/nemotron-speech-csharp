@@ -56,13 +56,13 @@ internal sealed class ChatSourceCatalog(string chatId, ChatStore chats, Recordin
             IReadOnlyList<TranscriptLine> lines;
             try
             {
-                var doc = recordings.LoadTranscript(recordingId, versionId);
                 // Speaker names of the version's current layer ("Anna: text" in the prompt); none without a layer.
-                var speakers = SpeakerLabels.ForVersion(recordings, recordingId, versionId);
-                lines = doc.Segments
+                var (turns, speakers) = SpeakerTurns.Split(
+                    recordings.LoadTranscript(recordingId, versionId), SpeakerLabels.ViewOf(recordings, recordingId, versionId));
+                lines = turns.Segments
                     .Where(s => !string.IsNullOrWhiteSpace(s.Text))
                     .Select(s => new TranscriptLine(s.Start, s.End > s.Start ? s.End : s.Start, s.Text.Trim(),
-                        speakers is not null && speakers.TryGetValue(s.Index, out var name) ? name : null))
+                        speakers.GetValueOrDefault(s.Index)))
                     .ToList();
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or KeyNotFoundException or DirectoryNotFoundException)

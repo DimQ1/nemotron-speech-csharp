@@ -132,7 +132,7 @@ public sealed class McpFileTranscriber
         string? note = null;
         if (wantSpeakers)
         {
-            (names, note) = LabelSpeakers(document, samples, recognizer.SampleRate, path, progress, ct);
+            (document, names, note) = LabelSpeakers(document, samples, recognizer.SampleRate, path, progress, ct);
         }
         progress?.Report(1);
 
@@ -140,16 +140,16 @@ public sealed class McpFileTranscriber
             document, names, note);
     }
 
-    private (IReadOnlyDictionary<int, string>? Names, string? Note) LabelSpeakers(
+    private (TranscriptDocument Document, IReadOnlyDictionary<int, string>? Names, string? Note) LabelSpeakers(
         TranscriptDocument document, float[] samples, int sampleRate, string path, IProgress<double>? progress, CancellationToken ct)
     {
         if (_diarizers is null)
-            return (null, "Speakers were not labelled: this app has no speaker detection.");
+            return (document, null, "Speakers were not labelled: this app has no speaker detection.");
         var model = _diarizers.Find(_settings().Speakers.ModelFolder);
         if (model is null)
-            return (null, "Speakers were not labelled: the speaker-detection model is not installed (Models > Speakers in the app).");
+            return (document, null, "Speakers were not labelled: the speaker-detection model is not installed (Models > Speakers in the app).");
         if (document.Segments.Count == 0)
-            return (null, null);
+            return (document, null, null);
 
         var rate = DiarizationConfig.SampleRate;
         var audio = sampleRate == rate ? samples : _reader.ReadMono(path, rate);
@@ -160,21 +160,27 @@ public sealed class McpFileTranscriber
         var run = diarizer.Diarize(() => Blocks(audio, rate, ct), total, voice.ForReplies(), new Progress<double>(f => progress?.Report(0.85 + 0.14 * Math.Clamp(f, 0, 1))), ct);
 
         var layer = SpeakerLayerBuilder.Build(run.Timeline, "r1", document, "v1").Document;
-        return (SpeakerNames(layer), null);
+        var (turns, names) = SpeakerTurns.Cut(document, SpeakerNames(layer));
+        return (turns, names, null);
     }
 
-    /// <summary>Channel of each segment → "Speaker 1", "Speaker 2"… in the order the speakers first talk.</summary>
-    internal static IReadOnlyDictionary<int, string> SpeakerNames(SpeakerLayerDocument layer)
+    /// <summary>Channel of each segment and word → "Speaker 1", "Speaker 2"… in the order the speakers first talk.</summary>
+    private static Dictionary<int, (string? Speaker, List<string?> Words)> SpeakerNames(SpeakerLayerDocument layer)
     {
         var numbers = new Dictionary<int, int>();
-        var names = new Dictionary<int, string>();
+        string? Name(int channel)
+        {
+            if (channel < 0)
+                return null;
+            if (!numbers.TryGetValue(channel, out var number))
+                numbers[channel] = number = numbers.Count + 1;
+            return "Speaker " + number.ToString(CultureInfo.InvariantCulture);
+        }
+        var names = new Dictionary<int, (string? Speaker, List<string?> Words)>();
         foreach (var segment in layer.Segments.OrderBy(s => s.Start))
         {
-            if (segment.Speaker < 0)
-                continue;
-            if (!numbers.TryGetValue(segment.Speaker, out var number))
-                numbers[segment.Speaker] = number = numbers.Count + 1;
-            names[segment.Index] = "Speaker " + number.ToString(CultureInfo.InvariantCulture);
+            var words = segment.Words.Select(Name).ToList();
+            names[segment.Index] = (Name(segment.Speaker), words);
         }
         return names;
     }
