@@ -1,0 +1,23 @@
+docs/store/imports/make-listing-v2.3.0.py
+  s_28b2fc62be9d0d::t_6da6c3e23d55d1 27
+docs/store/imports/replace-screenshots.py
+  s_28b2fc62be9d0d::t_976fee9963aae0 1-86
+docs/store/uno-store-release.md
+  s_28b2fc62be9d0d::t_dd8d3f86263724 179-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff460a8389377b0fc705c99978a555ed2b745285",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
