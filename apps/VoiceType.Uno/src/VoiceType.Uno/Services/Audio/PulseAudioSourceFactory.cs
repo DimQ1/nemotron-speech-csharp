@@ -51,8 +51,9 @@ internal sealed class PulseAudioSource : IAudioSource
     /// Intentionally empty: the native stream is created, owned and freed by the capture
     /// thread inside <see cref="Start"/>, which returns only after the capture loop ends.
     /// The owner stops capture by clearing <c>state.IsRunning</c> and joining the thread
-    /// (see <c>RecognitionService</c>); the stream is released before that join returns,
-    /// bounded by one read period (~64 ms at 16 kHz / 1024 frames).
+    /// (see <c>RecognitionService</c>); the stream is normally released before that join returns,
+    /// after one read period (~64 ms at 16 kHz / 1024 frames). While the device sleeps a read waits for
+    /// its next sound, and the thread releases the stream then: nobody else may free it under a read.
     /// </summary>
     public void Dispose()
     {
@@ -69,10 +70,20 @@ internal sealed class PulseMixAudioSource : IAudioSource
 
     public void Start(ConcurrentQueueWrapper buffer, ManualResetEventSlim signal, CaptureState state)
     {
-        using var microphone = new PulseCaptureStream(_sampleRate, null);
-        using var loopback = new PulseCaptureStream(_sampleRate, "@DEFAULT_MONITOR@");
+        // The reading threads of MixedCapture close the streams: a sleeping device can hold a read for longer than the owner waits.
+        var microphone = new PulseCaptureStream(_sampleRate, null);
+        PulseCaptureStream loopback;
+        try
+        {
+            loopback = new PulseCaptureStream(_sampleRate, "@DEFAULT_MONITOR@");
+        }
+        catch
+        {
+            microphone.Dispose();
+            throw;
+        }
         MixedCapture.Run(
-            [("VoiceType microphone capture", microphone.Read), ("VoiceType loopback capture", loopback.Read)],
+            [new("VoiceType microphone capture", microphone.Read, microphone.Dispose), new("VoiceType loopback capture", loopback.Read, loopback.Dispose)],
             _sampleRate, buffer, signal, state);
     }
 
