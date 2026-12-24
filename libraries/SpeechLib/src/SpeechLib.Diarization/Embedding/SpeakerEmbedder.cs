@@ -333,11 +333,12 @@ public sealed class SpeakerEmbedder : IDisposable
     }
 
     /// <summary>
-    /// Embedding of 16 kHz mono float audio, or null when it is shorter than <see cref="MinSamples"/> (nothing is computed then).
+    /// Embedding of 16 kHz mono float audio, or null when it is shorter than <paramref name="minSamples"/> (nothing is computed then).
+    /// Less than <see cref="MinSamples"/> is only worth something for telling the people of one recording apart (<see cref="VoiceDiarizer"/>).
     /// </summary>
-    public SpeakerEmbedding? Embed(ReadOnlySpan<float> samples16k)
+    public SpeakerEmbedding? Embed(ReadOnlySpan<float> samples16k, int minSamples = MinSamples)
     {
-        if (samples16k.Length < MinSamples)
+        if (samples16k.Length < minSamples)
             return null;
         lock (_gate)
         {

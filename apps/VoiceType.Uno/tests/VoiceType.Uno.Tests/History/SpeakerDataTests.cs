@@ -131,11 +131,11 @@ public class SpeakerDataTests : IDisposable
         Assert.Single(_f.Store.Get(id)!.Manifest.SpeakerLayers);
 
         var doc = _f.Store.LoadSpeakerLayer(id, "s1");
-        _f.Store.SaveSpeakerLayer(id, new SpeakerLayerInfo { Version = "v1", Run = "r1", Assigner = 2 }, doc);
+        _f.Store.SaveSpeakerLayer(id, new SpeakerLayerInfo { Version = "v1", Run = "r1", Assigner = SpeakerLayerBuilder.AssignerVersion + 1 }, doc);
 
         var manifest = _f.Store.Get(id)!.Manifest;
         Assert.Equal(2, manifest.SpeakerLayers.Count);
-        Assert.Equal("speakers/v1.r1.a2.json", manifest.SpeakerLayers[1].File);
+        Assert.Equal($"speakers/v1.r1.a{SpeakerLayerBuilder.AssignerVersion + 1}.json", manifest.SpeakerLayers[1].File);
         Assert.Equal("s2", manifest.CurrentSpeakers["v1"]);
     }
 

@@ -40,7 +40,7 @@ public static class VoiceSpeech
     public static IReadOnlyList<SpeechRange> ExclusiveRanges(SpeakerActivityTimeline timeline, IReadOnlyCollection<int> channels)
     {
         ArgumentNullException.ThrowIfNull(timeline);
-        const int n = SpeakerActivityTimeline.Speakers;
+        var n = timeline.Channels;
         var mine = new bool[n];
         foreach (var c in channels)
         {

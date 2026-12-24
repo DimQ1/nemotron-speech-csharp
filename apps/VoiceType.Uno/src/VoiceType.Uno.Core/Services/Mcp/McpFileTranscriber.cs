@@ -4,6 +4,7 @@ using System.Text;
 using SpeechLib;
 using SpeechLib.Diarization;
 using VoiceType.Uno.History;
+using VoiceType.Uno.Voices;
 
 namespace VoiceType.Uno.Mcp;
 
@@ -33,15 +34,18 @@ public sealed class McpFileTranscriber
     private readonly IMcpRecognizerSource _recognizers;
     private readonly IDiarizerFactory? _diarizers;
     private readonly Func<HistorySettings> _settings;
+    private readonly IVoiceEmbedderFactory? _voices;
     private readonly SemaphoreSlim _one = new(1, 1);
 
     public McpFileTranscriber(
-        IAudioFileReader reader, IMcpRecognizerSource recognizers, IDiarizerFactory? diarizers, Func<HistorySettings> settings)
+        IAudioFileReader reader, IMcpRecognizerSource recognizers, IDiarizerFactory? diarizers, Func<HistorySettings> settings,
+        IVoiceEmbedderFactory? voices = null)
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
         _recognizers = recognizers ?? throw new ArgumentNullException(nameof(recognizers));
         _diarizers = diarizers;
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _voices = voices;
     }
 
     /// <summary>The file is acceptable to try: an absolute local path to an existing, non-empty file of a sane size. Throws <see cref="McpToolException"/> otherwise.</summary>
@@ -152,7 +156,8 @@ public sealed class McpFileTranscriber
         var options = new DiarizerRunOptions("offline", _settings().Speakers.EffectiveThreads(isPhone: false), ExecutionProvider: null, PostProcessingOptions.Default);
         using var diarizer = _diarizers.Create(model, options);
         var total = audio.Length / (double)rate;
-        var run = diarizer.Diarize(Blocks(audio, rate, ct), total, new Progress<double>(f => progress?.Report(0.85 + 0.14 * Math.Clamp(f, 0, 1))), ct);
+        using var voice = JobVoices.TryCreate(_voices);
+        var run = diarizer.Diarize(() => Blocks(audio, rate, ct), total, voice is null ? null : voice.EmbedReply, new Progress<double>(f => progress?.Report(0.85 + 0.14 * Math.Clamp(f, 0, 1))), ct);
 
         var layer = SpeakerLayerBuilder.Build(run.Timeline, "r1", document, "v1").Document;
         return (SpeakerNames(layer), null);

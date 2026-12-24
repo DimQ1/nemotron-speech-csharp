@@ -139,8 +139,8 @@ public class LiveTurnSplitTests
     public void Update_ShouldKeepAShortBackchannelInsideTheSurroundingTurn()
     {
         var labeler = new LiveSpeakerLabeler();
-        // Speaker 2 chips in for 0.6 s (two words) while speaker 1 talks.
-        var lines = labeler.Update([Ten()], Timeline(8, (0, 5.0, 1), (5.0, 5.6, 2), (5.6, 8, 1)), 8, final: false);
+        // Speaker 2 chips in for two words (the 5th and 6th, 5.14 to 5.71 s) while speaker 1 talks.
+        var lines = labeler.Update([Ten()], Timeline(8, (0, 5.15, 1), (5.15, 5.7, 2), (5.7, 8, 1)), 8, final: false);
         var line = Assert.Single(lines);
         Assert.Equal(1, line.Channel);
         Assert.Equal(1, labeler.SpeakerCount);

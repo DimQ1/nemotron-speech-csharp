@@ -16,8 +16,9 @@ phrase, or two people at once, is shown, not hidden behind one majority label.
 | App wiring | `MainViewModel.LiveSpeakers.cs` (router, `TranslationSnapshot`, flush after the final labels), `MainViewModel.cs`, `MainPage.xaml(.cs)` (`TranslationTurns`), `Presentation/Controls/LiveSpeakerTurnsView.cs` (overlap header) |
 | Strings | `Main.Speakers.Overlap` in all 16 languages |
 
-The algorithm that labels words is NOT new: `SpeakerAssigner.AssignWords` (mean of the diarizer probabilities over the first 0.5 s of each word, threshold 0.5,
-second channel above the threshold = overlap), the same call that builds the saved History layer. Phase 1b adds only the cut of those word labels into stretches.
+The algorithm that labels words is NOT new: `SpeakerAssigner.AssignWords`, the same call that builds the saved History layer (at the time of this note: mean of the diarizer
+probabilities over the first 0.5 s of each word, threshold 0.5, second channel above the threshold = overlap; since 2026-12-24 the first 0.3 s and the best sequence of speakers
+instead of the threshold, see `diarization-quality.md`). Phase 1b adds only the cut of those word labels into stretches.
 
 ## 2. Choices
 

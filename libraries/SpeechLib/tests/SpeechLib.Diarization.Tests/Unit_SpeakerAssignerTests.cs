@@ -18,6 +18,14 @@ public sealed class Unit_SpeakerAssignerTests
         return SpeakerActivityTimeline.FromMatrix(m);
     }
 
+    private static SpeakerActivityTimeline Matrix(int frames, params (int From, int To, int Speaker, float P)[] parts)
+    {
+        var m = new float[frames * 8];
+        foreach (var (from, to, k, p) in parts)
+            for (int f = from; f < to; f++) m[f * 8 + k] = p;
+        return SpeakerActivityTimeline.FromMatrix(m);
+    }
+
     [Fact]
     public void AssignWords_ShouldPickTheTopSpeakerOfTheWindow()
     {
@@ -33,19 +41,69 @@ public sealed class Unit_SpeakerAssignerTests
     [Fact]
     public void AssignWords_ShouldAnchorTheWindowAtTheWordStart()
     {
-        // The word starts 0.1 s before speaker 1 takes over but runs far into speaker 1's turn: the 0.5 s anchor still
-        // sees 0.4 s of speaker 1 and 0.1 s of speaker 0, so speaker 1 wins. With a 0.2 s anchor the window would split 10:10 and neither would reach the threshold.
-        var words = new[] { W("x", 2.9, 5.0) };
-        Assert.Equal(1, SpeakerAssigner.AssignWords(Timeline(), words)[0].Speaker);
+        // The last word of speaker 0 runs on into speaker 1's turn: only its first 0.3 s count, 0.2 s of them speaker 0.
+        Assert.Equal(0, SpeakerAssigner.AssignWords(Timeline(), [W("x", 2.8, 5.0)])[0].Speaker);
 
-        // Window [5.9, 6.4) holds only 0.1 s of speaker 1 (mean 0.18): below the threshold, nothing to inherit.
+        // The word starts 0.1 s before speaker 1 takes over: 0.2 s of the window are speaker 1.
+        Assert.Equal(1, SpeakerAssigner.AssignWords(Timeline(), [W("x", 2.9, 5.0)])[0].Speaker);
+    }
+
+    [Fact]
+    public void AssignWords_ShouldBelieveTheStrongestSpeakerBelowTheThreshold()
+    {
+        // Window [5.9, 6.2) holds 0.1 s of speaker 1 (mean 0.3): weak, but nobody else was heard.
         var l = SpeakerAssigner.AssignWords(Timeline(), [W("y", 5.9, 7.5)]);
-        Assert.Equal(-1, l[0].Speaker);
+        Assert.Equal(1, l[0].Speaker);
+        Assert.Equal(0.3f, l[0].Probability, 3);
         Assert.False(l[0].IsInherited);
     }
 
     [Fact]
-    public void AssignWords_ShouldInheritThePreviousSpeakerWhenNothingIsAboveThreshold()
+    public void AssignWords_ShouldTakeAWeakWordAfterAChangeFromTheNewSpeaker()
+    {
+        // Speaker 1 answers softly (0.4) right after speaker 0: the former rule gave the answer to speaker 0.
+        var t = Matrix(400, (0, 200, 0, 0.9f), (205, 300, 1, 0.4f));
+        var l = SpeakerAssigner.AssignWords(t, [W("question", 1.5, 2.0), W("well", 2.1, 2.4), W("yes", 2.45, 2.8)]);
+        Assert.Equal([0, 1, 1], l.Select(x => x.Speaker));
+        Assert.False(l[1].IsInherited);
+    }
+
+    [Fact]
+    public void AssignWords_ShouldNotJumpForASlightlyStrongerNeighbour()
+    {
+        // One word in the middle of speaker 0's sentence where speaker 1 is a little stronger (0.55 against 0.45).
+        var t = Matrix(400, (0, 400, 0, 0.9f), (100, 130, 0, 0.45f), (100, 130, 1, 0.55f));
+        WordTiming[] words = [W("a", 0.5, 0.9), W("b", 1.0, 1.3), W("c", 1.35, 1.7)];
+        var l = SpeakerAssigner.AssignWords(t, words);
+        Assert.Equal([0, 0, 0], l.Select(x => x.Speaker));
+        Assert.Equal(1, l[1].OtherSpeaker);
+        Assert.Equal(0.45f, l[1].Probability, 3);
+
+        var free = SpeakerAssigner.AssignWords(t, words, new SpeakerAssignmentOptions { ChangeCost = 0 });
+        Assert.Equal([0, 1, 0], free.Select(x => x.Speaker));
+    }
+
+    [Fact]
+    public void AssignWords_ShouldChangeMoreEasilyAfterAPause()
+    {
+        // The same weak evidence for speaker 1: right after speaker 0's word it is not enough, two seconds later it is.
+        var t = Matrix(600, (0, 100, 0, 0.9f), (100, 600, 0, 0.45f), (100, 600, 1, 0.55f));
+        Assert.Equal([0, 0], SpeakerAssigner.AssignWords(t, [W("a", 0.5, 1.0), W("b", 1.0, 1.4)]).Select(x => x.Speaker));
+        Assert.Equal([0, 1], SpeakerAssigner.AssignWords(t, [W("a", 0.5, 1.0), W("b", 3.0, 3.4)]).Select(x => x.Speaker));
+    }
+
+    [Fact]
+    public void AssignWords_ShouldGiveASilentWordToThePreviousSpeakerEvenBeforeAChange()
+    {
+        var l = SpeakerAssigner.AssignWords(Matrix(500, (0, 100, 0, 0.9f), (300, 500, 1, 0.9f)),
+            [W("a", 0.5, 0.9), W("silent", 1.5, 1.9), W("b", 3.1, 3.5)]);
+        Assert.Equal([0, 0, 1], l.Select(x => x.Speaker));
+        Assert.True(l[1].IsInherited);
+        Assert.Equal(0f, l[1].Probability);
+    }
+
+    [Fact]
+    public void AssignWords_ShouldInheritThePreviousSpeakerWhenNobodyIsHeard()
     {
         var l = SpeakerAssigner.AssignWords(Timeline(), [W("a", 3.1, 3.5), W("silent", 6.2, 6.6), W("again", 7.0, 7.4)]);
         Assert.Equal(1, l[0].Speaker);
@@ -81,7 +139,7 @@ public sealed class Unit_SpeakerAssignerTests
         // the timeline ends at 9.0 s
         var l = SpeakerAssigner.AssignWords(Timeline(), [W("old", 0.2, 0.6), W("edge", 8.8, 9.6), W("new", 9.5, 9.9), W("newer", 12.0, 12.3)]);
         Assert.False(l[0].IsRevisable);
-        Assert.True(l[1].IsRevisable);          // window [8.8, 9.3) reaches past the frontier but has data
+        Assert.True(l[1].IsRevisable);          // window [8.8, 9.1) reaches past the frontier but has data
         Assert.Equal(1, l[1].Speaker);
         Assert.True(l[2].IsRevisable);          // no data at all: extrapolated from the last frames
         Assert.Equal(1, l[2].Speaker);
@@ -111,13 +169,14 @@ public sealed class Unit_SpeakerAssignerTests
     }
 
     [Fact]
-    public void AssignWords_ShouldRespectTheThresholdOption()
+    public void AssignWords_ShouldRespectTheThresholdAndEvidenceOptions()
     {
-        var words = new[] { W("o", 8.1, 8.5) };
-        var strict = new SpeakerAssignmentOptions { Threshold = 0.95f };
-        Assert.Equal(-1, SpeakerAssigner.AssignWords(Timeline(), words, strict)[0].Speaker);
-        var loose = new SpeakerAssignmentOptions { Threshold = 0.3f };
-        Assert.Equal(1, SpeakerAssigner.AssignWords(Timeline(), words, loose)[0].Speaker);
+        var words = new[] { W("o", 8.1, 8.5) };                        // speaker 1 at 0.9, speaker 0 at 0.6
+        var strict = SpeakerAssigner.AssignWords(Timeline(), words, new SpeakerAssignmentOptions { Threshold = 0.7f })[0];
+        Assert.Equal(1, strict.Speaker);
+        Assert.False(strict.HasOverlap);
+        var deaf = SpeakerAssigner.AssignWords(Timeline(), words, new SpeakerAssignmentOptions { MinEvidence = 0.95f })[0];
+        Assert.False(deaf.IsKnown);
     }
 
     [Fact]

@@ -398,9 +398,6 @@
                 <Border Style="{StaticResource ChipStyle}">
                   <TextBlock Text="{x:Bind PrecisionChip}" Style="{StaticResource ChipTextStyle}" />
                 </Border>
-                <Border Style="{StaticResource ChipStyle}">
-                  <TextBlock Text="{l:Tr Key=Models.Chip.UpTo8Speakers}" Style="{StaticResource ChipTextStyle}" />
-                </Border>
                 <Border Style="{StaticResource ChipStyle}"
                         Background="{ThemeResource ModelsHintBrush}" BorderBrush="Transparent"
                         Visibility="{x:Bind ShowRecommendedChip}">

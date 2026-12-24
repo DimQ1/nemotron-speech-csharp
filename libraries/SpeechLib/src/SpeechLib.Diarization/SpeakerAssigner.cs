@@ -3,12 +3,12 @@ using SpeechLib.Models;
 namespace SpeechLib.Diarization;
 
 /// <summary>Speaker label of one word.</summary>
-/// <param name="Speaker">Channel 0..7, or -1 when nothing is known (no frames, no earlier word to inherit from).</param>
-/// <param name="Probability">Mean probability of <paramref name="Speaker"/> over the word's window (0 when inherited blindly).</param>
-/// <param name="OtherSpeaker">A second channel that is also above the threshold in the window (overlapped speech), or -1.</param>
+/// <param name="Speaker">Channel of the timeline, or -1 when nothing is known (nobody was heard in the word or before it).</param>
+/// <param name="Probability">Mean probability of <paramref name="Speaker"/> over the word's window (0 when nobody was heard in it).</param>
+/// <param name="OtherSpeaker">Another channel that is above the threshold in the window (overlapped speech), or -1.</param>
 /// <param name="OtherProbability">Its mean probability.</param>
 /// <param name="IsRevisable">The window reaches past the diarization frontier: re-run the assignment once more audio was diarized.</param>
-/// <param name="IsInherited">No channel reached the threshold; the label was taken from the previous word.</param>
+/// <param name="IsInherited">Nobody was heard in the window; the label was taken from the previous word.</param>
 public readonly record struct WordSpeaker(int Speaker, float Probability, int OtherSpeaker, float OtherProbability,
     bool IsRevisable, bool IsInherited)
 {
@@ -27,7 +27,7 @@ public readonly record struct SegmentWords(int FirstWord, int WordCount);
 
 /// <summary>Speaker summary of a segment.</summary>
 /// <param name="Speaker">Majority speaker by word duration (by summed activity for time-only segments); -1 if unknown.</param>
-/// <param name="SecondsBySpeaker">Seconds attributed to each of the 8 channels.</param>
+/// <param name="SecondsBySpeaker">Seconds attributed to each channel (8, or more when a label names a later one).</param>
 /// <param name="HasSpeakerChange">More than one speaker has a meaningful share (at least 15 % of the attributed time and 0.3 s).</param>
 /// <param name="OverlapSeconds">Seconds of words that carry an overlapping second speaker.</param>
 /// <param name="IsRevisable">At least one word is provisional.</param>
@@ -41,15 +41,31 @@ public sealed record SegmentSpeaker(int Speaker, IReadOnlyList<double> SecondsBy
 /// <summary>Tuning of <see cref="SpeakerAssigner"/>.</summary>
 public sealed record SpeakerAssignmentOptions
 {
-    /// <summary>A channel counts when its windowed mean is at least this.</summary>
+    /// <summary>A second channel counts as overlapped speech when its windowed mean is at least this.</summary>
     public float Threshold { get; init; } = 0.5f;
+
+    /// <summary>
+    /// Below this windowed mean of the strongest channel nobody was heard in the word: it says nothing about the speaker and takes the
+    /// previous word's. Between this and <see cref="Threshold"/> the strongest channel still decides: a word at a change of speakers or
+    /// in soft speech often has 0.3 to 0.5, and inheriting there was the main source of words with a wrong speaker.
+    /// </summary>
+    public float MinEvidence { get; init; } = 0.1f;
 
     /// <summary>
     /// Window length from the word's start: <c>[start, min(end, start + Anchor))</c>. The onset anchor keeps a word whose
     /// timing runs on (a trailing punctuation emission stretches the end into the next speaker's turn) from picking up
-    /// the next speaker. Not tuned on real transcripts; 0.5 s is the starting value.
+    /// the next speaker. Measured on 16 AMI meetings: docs/research/asr/diarization-quality.md.
     /// </summary>
-    public double AnchorSeconds { get; set; } = 0.5;
+    public double AnchorSeconds { get; set; } = 0.3;
+
+    /// <summary>
+    /// What a change of speakers between two words costs, in log-odds: a word leaves the previous speaker only when its own (and the
+    /// following words') evidence is worth more. 0 = every word on its own.
+    /// </summary>
+    public double ChangeCost { get; set; } = 1.0;
+
+    /// <summary>The cost falls with the pause between the words as exp(-pause / this): after a pause anybody may speak.</summary>
+    public double ChangeCostPauseSeconds { get; set; } = 0.5;
 
     /// <summary>Windows shorter than this are widened symmetrically-forward to it (zero-length word timings).</summary>
     public double MinWindowSeconds { get; set; } = 0.03;
@@ -70,14 +86,14 @@ public sealed record SpeakerAssignmentOptions
 /// </summary>
 public static class SpeakerAssigner
 {
-    private const int N = SpeakerActivityTimeline.Speakers;
     private const double Frame = SpeakerActivityTimeline.FrameSeconds;
 
     /// <summary>
-    /// One label per word, in word order. Per word: mean of the probabilities over <c>[start, min(end, start + anchor))</c>,
-    /// top channel wins if it reaches the threshold; otherwise the previous word's speaker is inherited. Words whose
-    /// window reaches past the timeline's frontier are flagged <see cref="WordSpeaker.IsRevisable"/>; those with no frames
-    /// at all get the speaker active at the frontier (or the previous word's).
+    /// One label per word, in word order. Per word: mean of the probabilities over <c>[start, min(end, start + anchor))</c>; the labels are
+    /// the sequence with the most evidence (log-odds of those means) when every change of speakers costs
+    /// <see cref="SpeakerAssignmentOptions.ChangeCost"/> (Viterbi). Words in which nobody was heard follow the previous word; before
+    /// the first heard word they stay unknown. Words whose window reaches past the timeline's frontier are flagged
+    /// <see cref="WordSpeaker.IsRevisable"/>; those with no frames at all are judged by the last frames before the frontier.
     /// </summary>
     public static WordSpeaker[] AssignWords(SpeakerActivityTimeline timeline, IReadOnlyList<WordTiming> words,
         SpeakerAssignmentOptions? options = null)
@@ -85,69 +101,119 @@ public static class SpeakerAssigner
         ArgumentNullException.ThrowIfNull(timeline);
         ArgumentNullException.ThrowIfNull(words);
         options ??= new SpeakerAssignmentOptions();
-        var result = new WordSpeaker[words.Count];
-        long frontier = timeline.FrameCount;
-        long first = timeline.FirstFrame;
-        Span<float> mean = stackalloc float[N];
-        int previous = -1;
+        int count = words.Count;
+        int channels = timeline.Channels;
+        var result = new WordSpeaker[count];
+        if (count == 0)
+            return result;
 
-        for (int i = 0; i < words.Count; i++)
+        var means = new float[count * channels];
+        var heard = new bool[count];
+        var revisable = new bool[count];
+        for (int i = 0; i < count; i++)
         {
-            double t0 = words[i].StartSeconds;
-            double t1 = Math.Max(words[i].EndSeconds, t0);
-            double end = Math.Min(t1, t0 + options.AnchorSeconds);
-            end = Math.Max(end, t0 + options.MinWindowSeconds);
-            long f0 = (long)Math.Floor(t0 / Frame + 1e-9);
-            long f1 = Math.Max(f0 + 1, (long)Math.Ceiling(end / Frame - 1e-9));
-            bool revisable = f1 > frontier;
+            var mean = means.AsSpan(i * channels, channels);
+            revisable[i] = ReadWindow(timeline, words[i], options, mean);
+            heard[i] = mean[Top(mean)] >= options.MinEvidence;
+        }
 
-            WordSpeaker label;
-            int n = timeline.Average(f0, f1, mean);
-            if (n == 0)
+        var speakers = BestSequence(words, means, heard, options);
+        for (int i = 0; i < count; i++)
+        {
+            int speaker = speakers[i];
+            if (!heard[i])
             {
-                label = f0 >= frontier
-                    ? Provisional(timeline, options, previous)
-                    : f0 < first ? new WordSpeaker(previous, 0f, -1, 0f, false, previous >= 0) : WordSpeaker.Unknown;
-                if (f0 >= frontier) label = label with { IsRevisable = true };
-            }
-            else
-            {
-                label = FromMean(mean, options.Threshold, previous, revisable);
+                result[i] = new WordSpeaker(speaker, 0f, -1, 0f, revisable[i], IsInherited: speaker >= 0);
+                continue;
             }
 
-            result[i] = label;
-            if (label.Speaker >= 0) previous = label.Speaker;
+            var mean = means.AsSpan(i * channels, channels);
+            int other = -1;
+            for (int k = 0; k < channels; k++)
+                if (k != speaker && mean[k] >= options.Threshold && (other < 0 || mean[k] > mean[other])) other = k;
+            result[i] = new WordSpeaker(speaker, mean[speaker], other, other >= 0 ? mean[other] : 0f, revisable[i], false);
         }
         return result;
     }
 
-    private static WordSpeaker FromMean(ReadOnlySpan<float> mean, float threshold, int previous, bool revisable)
+    /// <summary>Mean probabilities of the word's window; true when the window reaches past the frontier.</summary>
+    private static bool ReadWindow(SpeakerActivityTimeline timeline, WordTiming word, SpeakerAssignmentOptions options, Span<float> mean)
     {
-        int top = 0;
-        for (int k = 1; k < N; k++) if (mean[k] > mean[top]) top = k;
-        if (mean[top] < threshold)
-            return new WordSpeaker(previous, 0f, -1, 0f, revisable, IsInherited: previous >= 0);
-
-        int other = -1;
-        for (int k = 0; k < N; k++)
-            if (k != top && mean[k] >= threshold && (other < 0 || mean[k] > mean[other])) other = k;
-        return new WordSpeaker(top, mean[top], other, other >= 0 ? mean[other] : 0f, revisable, false);
+        double t0 = word.StartSeconds;
+        double end = Math.Min(Math.Max(word.EndSeconds, t0), t0 + options.AnchorSeconds);
+        end = Math.Max(end, t0 + options.MinWindowSeconds);
+        long f0 = (long)Math.Floor(t0 / Frame + 1e-9);
+        long f1 = Math.Max(f0 + 1, (long)Math.Ceiling(end / Frame - 1e-9));
+        long frontier = timeline.FrameCount;
+        if (timeline.Average(f0, f1, mean) == 0)
+        {
+            mean.Clear();
+            if (f0 >= frontier)   // not diarized yet: whoever was speaking last
+            {
+                timeline.Average(frontier - Math.Max(1, (long)Math.Round(options.ProvisionalLookbackSeconds / Frame)), frontier, mean);
+                if (mean[Top(mean)] < options.Threshold)
+                    mean.Clear();
+            }
+        }
+        return f1 > frontier;
     }
 
-    /// <summary>Label for a word that starts after the frontier: the speaker over the last frames, else the previous word's.</summary>
-    private static WordSpeaker Provisional(SpeakerActivityTimeline timeline, SpeakerAssignmentOptions options, int previous)
+    private static int Top(ReadOnlySpan<float> mean)
     {
-        long end = timeline.FrameCount;
-        long from = end - Math.Max(1, (long)Math.Round(options.ProvisionalLookbackSeconds / Frame));
-        Span<float> mean = stackalloc float[N];
-        if (timeline.Average(from, end, mean) > 0)
+        int top = 0;
+        for (int k = 1; k < mean.Length; k++) if (mean[k] > mean[top]) top = k;
+        return top;
+    }
+
+    private static int[] BestSequence(IReadOnlyList<WordTiming> words, float[] means, bool[] heard, SpeakerAssignmentOptions options)
+    {
+        int count = words.Count, channels = means.Length / count;
+        var speakers = new int[count];
+        int first = Array.IndexOf(heard, true);
+        Array.Fill(speakers, -1, 0, first < 0 ? count : first);
+        if (first < 0)
+            return speakers;
+
+        Span<double> score = stackalloc double[channels];
+        score.Clear();
+        var from = new byte[count * channels];   // for word i and speaker k: the speaker of word i - 1 on the best way there
+        for (int i = first; i < count; i++)
         {
-            int top = 0;
-            for (int k = 1; k < N; k++) if (mean[k] > mean[top]) top = k;
-            if (mean[top] >= options.Threshold)
-                return new WordSpeaker(top, mean[top], -1, 0f, true, false);
+            if (i > first)
+            {
+                int best = 0;
+                for (int k = 1; k < channels; k++) if (score[k] > score[best]) best = k;
+                double pause = Math.Max(0, words[i].StartSeconds - Math.Max(words[i - 1].EndSeconds, words[i - 1].StartSeconds));
+                double changed = score[best] - options.ChangeCost * Math.Exp(-pause / options.ChangeCostPauseSeconds);
+                for (int k = 0; k < channels; k++)
+                {
+                    bool stay = score[k] >= changed;
+                    from[i * channels + k] = (byte)(stay ? k : best);
+                    if (!stay) score[k] = changed;
+                }
+            }
+            if (heard[i])
+                for (int k = 0; k < channels; k++) score[k] += LogOdds(means[i * channels + k]);
         }
-        return new WordSpeaker(previous, 0f, -1, 0f, true, previous >= 0);
+
+        int last = 0;
+        for (int k = 1; k < channels; k++) if (score[k] > score[last]) last = k;
+        for (int i = count - 1; i >= first; i--)
+        {
+            speakers[i] = last;
+            last = from[i * channels + last];
+        }
+
+        // Nobody was heard in these words, so a change that the sequence puts there belongs to the next heard word.
+        for (int i = first + 1; i < count; i++)
+            if (!heard[i]) speakers[i] = speakers[i - 1];
+        return speakers;
+    }
+
+    private static double LogOdds(float p)
+    {
+        double q = Math.Clamp(p, 1e-3, 1 - 1e-3);
+        return Math.Log(q / (1 - q));
     }
 
     /// <summary>
@@ -163,6 +229,8 @@ public static class SpeakerAssigner
         if (labels.Count != words.Count)
             throw new ArgumentException("labels must have one entry per word.", nameof(labels));
         options ??= new SpeakerAssignmentOptions();
+        int channels = SpeakerActivityTimeline.Speakers;
+        foreach (var l in labels) channels = Math.Max(channels, l.Speaker + 1);
 
         var result = new SegmentSpeaker[segments.Count];
         for (int s = 0; s < segments.Count; s++)
@@ -170,7 +238,7 @@ public static class SpeakerAssigner
             var seg = segments[s];
             if (seg.FirstWord < 0 || seg.WordCount < 0 || seg.FirstWord + seg.WordCount > words.Count)
                 throw new ArgumentOutOfRangeException(nameof(segments), $"Segment {s} ({seg}) is outside the word list.");
-            var by = new double[N];
+            var by = new double[channels];
             double overlap = 0;
             bool revisable = false;
             for (int w = seg.FirstWord; w < seg.FirstWord + seg.WordCount; w++)
@@ -200,16 +268,17 @@ public static class SpeakerAssigner
         long f1 = Math.Max(f0 + 1, (long)Math.Ceiling(endSeconds / Frame - 1e-9));
         long from = Math.Max(f0, timeline.FirstFrame);
         long to = Math.Min(f1, timeline.FrameCount);
-        var by = new double[N];
+        int channels = timeline.Channels;
+        var by = new double[channels];
         double overlap = 0;
         if (to > from)
         {
             var rows = timeline.CopyRange(from, to);
-            for (int i = 0; i < rows.Length; i += N)
+            for (int i = 0; i < rows.Length; i += channels)
             {
                 int active = 0;
-                for (int k = 0; k < N; k++) if (rows[i + k] >= options.Threshold) active++;
-                for (int k = 0; k < N; k++) if (rows[i + k] >= options.Threshold) by[k] += Frame;
+                for (int k = 0; k < channels; k++) if (rows[i + k] >= options.Threshold) active++;
+                for (int k = 0; k < channels; k++) if (rows[i + k] >= options.Threshold) by[k] += Frame;
                 if (active >= 2) overlap += Frame;
             }
         }
@@ -220,13 +289,13 @@ public static class SpeakerAssigner
     {
         double total = 0;
         int top = -1;
-        for (int k = 0; k < N; k++)
+        for (int k = 0; k < by.Length; k++)
         {
             total += by[k];
             if (by[k] > 0 && (top < 0 || by[k] > by[top])) top = k;
         }
         int significant = 0;
-        for (int k = 0; k < N; k++)
+        for (int k = 0; k < by.Length; k++)
             if (by[k] >= o.SpeakerChangeSeconds && by[k] >= o.SpeakerChangeShare * total) significant++;
         return new SegmentSpeaker(top, by, significant > 1, overlap, revisable);
     }

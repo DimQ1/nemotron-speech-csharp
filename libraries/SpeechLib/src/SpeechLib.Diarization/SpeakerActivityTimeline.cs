@@ -1,15 +1,17 @@
 namespace SpeechLib.Diarization;
 
 /// <summary>
-/// Speaker-activity probabilities at 10 ms resolution, 8 channels per frame, stored in fixed-size pages so a
-/// two-hour recording (720k frames, 23 MB) never needs one large allocation. One writer appends; any number of
-/// readers may query concurrently (all members take an internal lock). Frame <c>f</c> covers
-/// <c>[f * 0.01 s, (f + 1) * 0.01 s)</c>.
+/// Speaker-activity probabilities at 10 ms resolution, 8 channels per frame as the model gives them or one per person
+/// (<see cref="VoiceDiarizer"/>), stored in fixed-size pages so a two-hour recording (720k frames, 23 MB) never needs one large
+/// allocation. One writer appends; any number of readers may query concurrently (all members take an internal lock). Frame
+/// <c>f</c> covers <c>[f * 0.01 s, (f + 1) * 0.01 s)</c>.
 /// </summary>
 public sealed class SpeakerActivityTimeline
 {
-    /// <summary>Speaker channels per frame.</summary>
+    /// <summary>Speaker channels of the diarization model, the default of <see cref="Channels"/>.</summary>
     public const int Speakers = DiarizationConfig.NumSpeakers;
+    /// <summary>Most channels a timeline can have: far more people than anybody tells apart in one recording.</summary>
+    public const int MaxChannels = 64;
     /// <summary>Seconds per frame.</summary>
     public const double FrameSeconds = DiarizationConfig.OutputFrameSeconds;
 
@@ -19,6 +21,17 @@ public sealed class SpeakerActivityTimeline
     private readonly List<float[]> _pages = [];
     private long _pageBase;       // absolute index of _pages[0]
     private long _frameCount;     // absolute end frame (exclusive)
+
+    /// <summary>An empty timeline of <paramref name="channels"/> speakers.</summary>
+    public SpeakerActivityTimeline(int channels = Speakers)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(channels, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(channels, MaxChannels);
+        Channels = channels;
+    }
+
+    /// <summary>Speaker channels per frame.</summary>
+    public int Channels { get; }
 
     /// <summary>First frame still stored; frames below it were discarded by <see cref="DiscardBefore"/>.</summary>
     public long FirstFrame
@@ -35,32 +48,30 @@ public sealed class SpeakerActivityTimeline
     /// <summary>Time covered so far, in seconds: everything before it is final.</summary>
     public double FrontierSeconds => FrameCount * FrameSeconds;
 
-    /// <summary>Builds a timeline from a row-major <c>frames x 8</c> matrix.</summary>
-    public static SpeakerActivityTimeline FromMatrix(ReadOnlySpan<float> probabilities)
+    /// <summary>Builds a timeline from a row-major <c>frames x channels</c> matrix.</summary>
+    public static SpeakerActivityTimeline FromMatrix(ReadOnlySpan<float> probabilities, int channels = Speakers)
     {
-        if (probabilities.Length % Speakers != 0)
-            throw new ArgumentException($"Length {probabilities.Length} is not a multiple of {Speakers}.", nameof(probabilities));
-        var t = new SpeakerActivityTimeline();
+        var t = new SpeakerActivityTimeline(channels);
         t.Append(probabilities);
         return t;
     }
 
-    /// <summary>Appends whole frames (row-major, 8 floats each).</summary>
+    /// <summary>Appends whole frames (row-major, <see cref="Channels"/> floats each).</summary>
     public void Append(ReadOnlySpan<float> rows)
     {
-        if (rows.Length % Speakers != 0)
-            throw new ArgumentException($"Length {rows.Length} is not a multiple of {Speakers}.", nameof(rows));
+        if (rows.Length % Channels != 0)
+            throw new ArgumentException($"Length {rows.Length} is not a multiple of {Channels}.", nameof(rows));
         lock (_lock)
         {
             while (!rows.IsEmpty)
             {
                 long inPage = _frameCount % PageFrames;
                 if (inPage == 0 && _frameCount / PageFrames - _pageBase == _pages.Count)
-                    _pages.Add(new float[PageFrames * Speakers]);
+                    _pages.Add(new float[PageFrames * Channels]);
                 var page = _pages[(int)(_frameCount / PageFrames - _pageBase)];
-                int take = Math.Min(rows.Length / Speakers, PageFrames - (int)inPage);
-                rows[..(take * Speakers)].CopyTo(page.AsSpan((int)inPage * Speakers));
-                rows = rows[(take * Speakers)..];
+                int take = Math.Min(rows.Length / Channels, PageFrames - (int)inPage);
+                rows[..(take * Channels)].CopyTo(page.AsSpan((int)inPage * Channels));
+                rows = rows[(take * Channels)..];
                 _frameCount += take;
             }
         }
@@ -86,20 +97,20 @@ public sealed class SpeakerActivityTimeline
     {
         lock (_lock)
         {
-            if ((uint)speaker >= Speakers || frame >= _frameCount || frame < _pageBase * PageFrames) return 0f;
-            return _pages[(int)(frame / PageFrames - _pageBase)][(int)(frame % PageFrames) * Speakers + speaker];
+            if ((uint)speaker >= Channels || frame >= _frameCount || frame < _pageBase * PageFrames) return 0f;
+            return _pages[(int)(frame / PageFrames - _pageBase)][(int)(frame % PageFrames) * Channels + speaker];
         }
     }
 
     /// <summary>
     /// Mean probability per speaker over frames <c>[from, to)</c>, clipped to the stored range, written into
-    /// <paramref name="mean"/> (8 floats). Returns the number of frames averaged (0 leaves <paramref name="mean"/> zeroed).
+    /// <paramref name="mean"/> (<see cref="Channels"/> floats). Returns the number of frames averaged (0 leaves <paramref name="mean"/> zeroed).
     /// </summary>
     public int Average(long from, long to, Span<float> mean)
     {
-        if (mean.Length < Speakers) throw new ArgumentException("mean needs 8 slots.", nameof(mean));
-        mean[..Speakers].Clear();
-        Span<double> sum = stackalloc double[Speakers];
+        if (mean.Length < Channels) throw new ArgumentException($"mean needs {Channels} slots.", nameof(mean));
+        mean[..Channels].Clear();
+        Span<double> sum = stackalloc double[Channels];
         int n = 0;
         lock (_lock)
         {
@@ -108,13 +119,13 @@ public sealed class SpeakerActivityTimeline
             for (long f = from; f < to; f++)
             {
                 var page = _pages[(int)(f / PageFrames - _pageBase)];
-                int o = (int)(f % PageFrames) * Speakers;
-                for (int k = 0; k < Speakers; k++) sum[k] += page[o + k];
+                int o = (int)(f % PageFrames) * Channels;
+                for (int k = 0; k < Channels; k++) sum[k] += page[o + k];
                 n++;
             }
         }
         if (n == 0) return 0;
-        for (int k = 0; k < Speakers; k++) mean[k] = (float)(sum[k] / n);
+        for (int k = 0; k < Channels; k++) mean[k] = (float)(sum[k] / n);
         return n;
     }
 
@@ -126,11 +137,11 @@ public sealed class SpeakerActivityTimeline
             from = Math.Max(from, _pageBase * PageFrames);
             to = Math.Min(to, _frameCount);
             if (to <= from) return [];
-            var result = new float[(to - from) * Speakers];
+            var result = new float[(to - from) * Channels];
             for (long f = from; f < to; f++)
             {
                 var page = _pages[(int)(f / PageFrames - _pageBase)];
-                Array.Copy(page, (int)(f % PageFrames) * Speakers, result, (f - from) * Speakers, Speakers);
+                Array.Copy(page, (int)(f % PageFrames) * Channels, result, (f - from) * Channels, Channels);
             }
             return result;
         }

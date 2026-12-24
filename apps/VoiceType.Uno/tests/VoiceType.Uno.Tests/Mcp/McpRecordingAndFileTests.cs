@@ -231,9 +231,10 @@ public class McpFileTranscriberTests : IDisposable
 
         private sealed class Job : IJobDiarizer
         {
-            public DiarizerRunResult Diarize(IEnumerable<ReadOnlyMemory<float>> blocks, double totalSeconds, IProgress<double>? progress, CancellationToken cancellationToken)
+            public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+                IProgress<double>? progress, CancellationToken cancellationToken)
             {
-                var samples = blocks.Sum(b => (long)b.Length);
+                var samples = audio().Sum(b => (long)b.Length);
                 var seconds = samples / 16000.0;
                 // Speaker 0 talks to second 4, speaker 1 after it (the first segment is at 1 s, the second at 5 s).
                 var turns = new List<SpeakerTurn> { new(0, 4, 0), new(4, seconds, 1) };

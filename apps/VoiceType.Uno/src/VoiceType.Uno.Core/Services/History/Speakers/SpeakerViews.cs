@@ -63,7 +63,10 @@ public static class SpeakerViews
             layerInfo.Id, layerInfo.Run, layerInfo.Version,
             runInfo?.Model?.Title ?? runInfo?.Model?.Folder ?? Loc.T("Speakers.Layer.DefaultModelTitle"),
             runInfo?.Mode?.Preset ?? "offline",
-            people, segments, stats);
+            people, segments, stats)
+        {
+            PeopleByVoice = runInfo?.Voices is { Judged: > 0 },
+        };
     }
 
     private static string? OverrideFor(SpeakerDirectoryInfo directory, SpeakerLayerSegment segment)

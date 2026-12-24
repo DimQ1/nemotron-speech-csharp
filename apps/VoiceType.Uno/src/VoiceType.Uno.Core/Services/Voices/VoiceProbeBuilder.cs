@@ -10,6 +10,12 @@ public interface IVoiceEmbedder : IDisposable
 
     /// <summary>Unit vectors of equal-length windows (null for a window the model cannot use: too short).</summary>
     IReadOnlyList<float[]?> EmbedBatch(IReadOnlyList<float[]> windows);
+
+    /// <summary>
+    /// Unit vector of one reply, however short: good enough to tell the people of ONE recording apart, not to recognise somebody
+    /// from the library (that takes <see cref="VoiceSpeech.MinWindowSeconds"/>).
+    /// </summary>
+    float[]? EmbedReply(float[] speech) => EmbedBatch([speech])[0];
 }
 
 /// <summary>Reads stretches of a recording as 16 kHz mono floats. Audio is only ever held in memory for the length of one job.</summary>
@@ -26,6 +32,8 @@ public sealed class SpeakerVoiceEmbedder(SpeakerEmbedder embedder) : IVoiceEmbed
 
     public IReadOnlyList<float[]?> EmbedBatch(IReadOnlyList<float[]> windows) =>
         embedder.EmbedBatch(windows).Select(e => e?.Vector).ToList();
+
+    public float[]? EmbedReply(float[] speech) => embedder.Embed(speech, minSamples: 1)?.Vector;
 
     public void Dispose() => embedder.Dispose();
 }

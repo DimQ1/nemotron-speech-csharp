@@ -38,7 +38,8 @@ internal static class McpComposition
             id => HistoryServices.DeletesIfCreated?.Pending.IsRecordingHidden(id) == true);
         var recording = new McpRecordingTools(new MainViewModelRecordingControl(sp.GetRequiredService<MainViewModel>(), ui));
         var transcriber = new McpFileTranscriber(
-            new AppAudioFileReader(), new SelectedModelRecognizerSource(settings), sp.GetService<IDiarizerFactory>(), () => settings.Current.History);
+            new AppAudioFileReader(), new SelectedModelRecognizerSource(settings), sp.GetService<IDiarizerFactory>(), () => settings.Current.History,
+            sp.GetService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>());
         var import = new McpImportTools(
             sp.GetRequiredService<AudioImportCoordinator>(), sp.GetRequiredService<JobQueue>(), sp.GetRequiredService<RecordingStore>());
         return new McpToolSet(history, recording, transcriber, import);

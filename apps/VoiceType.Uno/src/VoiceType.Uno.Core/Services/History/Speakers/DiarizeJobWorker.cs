@@ -8,6 +8,7 @@ using SpeechLib.Audio;
 using SpeechLib.AudioStorage;
 using SpeechLib.Diarization;
 using VoiceType.Uno.Services;
+using VoiceType.Uno.Voices;
 
 namespace VoiceType.Uno.History;
 
@@ -28,19 +29,27 @@ public sealed record DiarizerRunOptions(
     string Preset, int Threads, string? ExecutionProvider, PostProcessingOptions Post);
 
 /// <summary>Output of one run, in terms the History data model stores.</summary>
+/// <param name="Voices">What the voices of the replies decided; null when the run had no voice model.</param>
 public sealed record DiarizerRunResult(
     IReadOnlyList<SpeakerTurn> Turns,
     SpeakerActivityTimeline Timeline,
     double DurationSeconds,
     double ElapsedSeconds,
     DiarizationModeInfo Mode,
-    string ExecutionProvider);
+    string ExecutionProvider,
+    ReplyVoiceStats? Voices = null);
 
 /// <summary>A loaded model ready to diarize one recording. Disposing unloads the model.</summary>
 public interface IJobDiarizer : IDisposable
 {
     /// <summary>Diarizes 16 kHz mono audio that arrives in blocks (memory does not grow with the recording).</summary>
-    DiarizerRunResult Diarize(IEnumerable<ReadOnlyMemory<float>> blocks, double totalSeconds, IProgress<double>? progress, CancellationToken cancellationToken);
+    /// <param name="audio">Reads the recording from its start; called again for the second look at the replies.</param>
+    /// <param name="voice">
+    /// Unit voice vector of a stretch of speech (<see cref="IVoiceEmbedder.EmbedReply"/>). With it the speaker of every reply is decided by
+    /// its own voice and there may be more than 8 people (<see cref="VoiceDiarizer"/>); null = the channels of the model are the speakers.
+    /// </param>
+    DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+        IProgress<double>? progress, CancellationToken cancellationToken);
 }
 
 /// <summary>Seam between the Diarize job and the ONNX model, so the job is testable without the model files.</summary>
@@ -128,8 +137,7 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots, 
         Report(loaded, requested is not null);
         try
         {
-            var diarizer = new OfflineDiarizer(loaded, new OfflineDiarizerOptions { Preset = preset, PostProcessing = options.Post, KeepProbabilities = true });
-            return new Job(loaded, diarizer, preset);
+            return new Job(loaded, new OfflineDiarizerOptions { Preset = preset, PostProcessing = options.Post, KeepProbabilities = true });
         }
         catch
         {
@@ -202,15 +210,15 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots, 
         return DiarizationPreset.Offline;
     }
 
-    private sealed class Job(DiarizationModel model, OfflineDiarizer diarizer, DiarizationPreset preset) : IJobDiarizer
+    private sealed class Job(DiarizationModel model, OfflineDiarizerOptions options) : IJobDiarizer
     {
-        public DiarizerRunResult Diarize(IEnumerable<ReadOnlyMemory<float>> blocks, double totalSeconds, IProgress<double>? progress, CancellationToken cancellationToken)
+        public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+            IProgress<double>? progress, CancellationToken cancellationToken)
         {
-            var result = diarizer.Diarize(blocks, totalSeconds, progress, cancellationToken);
-            var g = model.Config.GetGeometry(preset);
+            var g = model.Config.GetGeometry(options.Preset);
             var mode = new DiarizationModeInfo
             {
-                Preset = DiarizationConfig.ConfigKey(preset),
+                Preset = DiarizationConfig.ConfigKey(options.Preset),
                 LatencySec = Math.Round(g.BufferLatencySeconds, 2),
                 SpkcacheLen = model.Config.Aosc.CacheLen,
                 FifoLen = g.FifoLen,
@@ -218,27 +226,50 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots, 
                 RightContext = g.RightContext,
                 UpdatePeriod = g.UpdatePeriod,
             };
+            if (voice is not null)
+            {
+                var checkedByVoice = new VoiceDiarizer(model, voice, options).Diarize(audio, totalSeconds, progress, cancellationToken);
+                return new DiarizerRunResult(checkedByVoice.Turns, checkedByVoice.Timeline, checkedByVoice.DurationSeconds,
+                    checkedByVoice.ElapsedSeconds, mode, model.ExecutionProvider, checkedByVoice.Voices);
+            }
+            using var diarizer = new OfflineDiarizer(model, options);
+            var result = diarizer.Diarize(audio(), totalSeconds, progress, cancellationToken);
             return new DiarizerRunResult(result.Turns, result.Timeline ?? new SpeakerActivityTimeline(),
                 result.DurationSeconds, result.ElapsedSeconds, mode, model.ExecutionProvider);
         }
 
-        public void Dispose()
+        public void Dispose() => model.Dispose();
+    }
+}
+
+/// <summary>The voice model of a speaker-detection job.</summary>
+public static class JobVoices
+{
+    /// <summary>The installed voice model, or null when there is none or it does not load: speakers are detected without it then.</summary>
+    public static IVoiceEmbedder? TryCreate(IVoiceEmbedderFactory? factory)
+    {
+        try
         {
-            diarizer.Dispose();
-            model.Dispose();
+            return factory?.Create();
+        }
+        catch (DiarizationModelException ex)
+        {
+            Console.WriteLine($"[VoiceType.Uno] Speaker detection without the voice model: {ex.Message}");
+            return null;
         }
     }
 }
 
 /// <summary>
-/// <c>diarize</c> job (design §10, §11.2): decodes the stored audio block by block, runs the diarization model once (one
-/// model instance, unloaded when the job ends), stores the run (<c>diarization/rM.json</c>), labels the words of the version
+/// <c>diarize</c> job (design §10, §11.2): decodes the stored audio block by block, runs the diarization model (one
+/// model instance, unloaded when the job ends), lets the voice of every reply decide who speaks when a voice model is installed
+/// (<see cref="VoiceDiarizer"/>: also the only way to more than 8 people), stores the run (<c>diarization/rM.json</c>), labels the words of the version
 /// with <see cref="SpeakerLayerBuilder"/> and makes the new layer the version's current one.
 /// <list type="bullet">
 /// <item>Cancel and pause stop the model at the next 5 s block; nothing is written. There is no mid-run checkpoint (the run is
 /// fast: RTF about 0.04): an interrupted job starts again, except that a run already stored for this job (the app was killed
 /// between the two writes) is reused, and so is any earlier run of the same model and preset (<c>reuseExistingRun</c>), in which
-/// case only the layer is built, in milliseconds.</item>
+/// case only the layer is built, in milliseconds. A run made without voices is made again once a voice model is there.</item>
 /// <item>The version is <see cref="JobParameters.SourceVersion"/> (set by the previous step of a chain), else the current one.</item>
 /// </list>
 /// </summary>
@@ -252,15 +283,18 @@ public sealed class DiarizeJobWorker
     private readonly Func<HistorySettings> _settings;
     private readonly bool _isPhone;
     private readonly Func<AppInfo> _app;
+    private readonly IVoiceEmbedderFactory? _voices;
 
     public DiarizeJobWorker(
-        RecordingStore store, IDiarizerFactory factory, Func<HistorySettings> settings, bool isPhone = false, Func<AppInfo>? app = null)
+        RecordingStore store, IDiarizerFactory factory, Func<HistorySettings> settings, bool isPhone = false, Func<AppInfo>? app = null,
+        IVoiceEmbedderFactory? voices = null)
     {
         _store = store;
         _factory = factory;
         _settings = settings;
         _isPhone = isPhone;
         _app = app ?? CurrentApp;
+        _voices = voices;
     }
 
     /// <returns>The id of the new speaker layer (<c>s1</c>), or of the run when the recording has no transcript.</returns>
@@ -311,15 +345,17 @@ public sealed class DiarizeJobWorker
     }
 
     /// <summary>A stored run that can stand in for a new one: this job's own, or the same model and preset.</summary>
-    private static DiarizationRunInfo? FindRun(RecordingManifest manifest, HistoryJob job, DiarizerModelRef model, string preset, bool reuse)
+    private DiarizationRunInfo? FindRun(RecordingManifest manifest, HistoryJob job, DiarizerModelRef model, string preset, bool reuse)
     {
         var own = manifest.DiarizationRuns.LastOrDefault(r => r.JobId == job.Id);
         if (own is not null)
             return own;
         if (!reuse)
             return null;
+        var hasVoices = _voices?.ActiveProfile is not null;
         return manifest.DiarizationRuns.LastOrDefault(r =>
             r.Source == DiarizationSources.Job
+            && (r.Voices is not null || !hasVoices)
             && string.Equals(r.Model?.Folder, model.FolderName, StringComparison.OrdinalIgnoreCase)
             && string.Equals(r.Model?.Precision, model.Precision, StringComparison.OrdinalIgnoreCase)
             && string.Equals(r.Mode?.Preset, preset, StringComparison.OrdinalIgnoreCase)
@@ -337,13 +373,14 @@ public sealed class DiarizeJobWorker
         sink.Detail(Loc.F("Speakers.Job.Loading", model.Title));
         cancellationToken.ThrowIfCancellationRequested();
         using var diarizer = _factory.Create(model, options);
+        using var voice = JobVoices.TryCreate(_voices);
         cancellationToken.ThrowIfCancellationRequested();
 
         sink.Detail(Loc.T("Speakers.Job.Detecting"));
         using var audio = RecordingAudioStream.Open(audioPath, DiarizationConfig.SampleRate);
         var total = audio.Length / (double)audio.SampleRate;
         var progress = new Progress95(sink);
-        var result = diarizer.Diarize(Blocks(audio, cancellationToken), total, progress, cancellationToken);
+        var result = diarizer.Diarize(() => Blocks(audio, cancellationToken), total, voice is null ? null : voice.EmbedReply, progress, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         sink.Detail(Loc.T("Speakers.Job.Saving"));
@@ -378,8 +415,11 @@ public sealed class DiarizeJobWorker
                 Threshold = post.Threshold,
                 MinSpeechSec = post.MinTurnSeconds,
                 MinSilenceSec = post.MergeGapSeconds,
-                MaxSpeakers = parameters.MaxSpeakers ?? DiarizationConfig.NumSpeakers,
+                MaxSpeakers = parameters.MaxSpeakers ?? Math.Max(DiarizationConfig.NumSpeakers, result.Timeline.Channels),
             },
+            Voices = result.Voices is { } v
+                ? new DiarizationVoicesInfo { Space = voice?.Profile.Space, Windowed = v.Windowed, Replies = v.Replies, Judged = v.Judged, Moved = v.Moved }
+                : null,
             Settings = JsonValues.Settings(("executionProvider", result.ExecutionProvider), ("threads", threads)),
             App = _app(),
             Stats = new DiarizationRunStats
@@ -409,6 +449,7 @@ public sealed class DiarizeJobWorker
 
     private static IEnumerable<ReadOnlyMemory<float>> Blocks(RecordingAudioStream audio, CancellationToken cancellationToken)
     {
+        audio.Seek(0);
         var rate = audio.SampleRate;
         var block = new float[(int)(BlockSeconds * rate)];
         StreamingResampler? resampler = rate == DiarizationConfig.SampleRate ? null : new StreamingResampler(rate, DiarizationConfig.SampleRate);

@@ -68,6 +68,26 @@ public sealed class DiarizationRunStats
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }
 
+/// <summary>How the voices of the replies took part in a run (<see cref="SpeechLib.Diarization.VoiceDiarizer"/>).</summary>
+public sealed class DiarizationVoicesInfo
+{
+    /// <summary>Vector space of the voice model, e.g. <c>campplus-zh-en-advanced@1</c>. The vectors themselves are never stored.</summary>
+    public string? Space { get; set; }
+
+    /// <summary>More people than the diarization model can follow: independent windows, put together by voice.</summary>
+    public bool Windowed { get; set; }
+    public int Replies { get; set; }
+
+    /// <summary>Replies with enough speech of one person for a voice.</summary>
+    public int Judged { get; set; }
+
+    /// <summary>Replies whose voice gave them another speaker than their channel.</summary>
+    public int Moved { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+}
+
 /// <summary><c>manifest.diarizationRuns[]</c>: one run of the model over the audio (or a live stream).</summary>
 public sealed class DiarizationRunInfo
 {
@@ -83,6 +103,9 @@ public sealed class DiarizationRunInfo
     public DiarizationModelInfo? Model { get; set; }
     public DiarizationModeInfo? Mode { get; set; }
     public DiarizationPostInfo? Post { get; set; }
+
+    /// <summary>Null when the speakers are the channels of the model as they are: live runs, older runs, no voice model installed.</summary>
+    public DiarizationVoicesInfo? Voices { get; set; }
     public Dictionary<string, JsonElement>? Settings { get; set; }
     public AppInfo? App { get; set; }
     public DiarizationRunStats? Stats { get; set; }
