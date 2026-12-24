@@ -24,7 +24,7 @@ base = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(base)
 NEW = json.loads((HERE / VERSION / "texts.json").read_text(encoding="utf-8"))
 
-# (folder, file, caption), at most 30: caption = a key of "captions" in texts.json, or the index of a 2.0 caption.
+# (folder, file, caption), at most 10 (the listing page takes no eleventh one): caption = a key of "captions" in texts.json, or the index of a 2.0 caption.
 SCREENSHOTS = [
     ("v2.3.0", "01-meeting-offer.png", "offer"),
     ("v2.3.0", "06-meeting-recording.png", "recording"),
@@ -36,7 +36,6 @@ SCREENSHOTS = [
     ("v2.3.0", "05-voices.png", "voices"),
     ("v2.3.0", "04-meetings-settings.png", "meetings"),
     ("v2.0.0", "05-typing-into-apps.png", 4),
-    ("v2.0.0", "06-hotkeys.png", 5),
 ]
 
 
