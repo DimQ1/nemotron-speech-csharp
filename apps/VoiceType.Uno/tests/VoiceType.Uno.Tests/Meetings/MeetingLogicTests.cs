@@ -199,4 +199,88 @@ public class MeetingLogicTests
         Assert.Equal(0, erased.Samples);
         Assert.Empty(erased.Take());
     }
+
+    // ── Another program while one is pending ────────────────────────────────
+
+    [Fact]
+    public void Candidate_DictatingBrowser_ShouldPassToAMeetingProgramWithoutANewCapture()
+    {
+        var detector = Detector();
+        Assert.Equal([MeetingActionKind.StartCapture], Hold(detector, 20, A("chrome", true)));
+
+        var kinds = Hold(detector, 6, A("chrome", true), A("zoom", true));
+
+        Assert.Equal([MeetingActionKind.Offer], kinds); // no Discard, no StartCapture, no Trim: the browser still records
+        Assert.Equal("zoom", detector.Program!.Key);
+    }
+
+    [Fact]
+    public void Candidate_ReleasedProgram_ShouldKeepOnlyWhatFollowsTheNewOne()
+    {
+        var detector = Detector();
+        Hold(detector, 20, A("chrome", true));
+
+        var actions = detector.Update([A("zoom", true)]);
+
+        var trim = Assert.Single(actions);
+        Assert.Equal(MeetingActionKind.Trim, trim.Kind);
+        Assert.Equal(TimeSpan.Zero, trim.Keep);
+        Assert.Equal(MeetingStage.Candidate, detector.Stage);
+        Assert.Equal("zoom", detector.Program!.Key);
+    }
+
+    [Fact]
+    public void Candidate_QualifyingBrowser_ShouldNotBePassedOn()
+    {
+        var detector = Detector();
+        Hold(detector, 3, A("chrome", true, true));
+
+        detector.Update([A("chrome", true, true), A("zoom", true)]);
+
+        Assert.Equal("chrome", detector.Program!.Key);
+    }
+
+    [Fact]
+    public void Offer_ForABrowser_ShouldGiveWayToAMeetingProgramAfterItsOwnDelay()
+    {
+        var detector = Detector();
+        Hold(detector, 16, A("chrome", true, true));
+        Assert.Equal(MeetingStage.Offered, detector.Stage);
+
+        Assert.Empty(Hold(detector, 4, A("chrome", true, true), A("zoom", true)));
+        var kinds = Hold(detector, 3, A("chrome", true, true), A("zoom", true));
+
+        Assert.Equal([MeetingActionKind.WithdrawOffer, MeetingActionKind.Offer], kinds);
+        Assert.Equal("zoom", detector.Program!.Key);
+        detector.Decline();
+        Assert.Empty(Hold(detector, 30, A("chrome", true, true))); // the replaced offer does not come back
+    }
+
+    [Fact]
+    public void Offer_ForAMeetingProgramInCall_ShouldStayWhenAnotherStarts()
+    {
+        var detector = Detector();
+        Hold(detector, 6, A("teams", true));
+
+        Assert.Empty(Hold(detector, 30, A("teams", true), A("zoom", true)));
+        Assert.Equal("teams", detector.Program!.Key);
+    }
+
+    [Fact]
+    public void Offer_ForAnEndedCall_ShouldPassToTheNextAndEraseTheOldSound()
+    {
+        var detector = Detector();
+        Hold(detector, 6, A("teams", true));
+        Hold(detector, 10);
+
+        var actions = new List<MeetingAction>();
+        for (var i = 0; i < 7; i++)
+        {
+            actions.AddRange(detector.Update([A("zoom", true)]));
+            _time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        Assert.Equal([MeetingActionKind.WithdrawOffer, MeetingActionKind.Trim, MeetingActionKind.Offer], Kinds(actions));
+        Assert.InRange(actions[1].Keep.TotalSeconds, 5, 7);
+    }
 }

@@ -244,6 +244,9 @@ public sealed class MeetingController : IAsyncDisposable
                     _early?.Discard();
                     _early = null;
                     break;
+                case MeetingActionKind.Trim:
+                    _early?.PreRoll.KeepLast(action.Keep);
+                    break;
                 case MeetingActionKind.Offer:
                     _prompter.Offer(action.Program!);
                     break;

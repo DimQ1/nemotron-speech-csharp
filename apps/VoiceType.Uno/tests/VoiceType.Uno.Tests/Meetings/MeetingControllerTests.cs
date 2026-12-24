@@ -98,6 +98,25 @@ public class MeetingControllerTests
     private static readonly AudioClient ZoomMic = new(1, "Zoom", true, true);
 
     [Fact]
+    public async Task CandidatePassedToAnotherProgram_KeepsTheSameCaptureAndItsSound()
+    {
+        var controller = await StartAsync();
+        var browser = new AudioClient(2, "chrome", true, true);
+        _source.Emit(browser);
+        Thread.Sleep(100); // the fake delivers a batch every few milliseconds
+        Hold(10, browser);
+
+        Hold(6, browser, ZoomMic);
+
+        Assert.Equal(["offer zoom"], _prompter.Log);
+        Assert.Single(_capture.Sources); // never stopped or reopened
+        controller.Answer(MeetingAnswer.Record);
+        Assert.True(_recorder.Handover!.KeptSamples > 0);
+        _recorder.Set(false);
+        await controller.DisposeAsync();
+    }
+
+    [Fact]
     public async Task Record_HandsOverTheCaptureThatRanSinceTheMicrophoneWasOn()
     {
         var controller = await StartAsync();

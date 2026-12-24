@@ -102,6 +102,11 @@ Rules:
 - Only a recording this feature started is stopped automatically. After the user pauses, types into the field or changes the
   source, it is the user's and is never stopped from here.
 - A second call that starts meanwhile is part of the same recording.
+- A candidate that is not becoming a call (web dictation) passes at once to another allowed program that holds the microphone
+  and qualifies (meeting programs first). An unanswered offer passes too, after the newcomer has qualified for its own T_on,
+  when it is a meeting program and the offered one is not, or the offered one released the microphone; the replaced program is
+  not asked about again while it goes on. The early buffer goes on to the newcomer. Only when the earlier program has released
+  all audio is the sound older than the newcomer's first microphone use erased.
 - VoiceType's own process and helpers are excluded.
 - A muted call stays "on": the end needs **both** directions silent. How each program treats the microphone when muted is
   **not tested**; on the web a browser may release the device when muted.

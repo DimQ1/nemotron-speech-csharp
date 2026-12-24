@@ -46,9 +46,11 @@ public enum MeetingActionKind
     StartRecording,
     AskStillThere,
     StopRecording,
+    /// <summary>Erase the kept sound that is older than <see cref="MeetingAction.Keep"/>.</summary>
+    Trim,
 }
 
-public sealed record MeetingAction(MeetingActionKind Kind, MeetingProgram? Program = null);
+public sealed record MeetingAction(MeetingActionKind Kind, MeetingProgram? Program = null, TimeSpan Keep = default);
 
 /// <summary>
 /// Decides when a call starts and ends (design voicetype-uno-meetings §5). Pure: it is fed snapshots of program activity and
@@ -63,6 +65,7 @@ public sealed class MeetingDetector
     private Dictionary<string, ProgramActivity> _now = [];
     private readonly Dictionary<string, DateTimeOffset?> _suppressed = []; // key -> when it fell silent
     private readonly HashSet<string> _meeting = [];                        // programs of the running recording
+    private readonly Dictionary<string, Held> _held = [];                  // who holds the microphone, since when
     private MeetingProgram? _program;
     private DateTimeOffset _since, _qualifiedSince, _lastQualified, _lastAudio, _lastCapture, _lastSound;
     private bool _qualifying, _owned, _asked, _busy;
@@ -91,6 +94,7 @@ public sealed class MeetingDetector
         var actions = new List<MeetingAction>();
         var now = _time.GetUtcNow();
         ReleaseSuppressed(now);
+        TrackHeld(now);
         var settings = _settings();
 
         switch (Stage)
@@ -115,7 +119,9 @@ public sealed class MeetingDetector
                 break;
 
             case MeetingStage.Offered:
-                if (settings.ModeFor(_program!) == MeetingMode.Off || IsOver(now))
+                if (Successor(settings, now, offered: true) is { } next)
+                    PassOffer(actions, settings, next, now);
+                else if (settings.ModeFor(_program!) == MeetingMode.Off || IsOver(now))
                     Drop(actions, withdraw: true);
                 break;
 
@@ -195,7 +201,7 @@ public sealed class MeetingDetector
         var mode = settings.ModeFor(_program!);
         var activity = _now.GetValueOrDefault(_program!.Key);
         var twoWay = _program.Class != MeetingProgramClass.Meeting;
-        var qualifies = activity is { Capturing: true } && (!twoWay || activity.Playing);
+        var qualifies = activity is not null && Qualifies(activity);
         if (activity is { Capturing: true })
             _lastAudio = now;
 
@@ -211,6 +217,14 @@ public sealed class MeetingDetector
         else if (_qualifying && now - _lastQualified > _timings.Gap)
         {
             _qualifying = false;
+        }
+
+        // A candidate that is not becoming a call (web dictation) does not stand in the way of a program that is.
+        if ((!_qualifying || mode == MeetingMode.Off) && Successor(settings, now, offered: false) is { } next)
+        {
+            PassTo(actions, next, now);
+            Advance(actions, settings, now);
+            return;
         }
 
         if (mode == MeetingMode.Off)
@@ -237,6 +251,83 @@ public sealed class MeetingDetector
         {
             _suppressed[_program.Key] = null;
             Drop(actions, withdraw: false);
+        }
+    }
+
+    private static bool Qualifies(ProgramActivity a) =>
+        a.Capturing && (a.Program.Class == MeetingProgramClass.Meeting || a.Playing);
+
+    private static TimeSpan OnTime(MeetingTimings timings, MeetingProgram program) =>
+        program.Class == MeetingProgramClass.Meeting ? timings.MeetingOn : timings.TwoWayOn;
+
+    private void TrackHeld(DateTimeOffset now)
+    {
+        foreach (var (key, a) in _now)
+        {
+            if (!a.Capturing)
+                continue;
+            var held = _held.TryGetValue(key, out var known) ? known : new Held(now, now, null, now);
+            held = held with { Seen = now };
+            if (Qualifies(a))
+                held = held with { Qualified = held.Qualified ?? now, LastQualified = now };
+            _held[key] = held;
+        }
+
+        foreach (var (key, held) in _held.ToList())
+        {
+            if (now - held.Seen > _timings.Gap)
+                _held.Remove(key);
+            else if (now - held.LastQualified > _timings.Gap)
+                _held[key] = held with { Qualified = null };
+        }
+    }
+
+    /// <summary>
+    /// Another allowed program that takes over the current one: it qualifies now; for an offer it has also done so long
+    /// enough, and is a meeting program while the offered one is not, or the offered one gave up the microphone.
+    /// Meeting programs first.
+    /// </summary>
+    private MeetingProgram? Successor(MeetingSettings settings, DateTimeOffset now, bool offered)
+    {
+        var released = _now.GetValueOrDefault(_program!.Key) is not { Capturing: true };
+        return _now.Values
+            .Where(a => a.Program.Key != _program.Key && Qualifies(a) && !_suppressed.ContainsKey(a.Program.Key)
+                && settings.ModeFor(a.Program) != MeetingMode.Off)
+            .Where(a => !offered
+                || (_held.TryGetValue(a.Program.Key, out var held) && held.Qualified is { } since
+                    && now - since >= OnTime(_timings, a.Program)
+                    && (released || (a.Program.Class == MeetingProgramClass.Meeting && _program.Class != MeetingProgramClass.Meeting))))
+            .OrderBy(a => a.Program.Class == MeetingProgramClass.Meeting ? 0 : 1)
+            .Select(a => a.Program)
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The early buffer goes on to <paramref name="next"/>. When the program it was kept for has released all audio, only
+    /// what was recorded since <paramref name="next"/> took the microphone stays: a call that ended unanswered is erased.
+    /// </summary>
+    private void PassTo(List<MeetingAction> actions, MeetingProgram next, DateTimeOffset now)
+    {
+        var old = _now.GetValueOrDefault(_program!.Key);
+        if (old is not { Capturing: true } && old is not { Playing: true } && _held.TryGetValue(next.Key, out var held))
+            actions.Add(new(MeetingActionKind.Trim, next, now - held.Since));
+        _program = next;
+        _since = _lastAudio = now;
+        _qualifying = false;
+    }
+
+    private void PassOffer(List<MeetingAction> actions, MeetingSettings settings, MeetingProgram next, DateTimeOffset now)
+    {
+        actions.Add(new(MeetingActionKind.WithdrawOffer, _program));
+        _suppressed[_program!.Key] = null; // not asked about again while it goes on
+        PassTo(actions, next, now);
+        if (settings.ModeFor(next) == MeetingMode.Auto)
+        {
+            Begin(actions, now);
+        }
+        else
+        {
+            actions.Add(new(MeetingActionKind.Offer, next));
         }
     }
 
@@ -316,6 +407,8 @@ public sealed class MeetingDetector
         _meeting.Clear();
         _owned = false;
     }
+
+    private readonly record struct Held(DateTimeOffset Since, DateTimeOffset Seen, DateTimeOffset? Qualified, DateTimeOffset LastQualified);
 
     private void ReleaseSuppressed(DateTimeOffset now)
     {

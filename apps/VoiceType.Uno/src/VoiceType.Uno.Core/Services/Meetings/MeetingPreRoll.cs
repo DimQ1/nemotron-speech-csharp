@@ -56,6 +56,21 @@ public sealed class MeetingPreRoll
         }
     }
 
+    /// <summary>Overwrites with zeros and drops what is older than the last <paramref name="keep"/> (whole batches).</summary>
+    public void KeepLast(TimeSpan keep)
+    {
+        var limit = (long)(Math.Max(0, keep.TotalSeconds) * _sampleRate);
+        lock (_gate)
+        {
+            while (_chunks.Count > 0 && _samples - _chunks.Peek().Length >= limit)
+            {
+                var old = _chunks.Dequeue();
+                _samples -= old.Length;
+                Array.Clear(old);
+            }
+        }
+    }
+
     /// <summary>Overwrites the kept sound with zeros and drops it.</summary>
     public void Erase()
     {
