@@ -69,7 +69,7 @@ internal sealed partial class ExportDialog : ContentDialog
         panel.Children.Add(translationRow);
 
         // "Include speaker names": on by default when a speaker layer exists (design §10.8).
-        // .txt gets "[00:03:20] Anna: …", .srt and .lrc an "Anna: " prefix (SpeakerExportOptions).
+        // .txt gets "[00:03:20] Anna: …", .srt and .lrc an "Anna: " prefix (SpeakerTurns).
         _speakerNames = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, MinHeight = 44, IsOn = layer is not null };
         var speakerRow = new Grid { ColumnSpacing = 12, MinHeight = 44 };
         speakerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -151,10 +151,14 @@ internal sealed partial class ExportDialog : ContentDialog
         return new ExportDialog(data.Manifest, data.version, data.transcript, data.info, data.translation, data.audio, data.bytes, data.layer);
     }
 
-    private IReadOnlyList<HistoryExportFile> Plan() => HistoryUiExport.Plan(
-        _manifest, SpeakerExportOptions.From(_layer, _speakerNames.IsOn).Apply(_transcript),
-        new HistoryExportOptions(_text.IsChecked == true, _withTranslation.IsOn, _audio.IsChecked == true),
-        _audioPath, _audioBytes, _translation);
+    private IReadOnlyList<HistoryExportFile> Plan()
+    {
+        var (transcript, names) = SpeakerTurns.Split(_transcript, _speakerNames.IsOn ? _layer : null);
+        return HistoryUiExport.Plan(
+            _manifest, transcript,
+            new HistoryExportOptions(_text.IsChecked == true, _withTranslation.IsOn, _audio.IsChecked == true, SpeakerNames: true),
+            _audioPath, _audioBytes, _translation, names);
+    }
 
     private void Update()
     {

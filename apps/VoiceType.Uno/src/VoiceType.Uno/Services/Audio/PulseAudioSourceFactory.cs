@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using SpeechLib;
 using SpeechLib.Audio;
@@ -53,13 +52,6 @@ internal sealed class PulseAudioSource : IAudioSource
     /// thread inside <see cref="Start"/>, which returns only after the capture loop ends.
     /// The owner stops capture by clearing <c>state.IsRunning</c> and joining the thread
     /// (see <c>RecognitionService</c>); the stream is released before that join returns,
-    /// bounded by one read period (~64 ms).
-    /// </summary>
-    /// <summary>
-    /// Intentionally empty: the native stream is created, owned and freed by the capture
-    /// thread inside <see cref="Start"/>, which returns only after the capture loop ends.
-    /// The owner stops capture by clearing <c>state.IsRunning</c> and joining the thread
-    /// (see <c>RecognitionService</c>); the stream is released before that join returns,
     /// bounded by one read period (~64 ms at 16 kHz / 1024 frames).
     /// </summary>
     public void Dispose()
@@ -79,98 +71,14 @@ internal sealed class PulseMixAudioSource : IAudioSource
     {
         using var microphone = new PulseCaptureStream(_sampleRate, null);
         using var loopback = new PulseCaptureStream(_sampleRate, "@DEFAULT_MONITOR@");
-
-        var microphoneQueue = new ConcurrentQueue<float[]>();
-        var loopbackQueue = new ConcurrentQueue<float[]>();
-        Exception? captureException = null;
-
-        var microphoneThread = StartReader(
-            "VoiceType microphone capture",
-            microphone,
-            microphoneQueue,
-            state,
-            signal,
-            ex => Interlocked.CompareExchange(ref captureException, ex, null));
-        var loopbackThread = StartReader(
-            "VoiceType loopback capture",
-            loopback,
-            loopbackQueue,
-            state,
-            signal,
-            ex => Interlocked.CompareExchange(ref captureException, ex, null));
-
-        try
-        {
-            while (state.IsRunning || microphoneThread.IsAlive || loopbackThread.IsAlive)
-            {
-                // Mix batch by batch instead of flattening both queues into lists: the two
-                // devices drift apart, and pairing the newest batch of each side keeps them
-                // aligned while removing the per-iteration list allocations.
-                var mixed = AudioMixdown.Average(
-                    TryDequeue(microphoneQueue),
-                    TryDequeue(loopbackQueue));
-
-                if (mixed is null)
-                {
-                    state.Wait(20);
-                    continue;
-                }
-
-                buffer.Enqueue(mixed);
-                signal.Set();
-            }
-        }
-        finally
-        {
-            state.Stop();
-            signal.Set();
-            microphoneThread.Join(TimeSpan.FromSeconds(1));
-            loopbackThread.Join(TimeSpan.FromSeconds(1));
-        }
-
-        if (captureException is not null)
-            throw new InvalidOperationException("PulseAudio mixed capture failed.", captureException);
+        MixedCapture.Run(
+            [("VoiceType microphone capture", microphone.Read), ("VoiceType loopback capture", loopback.Read)],
+            _sampleRate, buffer, signal, state);
     }
 
     public void Dispose()
     {
     }
-
-    private static Thread StartReader(
-        string name,
-        PulseCaptureStream stream,
-        ConcurrentQueue<float[]> queue,
-        CaptureState state,
-        ManualResetEventSlim signal,
-        Action<Exception> reportError)
-    {
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                while (state.IsRunning)
-                {
-                    queue.Enqueue(stream.Read());
-                    signal.Set();
-                }
-            }
-            catch (Exception ex)
-            {
-                reportError(ex);
-                state.Stop();
-                signal.Set();
-            }
-        })
-        {
-            IsBackground = true,
-            Name = name
-        };
-        thread.Start();
-        return thread;
-    }
-
-    private static float[]? TryDequeue(ConcurrentQueue<float[]> queue) =>
-        queue.TryDequeue(out var batch) ? batch : null;
 }
 
 internal sealed class PulseCaptureStream : IDisposable
