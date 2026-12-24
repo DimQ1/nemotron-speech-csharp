@@ -7,8 +7,20 @@ run-name: VoiceType.Uno Linux · ${{ github.ref_name }} · #${{ github.run_numbe
 # (what a stray or missing onnxruntime would look like). The native libraries installed here are the ones of the
 # .deb Depends line (libx11-6, libxtst6, libvulkan1, ...). The smoke artifact (the whole publish folder) is kept 3 days.
 
+# Started by hand it also takes pictures of one page on the virtual screen (job ui-snapshots, artifact voicetype-uno-snapshots).
+
 on:
   workflow_dispatch:
+    inputs:
+      page:
+        description: Page to take pictures of (VOICETYPE_START_PAGE, for example settings:meetings)
+        default: settings:meetings
+      shots:
+        description: Pictures as language:width:height
+        default: en:1100:900 de:420:900 ar:1100:900
+      clicks:
+        description: Places to click in the first picture, x,y x,y (the settings file is printed afterwards)
+        default: ''
   push:
     branches:
       - master
@@ -116,4 +128,42 @@ jobs:
             build/smoke-output.log
             build/voicetype-uno-linux-smoke
           if-no-files-found: warn
+          retention-days: 3
+
+  # A Debug build, because only that one reads VOICETYPE_START_PAGE and VOICETYPE_DATA_ROOT.
+  ui-snapshots:
+    name: Pictures of a page
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup build (.NET 11 SDK, NuGet cache, LiteRtLmSharp feed)
+        uses: ./.github/actions/setup-build
+
+      - name: Install native dependencies, fonts and X tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2t64 libfontconfig1 libpulse0 libx11-6 libxtst6 libvulkan1 \
+            xvfb pulseaudio pulseaudio-utils xdotool imagemagick fonts-noto-core fonts-noto-cjk
+
+      - name: Build VoiceType.Uno (Debug)
+        run: >
+          dotnet build apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj
+          -c Debug -f net11.0-desktop -p:RuntimeIdentifier=linux-x64 -o build/ui
+
+      - name: Take the pictures
+        env:
+          PAGE: ${{ inputs.page }}
+          SHOTS: ${{ inputs.shots }}
+          CLICKS: ${{ inputs.clicks }}
+        run: bash tools/scripts/ui-snapshots.sh build/ui build/snapshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voicetype-uno-snapshots
+          path: build/snapshots
           retention-days: 3
