@@ -1,0 +1,175 @@
+AGENTS.md
+  s_28b2fc62be9d0d::t_38b96389f33003 170
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Loc.cs
+  s_28b2fc62be9d0d::t_f0f918a496efb2 59-67
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Language.json
+  s_28b2fc62be9d0d::t_24203e081c025d 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Models.json
+  s_28b2fc62be9d0d::t_17c7fe4587ec4b 112,296-312
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Settings.json
+  s_28b2fc62be9d0d::t_c85175c954bc21 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Language.json
+  s_28b2fc62be9d0d::t_8d3844248d879a 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Models.json
+  s_28b2fc62be9d0d::t_3f99fef3be9efb 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Settings.json
+  s_28b2fc62be9d0d::t_b610cd41900693 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Language.json
+  s_28b2fc62be9d0d::t_92ec27433e6a45 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Models.json
+  s_28b2fc62be9d0d::t_bf1b019c3d263a 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Settings.json
+  s_28b2fc62be9d0d::t_fb6c2e767ed348 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Language.json
+  s_28b2fc62be9d0d::t_8ffc0b7b454df6 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Models.json
+  s_28b2fc62be9d0d::t_eb7005491ee5e9 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Settings.json
+  s_28b2fc62be9d0d::t_64315441912572 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Language.json
+  s_28b2fc62be9d0d::t_6f1f5e6b83734c 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Models.json
+  s_28b2fc62be9d0d::t_7999dfab5e55d4 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Settings.json
+  s_28b2fc62be9d0d::t_3fe22c1ed68815 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Language.json
+  s_28b2fc62be9d0d::t_4a2f9d51b0c8e1 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Models.json
+  s_28b2fc62be9d0d::t_0f9be57b586c81 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Settings.json
+  s_28b2fc62be9d0d::t_341d3be1e2f184 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Language.json
+  s_28b2fc62be9d0d::t_fac475c895345e 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Models.json
+  s_28b2fc62be9d0d::t_3130f94b88958a 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Settings.json
+  s_28b2fc62be9d0d::t_6a7295b801cd82 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Language.json
+  s_28b2fc62be9d0d::t_4879c42815542c 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Models.json
+  s_28b2fc62be9d0d::t_5e7b7f4fb5530c 97,251-267
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Settings.json
+  s_28b2fc62be9d0d::t_997bd9951739cb 96-97
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Language.json
+  s_28b2fc62be9d0d::t_76f724240df7bc 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Models.json
+  s_28b2fc62be9d0d::t_684c26d39eb914 97,251-267
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Settings.json
+  s_28b2fc62be9d0d::t_e3fc58074467b5 96-97
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Language.json
+  s_28b2fc62be9d0d::t_6ab30218c335bd 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Models.json
+  s_28b2fc62be9d0d::t_6474d4f92520f4 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Settings.json
+  s_28b2fc62be9d0d::t_bdd1b4cd82e45d 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Language.json
+  s_28b2fc62be9d0d::t_9e2ea2f24c834f 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Models.json
+  s_28b2fc62be9d0d::t_f9e96107593860 106,278-294
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Settings.json
+  s_28b2fc62be9d0d::t_9557b4eb90b0e5 99-100
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Language.json
+  s_28b2fc62be9d0d::t_737e037e1dc24d 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Models.json
+  s_28b2fc62be9d0d::t_4cf06ccc13893e 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Settings.json
+  s_28b2fc62be9d0d::t_b1a8225b5da9d2 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Language.json
+  s_28b2fc62be9d0d::t_bbda10bb7ec082 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Models.json
+  s_28b2fc62be9d0d::t_c8e8da8df1edb0 106,278-294
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Settings.json
+  s_28b2fc62be9d0d::t_322e049cb27594 99-100
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Language.json
+  s_28b2fc62be9d0d::t_4af4cdb9f3347f 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Models.json
+  s_28b2fc62be9d0d::t_ebacf6d7f67456 100,260-276
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Settings.json
+  s_28b2fc62be9d0d::t_899a4247ea446a 97-98
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Language.json
+  s_28b2fc62be9d0d::t_a4be9ddefb4059 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Models.json
+  s_28b2fc62be9d0d::t_56f7c582007a52 106,278-294
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Settings.json
+  s_28b2fc62be9d0d::t_6691a5e9686bb3 99-100
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Language.json
+  s_28b2fc62be9d0d::t_e9dc976876c2c0 5-6
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Models.json
+  s_28b2fc62be9d0d::t_1bb949100daac2 97,251-267
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Settings.json
+  s_28b2fc62be9d0d::t_7eb7a6f8c1c123 96-97
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/AppSettings.cs
+  s_28b2fc62be9d0d::t_b9c57753433b4d 55-65,75-80,161-162
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/KnownModels.cs
+  s_28b2fc62be9d0d::t_43aa1bfc0e22f0 7-8,12,15-21,25
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Settings/SettingsText.cs
+  s_28b2fc62be9d0d::t_85726467fcb4a9 285
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml
+  s_28b2fc62be9d0d::t_66fc042e87f806 513-543
+apps/VoiceType.Uno/src/VoiceType.Uno/MainPage.xaml.cs
+  s_28b2fc62be9d0d::t_96cdc49163ad36 394,696-705
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Localization/LanguagePrompt.cs
+  s_28b2fc62be9d0d::t_0555898706024d 8,13-20,65-66,70-72,74,79,83,88-113
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.Updates.cs
+  s_28b2fc62be9d0d::t_4c07ac6de47dd3 46
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.cs
+  s_28b2fc62be9d0d::t_96e88e4bdf2005 212,561,615,706,718,721-725,727,1332,1544-1545,1551
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/ModelCardViewModel.cs
+  s_28b2fc62be9d0d::t_701453687c1990 81-82,179
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/ModelManagerViewModel.cs
+  s_28b2fc62be9d0d::t_68be1ce3744600 26-27,29,36,48-50,87,89-92
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/ModelsPage.xaml.cs
+  s_28b2fc62be9d0d::t_5bda8fb38791c7 32
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Settings/SpeechSection.cs
+  s_28b2fc62be9d0d::t_efae645b1b1abf 6,57-62,85-94
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/DefaultAsrModel.cs
+  s_28b2fc62be9d0d::t_9d42eb10f56aef 6-7,11-12,14,17-18,21-22
+docs/localization.md
+  s_28b2fc62be9d0d::t_b37f0f61a76f16 16
+docs/store/uno-store-release.md
+  s_28b2fc62be9d0d::t_588f8f24712de4 149-150
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelCatalog.cs
+  s_28b2fc62be9d0d::t_3cc2cac26c7995 15-51,58,71,84,97,113-114,121-122,124-128,132,141-142,155,163-166,174,182-183,188,196-197,204,212-213,217,229,241,253,265,290-293
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelDescriptor.cs
+  s_28b2fc62be9d0d::t_ebe5d24bec3097 39-46,59-61
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelResearch.cs
+  s_28b2fc62be9d0d::t_088c63eb9d07f4 21-24,29-30,32-47
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelAdvisor.cs
+  s_28b2fc62be9d0d::t_94f22f0ab96954 1-126
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelUpgrades.cs
+  s_28b2fc62be9d0d::t_cdcae9beaa7918 1-182
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Settings/SpokenLanguages.cs
+  s_28b2fc62be9d0d::t_427380cf7bdb19 1-74
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Localization/SpokenLanguagesDialog.cs
+  s_28b2fc62be9d0d::t_d7dfabf491e6a6 1-67
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.ModelChoice.cs
+  s_28b2fc62be9d0d::t_3b873c97c2ac54 1-50
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/MainViewModel.ModelUpgrade.cs
+  s_28b2fc62be9d0d::t_d648878451e105 1-141
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/ModelUpgradeDialog.cs
+  s_28b2fc62be9d0d::t_56514b919a91c4 1-84
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/ModelAdvisorTests.cs
+  s_28b2fc62be9d0d::t_dc260ac53fd447 1-124
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/ModelUpgradesTests.cs
+  s_28b2fc62be9d0d::t_4ed04b3da5d1ec 1-289
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/SpokenLanguagesTests.cs
+  s_28b2fc62be9d0d::t_28479063e5273b 1-61
+libraries/SpeechLib/tests/SpeechLib.ModelDownload.Tests/Unit_ModelCatalogReplacesTests.cs
+  s_28b2fc62be9d0d::t_3a1905a5d4f604 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a83aa0011b42e5cb8bc36d109ea27497f15754b",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
