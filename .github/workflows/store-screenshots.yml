@@ -41,6 +41,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       languages: ${{ steps.plan.outputs.languages }}
+      variants: ${{ steps.plan.outputs.variants }}
     steps:
       - id: plan
         env:
@@ -53,6 +54,8 @@ jobs:
           elif printf %s "$MESSAGE" | grep -qF '[shots all]'; then list="$others"
           else list='"en"'; fi
           echo "languages=[$list]" >> "$GITHUB_OUTPUT"
+          variants='"a"'; if printf %s "$MESSAGE" | grep -qF '[shots ab]'; then variants='"a","b"'; list='"en"'; echo "languages=[$list]" >> "$GITHUB_OUTPUT"; fi
+          echo "variants=[$variants]" >> "$GITHUB_OUTPUT"
 
   pictures:
     needs: plan
@@ -60,6 +63,7 @@ jobs:
       fail-fast: false
       matrix:
         languages: ${{ fromJSON(needs.plan.outputs.languages) }}
+        variant: ${{ fromJSON(needs.plan.outputs.variants) }}
     runs-on: windows-2025
     timeout-minutes: 45
     env:
@@ -83,6 +87,12 @@ jobs:
             work/models
             work/voices
           key: store-shots-models-${{ hashFiles('tools/store-screenshots/ci/fetch_models.py') }}
+
+      - name: The other weekly script
+        if: matrix.variant == 'b'
+        shell: pwsh
+        run: |
+          python -c "import json,pathlib; p=pathlib.Path('tools/store-screenshots/ci/meetings.json'); d=json.loads(p.read_text(encoding='utf-8')); d['recordings']['weekly']=d['recordings']['weeklyB']; p.write_text(json.dumps(d,indent=2),encoding='utf-8')"
 
       - name: Models and synthetic voices
         shell: pwsh
@@ -115,7 +125,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: store-screenshots-${{ strategy.job-index }}
+          name: store-screenshots-${{ matrix.variant }}-${{ strategy.job-index }}
           path: |
             build/shots
             work/run/logs
