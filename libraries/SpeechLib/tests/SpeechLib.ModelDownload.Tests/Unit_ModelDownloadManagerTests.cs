@@ -328,7 +328,7 @@ public sealed class Unit_ModelDownloadManagerTests : IDisposable
     {
         var recommended = ModelCatalog.Recommended;
         Assert.Equal("Parakeet Ultra 0.6B", recommended.CommercialName);
-        Assert.Equal("int4", recommended.QuantizationFolder);
+        Assert.Equal("int4-v2", recommended.QuantizationFolder);
         Assert.Equal(ModelLatencyProfile.Streaming, recommended.Latency);
         Assert.Single(ModelCatalog.Models, m => m.IsRecommended);
     }

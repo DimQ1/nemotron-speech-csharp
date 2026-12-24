@@ -48,7 +48,7 @@ public sealed partial class ModelManagerViewModel : ObservableObject
     /// <summary>The best model for the language of the user and this device, the one a first start would install.</summary>
     public ModelDescriptor Recommended { get; }
 
-    /// <summary>Catalog entries in display order (recommended first).</summary>
+    /// <summary>Catalog entries in display order (recommended first), then the former ones that are on disk: they can still be used and deleted.</summary>
     public ObservableCollection<ModelCardViewModel> Cards { get; } = [];
 
     /// <summary>The model storage folder (parent of <c>asr/</c>, <c>llm/</c> and <c>diarization/</c>).</summary>
@@ -132,6 +132,7 @@ public sealed partial class ModelManagerViewModel : ObservableObject
     public void Refresh()
     {
         ModelsRootPath = ResolveRoot();
+        ShowInstalledRetired();
         var active = ActiveFolder;
 
         foreach (var card in Cards)
@@ -152,6 +153,25 @@ public sealed partial class ModelManagerViewModel : ObservableObject
         OnPropertyChanged(nameof(AccuracyLeaderText));
         OnPropertyChanged(nameof(SpeedLeaderText));
         OnPropertyChanged(nameof(SizeLeaderText));
+    }
+
+    /// <summary>A model that left the catalog has a card as long as its folder is there: it is not offered for download again.</summary>
+    private void ShowInstalledRetired()
+    {
+        foreach (var model in ModelCatalog.Retired)
+        {
+            var card = Cards.FirstOrDefault(c => ReferenceEquals(c.Descriptor, model));
+            var installed = ModelFolderScanner.IsModelDirectory(FolderOf(model.SubfolderName));
+            if (installed && card is null)
+            {
+                Cards.Add(new ModelCardViewModel(model, Ranking, this, _dispatcher));
+            }
+            else if (!installed && card is { IsDownloading: false })
+            {
+                card.Detach();
+                Cards.Remove(card);
+            }
+        }
     }
 
     /// <summary>

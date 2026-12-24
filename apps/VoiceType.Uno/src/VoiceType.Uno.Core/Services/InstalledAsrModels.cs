@@ -104,7 +104,7 @@ public static class InstalledAsrModels
             }
         }
 
-        var catalogOrder = ModelCatalog.OrderedModels.Select(m => m.SubfolderName).ToList();
+        var catalogOrder = ModelCatalog.OrderedModels.Concat(ModelCatalog.Retired).Select(m => m.SubfolderName).ToList();
         return result
             .OrderBy(m => m.Descriptor is null ? int.MaxValue : catalogOrder.FindIndex(f => string.Equals(f, m.Folder, StringComparison.OrdinalIgnoreCase)))
             .ThenBy(m => m.Folder, StringComparer.OrdinalIgnoreCase)

@@ -150,8 +150,10 @@ public sealed class ModelUpgradesTests
         Assert.Equal(ModelUpgradeSwitch.No, ModelUpgrades.WhenReady(offer, null, isRecording: true));
     }
 
-    private const string Alloy = "alloy-asr-multilingual-onnx-int4-int8-v2";
-    private const string Ultra = "parakeet-ultra-onnx-int4";
+    private const string Alloy = "alloy-asr-multilingual-onnx-int4-int8-v3";
+    private const string Ultra = "parakeet-ultra-onnx-int4-v2";
+    private const string OldAlloy = "alloy-asr-multilingual-onnx-int4-int8-v2";
+    private const string OldUltra = "parakeet-ultra-onnx-int4";
     private const string GigaAm = "gigaam-multilingual-v2-onnx-int4";
 
     [Theory]
@@ -167,14 +169,22 @@ public sealed class ModelUpgradesTests
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "en", true, Ultra)]
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ja", true, Ultra)]
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ru", true, Alloy)]
-    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4-compact", "de", true, "parakeet-ultra-onnx-int4-compact")]
+    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4-compact", "de", true, Ultra)]
     [InlineData("alloy-asr-multilingual-onnx-int4-int8", "en", false, Alloy)]
+    // The builds that left the catalog: their successor, also on a weak device; for Russian the model that is much better in it.
+    [InlineData(OldUltra, "en", false, Ultra)]
+    [InlineData(OldUltra, "de", true, Ultra)]
+    [InlineData("parakeet-ultra-onnx-int4-compact", "fr", true, Ultra)]
+    [InlineData(OldUltra, "ru", true, Alloy)]
+    [InlineData(OldUltra, "ru", false, GigaAm)]
+    [InlineData(OldAlloy, "ru", true, Alloy)]
+    [InlineData(OldAlloy, "en", false, Alloy)]
     [InlineData(Ultra, "ru", true, Alloy)]
+    [InlineData(Ultra, "ru", false, GigaAm)]
     [InlineData(Ultra, "pt", true, GigaAm)]
     [InlineData(GigaAm, "pl", true, Ultra)]
     // Good enough: no offer for a small difference.
     [InlineData(Ultra, "en", true, null)]
-    [InlineData(Ultra, "ru", false, null)]
     [InlineData(Alloy, "fr", true, null)]
     [InlineData(GigaAm, "ru", true, null)]
     [InlineData("qwen3-asr-1.7b-onnx", "en", true, null)] // not measured: no claim
@@ -194,14 +204,16 @@ public sealed class ModelUpgradesTests
     }
 
     [Theory]
-    [InlineData(Ultra, "ru en", true, null)] // 1.14 times the errors of Alloy
-    [InlineData(Ultra, "ru kk", true, GigaAm)] // Ultra does not know Kazakh
+    [InlineData(Ultra, "ru en", true, null)] // 1.2 times the errors of Alloy
+    [InlineData(Ultra, "en kk", true, GigaAm)] // Ultra does not know Kazakh
     [InlineData(Ultra, "en ja", true, "nemotron-3.5-asr-streaming-0.6b-onnx-int4-c112-compact-cpu")]
     [InlineData(KnownModels.DefaultFolder, "en ja", true, null)] // nothing better knows both
-    [InlineData(KnownModels.DefaultFolder, "ru uk", true, Ultra)] // Alloy does not know Ukrainian
+    [InlineData(KnownModels.DefaultFolder, "ru uk", true, Ultra)] // Alloy is not proposed for Ukrainian
+    [InlineData(OldAlloy, "ru uk", true, Ultra)]
+    [InlineData(OldAlloy, "ru bg", true, Alloy)] // the build before took Bulgarian for Russian
     [InlineData(KnownModels.DefaultFolder, "ru uk", false, null)]
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ru en", true, Alloy)] // the next version is Ultra, but a new installation gets Alloy
-    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4-compact", "en de", true, "parakeet-ultra-onnx-int4-compact")] // Ultra INT4 is no better than that
+    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4-compact", "en de", true, Ultra)]
     public void Find_ShouldServeAllLanguagesTheUserChose(string folder, string languages, bool strong, string? offered)
     {
         var settings = new AppSettings { SpokenLanguages = [.. languages.Split(' ')] };
@@ -231,7 +243,7 @@ public sealed class ModelUpgradesTests
         var facts = ModelUpgradeText.Facts(ModelUpgrades.Find(Ultra, settings, Context("ru kk tt"), Now)!);
 
         Assert.Equal("Also recognizes: Қазақша, Татарча", facts[0]);
-        Assert.Equal("Wrong words in our test: 3.8% (now 5.3%)", facts[1]);
+        Assert.Equal("Wrong words in our test: 3.8% (now 6.2%)", facts[1]);
     }
 
     [Fact]
@@ -240,7 +252,7 @@ public sealed class ModelUpgradesTests
         // Whoever follows the offers must arrive, not go round.
         foreach (var language in new[] { "en", "ru", "de", "es", "fr", "it", "nl", "pt", "pl", "uk", "kk", "ja", "ru en", "ru kk", "en ja kk", "pt en", "uk kk" })
         foreach (var strong in new[] { true, false })
-        foreach (var start in ModelCatalog.Models)
+        foreach (var start in ModelCatalog.Models.Concat(ModelCatalog.Retired))
         {
             var folder = start.SubfolderName;
             var steps = 0;
@@ -268,13 +280,29 @@ public sealed class ModelUpgradesTests
     }
 
     [Theory]
-    [InlineData(Ultra, "ru", "Wrong words in our test: 3.2% (now 5.3%)")]
+    [InlineData(Ultra, "ru", "Wrong words in our test: 3.2% (now 6.2%)")]
     [InlineData(KnownModels.DefaultFolder, "ru", "Wrong words in our test: 3.2% (now 15.2%)")]
-    [InlineData(KnownModels.DefaultFolder, "cs", "Wrong words in our test: 8.1% (now 18.8%)")] // Czech was not measured: Russian and English
-    [InlineData("alloy-asr-multilingual-onnx-int4-int8", "fr", "Wrong words in our test: 7.3%")]
+    [InlineData(KnownModels.DefaultFolder, "cs", "Wrong words in our test: 8.5% (now 18.8%)")] // Czech was not measured: Russian and English
+    [InlineData("alloy-asr-multilingual-onnx-int4-int8", "fr", "Wrong words in our test: 7.2%")]
     public void Text_ShouldShowTheErrorsInTheLanguageOfTheUser(string folder, string language, string line)
     {
         Assert.Equal(line, ModelUpgradeText.Facts(ModelUpgrades.Find(folder, new AppSettings(), Context(language), Now)!)[0]);
+    }
+
+    [Fact]
+    public void Text_ShouldCompareLongRecordings_WhenBothModelsWereMeasuredOnThem()
+    {
+        var facts = ModelUpgradeText.Facts(ModelUpgrades.Find(OldUltra, new AppSettings(), Context("en"), Now)!);
+
+        Assert.Equal("Wrong words in long recordings (English): 2.3% (now 8.3%)", facts[1]);
+        Assert.DoesNotContain(ModelUpgradeText.Facts(ModelUpgrades.Find("parakeet-ultra-onnx-int4-compact", new AppSettings(), Context("en"), Now)!), f => f.Contains("long recordings"));
+    }
+
+    [Fact]
+    public void Intro_ShouldTellTheOldBuildFromTheNewOne()
+    {
+        Assert.Equal("You now use Parakeet Ultra 0.6B (2026-12-04) — 4-bit (INT4). We recommend Parakeet Ultra 0.6B — 4-bit (INT4) instead.",
+            ModelUpgradeText.Intro(ModelUpgrades.Find(OldUltra, new AppSettings(), Context("en"), Now)!));
     }
 
     [Fact]
