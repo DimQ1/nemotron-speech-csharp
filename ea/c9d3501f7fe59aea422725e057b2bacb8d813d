@@ -1,0 +1,19 @@
+tools/store-screenshots/README.md
+  s_28b2fc62be9d0d::t_217a13fd87d548 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eac9d3501f7fe59aea422725e057b2bacb8d813d",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
