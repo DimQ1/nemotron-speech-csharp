@@ -56,7 +56,8 @@ public class MixedCaptureTests
         });
         using var signal = new ManualResetEventSlim();
         var run = Task.Run(() => MixedCapture.Run([awake, asleep], 16000, new ConcurrentQueueWrapper(), signal, state));
-        Thread.Sleep(100);
+        // A reader that has not begun to read when capture stops closes its device at once, and rightly so.
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref reading) == 1, TimeSpan.FromSeconds(10)));
         state.Stop();
 
         Assert.True(run.Wait(TimeSpan.FromSeconds(10)));
