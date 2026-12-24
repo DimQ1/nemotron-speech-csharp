@@ -13,7 +13,7 @@ be changed at any time in the main menu (section Language, "Interface"). A chang
 | String files | `VoiceType.Uno.Core/Localization/Strings/<code>/<Area>.json` | Flat JSON objects `"Area.Context.Name": "text"`, embedded as `loc/<code>/<Area>.json`. English is the source; every language has the same files and keys (tests). |
 | `{l:Tr Key=...}` | `VoiceType.Uno/Presentation/Localization/Tr.cs` | XAML markup extension, `xmlns:l="using:VoiceType.Uno.Presentation.Localization"`. Resolved when the page is built. |
 | `LanguageSwitcher` | `VoiceType.Uno/Presentation/Localization/LanguageSwitcher.cs` | On `Loc.LanguageChanged` rebuilds the root frame: the same pages with the same navigation parameters and back stack, in the new language; Arabic sets `FlowDirection.RightToLeft` on the shell. Cached pages (`MainPage`) implement `IRetirablePage` and detach from the singleton view model. |
-| `LanguagePrompt` | `VoiceType.Uno/Presentation/Localization/LanguagePrompt.cs` | The first-run question (while `AppSettings.UiLanguage` is empty) and `Apply(store, code)`: store + switch. |
+| `LanguagePrompt` | `VoiceType.Uno/Presentation/Localization/LanguagePrompt.cs` | The first-run questions: the interface language (while `AppSettings.UiLanguage` is empty), then the languages the user dictates in (`SpokenLanguagesDialog`, before the first speech model); and `Apply(store, code)`: store + switch. |
 | Tests | `apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Localization/` | Completeness per language, plural categories, placeholders, valid formats, every key used in the sources exists in English, switching. |
 
 ## Rules for code

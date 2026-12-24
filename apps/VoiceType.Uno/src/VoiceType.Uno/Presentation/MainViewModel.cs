@@ -209,6 +209,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             RefreshQueueProgress();
             ReportModelDownloadProgress(job);
+            RefreshModelUpgrade();
         });
         _downloads.JobRemoved += _ => _scheduler.Post(RefreshQueueProgress);
 
@@ -557,7 +558,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isModelLoading;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsrModelBannerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsAsrModelBannerVisible), nameof(IsModelUpgradeBannerVisible))]
     private bool _isModelDownloading;
 
     [ObservableProperty]
@@ -611,7 +612,7 @@ public sealed partial class MainViewModel : ObservableObject
     // ── Model availability banners ──────────────────────────────────────────
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsrModelBannerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsAsrModelBannerVisible), nameof(IsModelUpgradeBannerVisible))]
     private bool _isAsrModelMissing;
 
     [ObservableProperty]
@@ -702,6 +703,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(IsTranslationModelBannerVisible));
+        RefreshModelUpgrade();
 
         // A download adopted into the settings changes the configured model.
         OnPropertyChanged(nameof(ModelDisplayName));
@@ -713,11 +715,16 @@ public sealed partial class MainViewModel : ObservableObject
     public void EnqueueAsrModelDownload()
     {
         var layout = ModelStorageLayout.Resolve(Settings);
+        var request = CreateAsrModelRequest(layout);
 
         if (IsAsrModelPartial)
-            DeleteModelFolder(DefaultAsrModel.FolderPath(layout));
+        {
+            DeleteModelFolder(request.TargetDirectory);
+            if (string.Equals(Settings.SelectedModel, DefaultAsrModel.FolderName, StringComparison.OrdinalIgnoreCase))
+                DeleteModelFolder(DefaultAsrModel.FolderPath(layout)); // damaged, and another model takes its place
+        }
 
-        var job = _downloads.Enqueue(DefaultAsrModel.CreateRequest(layout));
+        var job = _downloads.Enqueue(request);
         _ = job.Completion.ContinueWith(
             _ => _scheduler.Post(() => _ = AdoptDownloadedModelAsync(job, layout.Root)),
             TaskScheduler.Default);
@@ -1322,6 +1329,7 @@ public sealed partial class MainViewModel : ObservableObject
             BeginSession();
         else
             EndSession();
+        OnModelUpgradeRecordingChanged(value);
     }
 
     partial void OnIsCaptureMutedChanged(bool value) => UpdateKeepAliveNotice();
@@ -1533,12 +1541,14 @@ public sealed partial class MainViewModel : ObservableObject
             var modelPath = ModelPathResolver.FindExistingModelPath(Settings);
             if (modelPath is null)
             {
+                // First start: the answer to the language question decides which model is the best one.
+                await Task.WhenAny(Localization.LanguagePrompt.Answered, Task.Delay(LanguageAnswerWait)).ConfigureAwait(false);
                 SetModelPreparationState(true, () => Loc.T("Main.Download.Job"));
                 var layout = ModelStorageLayout.Resolve(Settings);
 
                 // Enqueue into the shared download manager and await this job's
                 // completion. Aggregate progress shows on the main window.
-                var job = _downloads.Enqueue(DefaultAsrModel.CreateRequest(layout));
+                var job = _downloads.Enqueue(CreateAsrModelRequest(layout));
                 modelPath = await job.Completion.ConfigureAwait(false);
 
                 await _settingsStore.MutateAsync(s =>

@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "表示言語を選択してください",
   "Language.Prompt.Hint": "メイン メニューの「言語」でいつでも変更できます。",
   "Language.Prompt.Continue": "続行",
+  "Language.Spoken.Title": "どの言語で音声入力しますか？",
+  "Language.Spoken.Hint": "すべて選択してください。VoiceType は、このデバイスでこれらの言語の誤りが最も少ない音声モデルを選びます。後から設定で変更できます。",
   "Language.Menu.Header": "表示言語",
   "Language.Menu.Name": "表示言語"
 }

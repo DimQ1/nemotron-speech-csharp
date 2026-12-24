@@ -96,6 +96,8 @@
   "Settings.Speech.Language.Title": "Язык",
   "Settings.Speech.Language.Detail": "При автоопределении язык выбирает модель",
   "Settings.Speech.Language.DetailFixed": "Эта модель определяет язык сама",
+  "Settings.Speech.Languages.Title": "Языки, на которых вы диктуете",
+  "Settings.Speech.Languages.None": "Не выбраны",
   "Settings.Speech.ReloadCaption": "Смена модели или способа вычислений перезагружает модель. Во время записи смена ждёт, пока вы не остановите запись.",
   "Settings.Speech.WaitingForStopCaption": "Ожидание остановки записи: тогда модель перезагрузится.",
   "Settings.Speech.ModelHeader": "Модель",

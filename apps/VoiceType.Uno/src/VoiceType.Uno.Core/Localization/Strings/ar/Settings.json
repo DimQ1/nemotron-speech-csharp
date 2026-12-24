@@ -98,6 +98,8 @@
   "Settings.Speech.Language.Title": "اللغة",
   "Settings.Speech.Language.Detail": "يتيح الاكتشاف التلقائي للنموذج أن يقرر",
   "Settings.Speech.Language.DetailFixed": "يكتشف هذا النموذج اللغة بنفسه",
+  "Settings.Speech.Languages.Title": "لغات الإملاء",
+  "Settings.Speech.Languages.None": "لم تُحدَّد",
   "Settings.Speech.ReloadCaption": "يؤدي تغيير النموذج أو المعالجة إلى إعادة تحميل النموذج. أثناء التسجيل ينتظر التغيير حتى تتوقف.",
   "Settings.Speech.WaitingForStopCaption": "في انتظار إيقافك التسجيل: سيُعاد تحميل النموذج حينها.",
   "Settings.Speech.ModelHeader": "النموذج",

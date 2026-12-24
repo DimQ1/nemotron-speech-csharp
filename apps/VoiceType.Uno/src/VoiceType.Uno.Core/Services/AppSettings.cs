@@ -52,6 +52,17 @@ public sealed class AppSettings
     /// Empty until the user answered the first-run question; changed from the main menu, applied at once.
     /// </summary>
     public string UiLanguage { get; set; } = "";
+    /// <summary>
+    /// The languages the user dictates in (primary codes, <see cref="Services.SpokenLanguages"/>): the best speech model depends on them. Empty until
+    /// the user was asked, at the first start or with the first offer of a better model.
+    /// </summary>
+    public List<string> SpokenLanguages
+    {
+        get => _spokenLanguages;
+        set => _spokenLanguages = value ?? [];
+    }
+
+    private List<string> _spokenLanguages = [];
 
     // ── Updates from GitHub Releases (Services/Updates/AppUpdates.cs; not in the Store package) ──
     /// <summary>Look for a newer release at start (at most every <c>AppUpdates.CheckInterval</c>).</summary>
@@ -60,6 +71,12 @@ public sealed class AppSettings
     public DateTimeOffset? LastUpdateCheck { get; set; }
     /// <summary>A version the user chose "Skip" for: its banner is not shown again (a newer one is).</summary>
     public string SkippedUpdateVersion { get; set; } = "";
+
+    // ── "A better speech model is available" (ModelUpgrades) ──
+    /// <summary>Folder names of models the user does not want to be offered again.</summary>
+    public List<string> DeclinedModelUpgrades { get; set; } = [];
+    /// <summary>"Later" was chosen: no offer before this time (null = never put off).</summary>
+    public DateTimeOffset? ModelUpgradeSnoozedUntil { get; set; }
 
     // ── Live translation (LiteRT-LM server, OpenAI-compatible endpoint) ─────
     /// <summary>Translate recognized text on the fly via a local LiteRT-LM server.</summary>
@@ -141,6 +158,8 @@ public sealed class AppSettings
         var clone = (AppSettings)MemberwiseClone();
         clone._history = _history.Clone();
         clone._mcp = _mcp.Clone();
+        clone.DeclinedModelUpgrades = [.. DeclinedModelUpgrades ?? []];
+        clone.SpokenLanguages = [.. SpokenLanguages];
         return clone;
     }
 }

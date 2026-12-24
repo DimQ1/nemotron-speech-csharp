@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "Scegli la lingua dell’interfaccia",
   "Language.Prompt.Hint": "Puoi cambiarla in qualsiasi momento dal menu principale, sezione Lingua.",
   "Language.Prompt.Continue": "Continua",
+  "Language.Spoken.Title": "In quali lingue detterai?",
+  "Language.Spoken.Hint": "Selezionale tutte. VoiceType sceglie il modello vocale che fa meno errori in queste lingue su questo dispositivo. Puoi cambiarlo in seguito nelle impostazioni.",
   "Language.Menu.Header": "Interfaccia",
   "Language.Menu.Name": "Lingua dell’interfaccia"
 }

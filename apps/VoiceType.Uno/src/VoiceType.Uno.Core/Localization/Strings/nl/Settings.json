@@ -94,6 +94,8 @@
   "Settings.Speech.Language.Title": "Taal",
   "Settings.Speech.Language.Detail": "Bij automatisch herkennen beslist het model",
   "Settings.Speech.Language.DetailFixed": "Dit model herkent de taal zelf",
+  "Settings.Speech.Languages.Title": "Talen waarin je dicteert",
+  "Settings.Speech.Languages.None": "Niet gekozen",
   "Settings.Speech.ReloadCaption": "Een ander model of andere rekeneenheid laadt het model opnieuw. Tijdens een opname wacht de wijziging tot je stopt.",
   "Settings.Speech.WaitingForStopCaption": "Wacht tot je de opname stopt: daarna wordt het model opnieuw geladen.",
   "Settings.Speech.ModelHeader": "Model",

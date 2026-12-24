@@ -94,6 +94,8 @@
   "Settings.Speech.Language.Title": "Langue",
   "Settings.Speech.Language.Detail": "La détection automatique laisse le modèle décider",
   "Settings.Speech.Language.DetailFixed": "Ce modèle détecte la langue lui-même",
+  "Settings.Speech.Languages.Title": "Langues de dictée",
+  "Settings.Speech.Languages.None": "Non choisies",
   "Settings.Speech.ReloadCaption": "Changer de modèle ou de mode de calcul recharge le modèle. Pendant un enregistrement, le changement attend que vous arrêtiez.",
   "Settings.Speech.WaitingForStopCaption": "En attente de l'arrêt de l'enregistrement : le modèle sera alors rechargé.",
   "Settings.Speech.ModelHeader": "Modèle",

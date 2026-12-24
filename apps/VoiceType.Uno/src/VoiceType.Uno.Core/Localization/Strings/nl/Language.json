@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "Kies de taal van de interface",
   "Language.Prompt.Hint": "Je kunt dit altijd wijzigen in het hoofdmenu, onder Taal.",
   "Language.Prompt.Continue": "Doorgaan",
+  "Language.Spoken.Title": "In welke talen ga je dicteren?",
+  "Language.Spoken.Hint": "Vink ze allemaal aan. VoiceType kiest het spraakmodel dat op dit apparaat de minste fouten maakt in deze talen. Je kunt dit later wijzigen in de instellingen.",
   "Language.Menu.Header": "Interface",
   "Language.Menu.Name": "Interfacetaal"
 }

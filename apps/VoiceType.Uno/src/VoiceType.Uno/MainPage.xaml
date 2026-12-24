@@ -510,6 +510,37 @@
           </Grid>
         </Border>
 
+        <!-- A better speech model for the one in use (ModelUpgrades): details and download in ModelUpgradeDialog. -->
+        <Border Style="{StaticResource BannerStyle}"
+                Visibility="{x:Bind ViewModel.IsModelUpgradeBannerVisible, Mode=OneWay}">
+          <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Grid.Column="0" Glyph="&#xE896;" FontSize="14" VerticalAlignment="Center" />
+            <TextBlock x:Name="ModelUpgradeBannerText" Grid.Column="1"
+                       Text="{x:Bind ViewModel.ModelUpgradeBannerText, Mode=OneWay}"
+                       FontSize="13" VerticalAlignment="Center"
+                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="2" Content="{l:Tr Key=Models.Upgrade.Show}" MinHeight="44"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ModelUpgradeBannerShow"
+                    Click="ModelUpgradeShow_Click" />
+            <Button Grid.Column="3" MinHeight="44" MinWidth="44" Padding="8,0"
+                    Style="{StaticResource IconButtonStyle}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ModelUpgradeBannerDismiss"
+                    AutomationProperties.Name="{l:Tr Key=Updates.Banner.Dismiss}"
+                    ToolTipService.ToolTip="{l:Tr Key=Updates.Banner.Dismiss}"
+                    Click="ModelUpgradeDismiss_Click">
+              <SymbolIcon Symbol="Cancel" />
+            </Button>
+          </Grid>
+        </Border>
+
         <Border Style="{StaticResource BannerStyle}"
                 Visibility="{x:Bind ViewModel.IsAsrModelBannerVisible, Mode=OneWay}">
           <Grid ColumnSpacing="8">

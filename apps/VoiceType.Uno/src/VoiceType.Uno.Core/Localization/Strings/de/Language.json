@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "Sprache der Benutzeroberfläche wählen",
   "Language.Prompt.Hint": "Sie können sie jederzeit im Hauptmenü unter „Sprache“ ändern.",
   "Language.Prompt.Continue": "Weiter",
+  "Language.Spoken.Title": "In welchen Sprachen werden Sie diktieren?",
+  "Language.Spoken.Hint": "Wählen Sie alle aus. VoiceType nimmt das Sprachmodell, das in diesen Sprachen auf diesem Gerät die wenigsten Fehler macht. Sie können das später in den Einstellungen ändern.",
   "Language.Menu.Header": "Oberfläche",
   "Language.Menu.Name": "Sprache der Oberfläche"
 }

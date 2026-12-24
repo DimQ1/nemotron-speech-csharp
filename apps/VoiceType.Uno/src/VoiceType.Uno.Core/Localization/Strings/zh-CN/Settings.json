@@ -93,6 +93,8 @@
   "Settings.Speech.Language.Title": "语言",
   "Settings.Speech.Language.Detail": "自动识别由模型决定语言",
   "Settings.Speech.Language.DetailFixed": "此模型会自动识别语言",
+  "Settings.Speech.Languages.Title": "听写语言",
+  "Settings.Speech.Languages.None": "未选择",
   "Settings.Speech.ReloadCaption": "更改模型或计算方式会重新加载模型。录音期间，更改会等到您停止后生效。",
   "Settings.Speech.WaitingForStopCaption": "等待您停止录音：届时将重新加载模型。",
   "Settings.Speech.ModelHeader": "模型",

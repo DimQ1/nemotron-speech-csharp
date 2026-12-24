@@ -23,15 +23,17 @@ public sealed partial class ModelManagerViewModel : ObservableObject
         ModelDownloadManager downloads,
         DispatcherQueue dispatcher,
         Func<AppSettings> settingsProvider,
-        Func<AppSettings, Task> applySettings)
+        Func<AppSettings, Task> applySettings,
+        ModelDescriptor recommended)
     {
+        Recommended = recommended;
         _downloads = downloads;
         _dispatcher = dispatcher;
         _settingsProvider = settingsProvider;
         _applySettings = applySettings;
 
         Ranking = ModelCatalog.Ranking;
-        foreach (var model in ModelCatalog.OrderedModels)
+        foreach (var model in ModelCatalog.OrderedModels.OrderBy(m => ReferenceEquals(m, recommended) ? 0 : 1))
             Cards.Add(new ModelCardViewModel(model, Ranking, this, dispatcher));
 
         Refresh();
@@ -42,6 +44,9 @@ public sealed partial class ModelManagerViewModel : ObservableObject
     }
 
     public ModelRankingTable Ranking { get; }
+
+    /// <summary>The best model for the language of the user and this device, the one a first start would install.</summary>
+    public ModelDescriptor Recommended { get; }
 
     /// <summary>Catalog entries in display order (recommended first).</summary>
     public ObservableCollection<ModelCardViewModel> Cards { get; } = [];
@@ -79,12 +84,12 @@ public sealed partial class ModelManagerViewModel : ObservableObject
         ? Loc.T("Models.Speech.NoneDownloaded")
         : Loc.Plural("Models.Speech.Downloaded", InstalledCount, Cards.Count);
 
-    /// <summary>Answers "which should I download?" with the catalog recommendation.</summary>
+    /// <summary>Answers "which should I download?" for this user and device.</summary>
     public string RecommendationText => Loc.F("Models.Speech.Recommendation",
-        ModelCatalogText.Title(ModelCatalog.Recommended),
-        ModelCatalogText.Tagline(ModelCatalog.Recommended).ToLower(Loc.Culture),
-        ModelCatalog.Recommended.SizeText,
-        ModelCatalogText.Speed(ModelCatalog.Recommended));
+        ModelCatalogText.Title(Recommended),
+        ModelCatalogText.Tagline(Recommended).ToLower(Loc.Culture),
+        Recommended.SizeText,
+        ModelCatalogText.Speed(Recommended));
 
     public string AccuracyLeaderText => Ranking.MostAccurate is { } model
         ? Loc.F("Models.Speech.MostAccurateLeader", ModelCatalogText.Title(model), ModelCatalogText.Accuracy(model), ModelCatalogText.AccuracyDetail(model))

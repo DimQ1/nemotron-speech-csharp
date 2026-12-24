@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "اختر لغة الواجهة",
   "Language.Prompt.Hint": "يمكنك تغييرها في أي وقت من القائمة الرئيسية، قسم اللغة.",
   "Language.Prompt.Continue": "متابعة",
+  "Language.Spoken.Title": "بأي لغات ستملي؟",
+  "Language.Spoken.Hint": "حدّدها كلها. يختار VoiceType نموذج الكلام الأقل أخطاءً في هذه اللغات على هذا الجهاز. يمكنك تغيير ذلك لاحقًا في الإعدادات.",
   "Language.Menu.Header": "الواجهة",
   "Language.Menu.Name": "لغة الواجهة"
 }

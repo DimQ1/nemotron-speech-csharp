@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "इंटरफ़ेस की भाषा चुनें",
   "Language.Prompt.Hint": "आप इसे कभी भी मुख्य मेनू के भाषा अनुभाग में बदल सकते हैं।",
   "Language.Prompt.Continue": "जारी रखें",
+  "Language.Spoken.Title": "आप किन भाषाओं में बोलकर लिखेंगे?",
+  "Language.Spoken.Hint": "सभी चुनें। VoiceType वह स्पीच मॉडल चुनता है जो इस डिवाइस पर इन भाषाओं में सबसे कम गलतियाँ करता है। इसे बाद में सेटिंग्स में बदला जा सकता है।",
   "Language.Menu.Header": "इंटरफ़ेस",
   "Language.Menu.Name": "इंटरफ़ेस की भाषा"
 }

@@ -146,8 +146,8 @@ cd apps\VoiceType.Uno\src\VoiceType.Uno
    > All speech recognition, speaker detection and translation run on the device (ONNX Runtime, LiteRT-LM).
    > The internet is used only to download models from Hugging Face.
 6. **Notes for certification:**
-   > On first start the app asks to download a speech model (Parakeet TDT INT4, 697 MB, from huggingface.co). After that it
-   > works offline. To test: press Ctrl+Shift+V (or the microphone button), speak, and the text is typed into the focused
+   > On first start the app asks for the interface language and the languages to dictate in, then downloads the speech model for
+   > them (0.5 to 0.7 GB, from huggingface.co). After that it works offline. To test: press Ctrl+Shift+V (or the microphone button), speak, and the text is typed into the focused
    > window when "Inject text" is on. Optional AI features (translation, Ask Gemma) need the Gemma 4 E2B model (2.6 GB,
    > Models > Gemma). This version updates the earlier VoiceType: settings and downloaded models are carried over at the
    > first start.

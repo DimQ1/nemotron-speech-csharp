@@ -96,6 +96,8 @@
   "Settings.Speech.Language.Title": "Język",
   "Settings.Speech.Language.Detail": "Przy automatycznym wykrywaniu decyduje model",
   "Settings.Speech.Language.DetailFixed": "Ten model sam wykrywa język",
+  "Settings.Speech.Languages.Title": "Języki, w których dyktujesz",
+  "Settings.Speech.Languages.None": "Nie wybrano",
   "Settings.Speech.ReloadCaption": "Zmiana modelu lub sposobu obliczeń ładuje model ponownie. Podczas nagrywania zmiana czeka, aż zatrzymasz nagrywanie.",
   "Settings.Speech.WaitingForStopCaption": "Oczekiwanie na zatrzymanie nagrywania: wtedy model zostanie ponownie załadowany.",
   "Settings.Speech.ModelHeader": "Model",

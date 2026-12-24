@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "Choose the interface language",
   "Language.Prompt.Hint": "You can change it any time in the main menu, section Language.",
   "Language.Prompt.Continue": "Continue",
+  "Language.Spoken.Title": "Which languages will you dictate in?",
+  "Language.Spoken.Hint": "Choose all of them. VoiceType picks the speech model that makes the fewest mistakes in these languages on this device. You can change this later in Settings.",
   "Language.Menu.Header": "Interface",
   "Language.Menu.Name": "Interface language"
 }

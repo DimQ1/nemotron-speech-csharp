@@ -43,5 +43,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(UpdateBannerPlan));
         OnPropertyChanged(nameof(IsUpdateBannerVisible));
         OnPropertyChanged(nameof(UpdateBannerText));
+        OnPropertyChanged(nameof(IsModelUpgradeBannerVisible)); // one of the two at a time
     }
 }

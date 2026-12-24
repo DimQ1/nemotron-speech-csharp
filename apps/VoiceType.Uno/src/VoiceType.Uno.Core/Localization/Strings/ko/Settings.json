@@ -93,6 +93,8 @@
   "Settings.Speech.Language.Title": "언어",
   "Settings.Speech.Language.Detail": "자동 감지는 모델이 언어를 결정합니다",
   "Settings.Speech.Language.DetailFixed": "이 모델은 언어를 자동으로 감지합니다",
+  "Settings.Speech.Languages.Title": "받아쓰기 언어",
+  "Settings.Speech.Languages.None": "선택 안 함",
   "Settings.Speech.ReloadCaption": "모델이나 연산 장치를 바꾸면 모델을 다시 불러옵니다. 녹음 중에는 중지할 때까지 변경이 대기합니다.",
   "Settings.Speech.WaitingForStopCaption": "녹음 중지를 기다리는 중입니다. 중지하면 모델을 다시 불러옵니다.",
   "Settings.Speech.ModelHeader": "모델",

@@ -282,7 +282,7 @@ public static class SettingsText
     {
         if (string.IsNullOrWhiteSpace(code) || string.Equals(code.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
             return Loc.T("Settings.Speech.Language.Auto");
-        return RecognitionLanguages.FirstOrDefault(o => string.Equals(o.Value, code.Trim(), StringComparison.OrdinalIgnoreCase))?.Title ?? code.Trim();
+        return RecognitionLanguages.FirstOrDefault(o => string.Equals(o.Value, code.Trim(), StringComparison.OrdinalIgnoreCase))?.Title ?? SpokenLanguages.NameOf(code.Trim());
     }
 
     /// <summary>Translation targets: the shared catalog (names, not codes).</summary>
