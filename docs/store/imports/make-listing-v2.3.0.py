@@ -7,6 +7,7 @@ Texts: v2.3.0/texts.json (one block per language: short, meet, who, model, featu
 make-listing-v2.0.0.py. Screenshots: v2.3.0/screenshots/<lang>/ (new behaviour, tools/store-screenshots) and the ones of
 v2.0.0/screenshots/<lang>/ that are still true; a language without its own set gets the English one. The script writes the upload
 folder (one CSV + screenshots/): Partner Center > Import listings > Import folder. Its name is the start of every screenshot path.
+Afterwards the pictures of some languages are in another order: fix-screenshot-order.py writes the CSV that puts them right.
 """
 import csv
 import importlib.util
@@ -23,7 +24,7 @@ base = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(base)
 NEW = json.loads((HERE / VERSION / "texts.json").read_text(encoding="utf-8"))
 
-# At most 10, the limit of the Store. (folder, file, caption): caption = a key of "captions" in texts.json, or the index of a 2.0 caption.
+# (folder, file, caption), at most 30: caption = a key of "captions" in texts.json, or the index of a 2.0 caption.
 SCREENSHOTS = [
     ("v2.3.0", "01-meeting-offer.png", "offer"),
     ("v2.3.0", "06-meeting-recording.png", "recording"),
@@ -35,6 +36,7 @@ SCREENSHOTS = [
     ("v2.3.0", "05-voices.png", "voices"),
     ("v2.3.0", "04-meetings-settings.png", "meetings"),
     ("v2.0.0", "05-typing-into-apps.png", 4),
+    ("v2.0.0", "06-hotkeys.png", 5),
 ]
 
 
