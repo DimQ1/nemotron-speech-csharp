@@ -1,0 +1,21 @@
+.github/workflows/release-voicetype-uno.yml
+  s_28b2fc62be9d0d::t_e272948bbfaade 6-7,51-65,133,187-205
+docs/ci.md
+  s_28b2fc62be9d0d::t_f432a6786c0ac8 137-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "09a050840bdc1b8c5f1ae6b1eac2d5ba805ed531",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
