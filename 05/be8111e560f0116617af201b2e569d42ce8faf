@@ -1,0 +1,23 @@
+docs/research/asr/diarization-quality.md
+  s_28b2fc62be9d0d::t_4859266a799318 161-162,175-186,188-189
+libraries/SpeechLib/src/SpeechLib.Diarization/ReplyLinker.cs
+  s_28b2fc62be9d0d::t_50d0e24ca42418 58,165,226-227,229,240-241,251
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_VoiceDiarizerTests.cs
+  s_28b2fc62be9d0d::t_e9455af12bb8fa 155-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "05be8111e560f0116617af201b2e569d42ce8faf",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
