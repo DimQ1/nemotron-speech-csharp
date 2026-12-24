@@ -1,0 +1,23 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Audio/MixedCapture.cs
+  s_28b2fc62be9d0d::t_a470126bb142dc 7-14,24-27,29,37,46,53-57
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Audio/PulseAudioSourceFactory.cs
+  s_28b2fc62be9d0d::t_e896639c51c71c 54-56,73-84,86
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/MixedCaptureTests.cs
+  s_28b2fc62be9d0d::t_1e3d0625644039 42-69,95-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cd42ac6325c3aef71a77ab90bbf962a1e9332617",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
