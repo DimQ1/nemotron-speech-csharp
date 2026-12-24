@@ -42,10 +42,22 @@ public static class ThirdPartyNotices
     private const string Apache = "Apache License 2.0";
     private const string ApacheUrl = "https://www.apache.org/licenses/LICENSE-2.0";
     private const string CcBy4Url = "https://creativecommons.org/licenses/by/4.0/";
+    private const string OptimizedForCpu = "MODIFIED. Converted to ONNX with the audio front end inside the graph; rewritten into an equal network with less work; hidden units that never "
+        + "answer left out; the image convolutions quantised to 8 bits, the other weights stored in half precision. The weights were not retrained.";
 
     public static IReadOnlyList<ThirdPartyNotice> All { get; } =
     [
         // ── Voice models (the ones the app downloads, and what they are made of) ──
+        new("redimnet2-plus", NoticeKind.VoiceModel,
+            "ReDimNet2+",
+            "LAB260; the network by Palabra.ai",
+            "MIT (GitHub), Apache License 2.0 (Hugging Face)", "https://github.com/lab260ai/redimnet2-plus/blob/main/LICENSE",
+            "https://github.com/lab260ai/redimnet2-plus ; downloaded from https://huggingface.co/" + VoiceModelRepos.ReDimNet2Plus,
+            "ReDimNet2+ speaker model, Copyright (c) 2026 LAB260, MIT licence (on Hugging Face: Apache License 2.0). Borodin, Kudryavtsev and Mkrchian, \"ReDimNet2+ for Robust Speaker Verification under Channel "
+            + "and Codec Shift\". Built on ReDimNet2, Copyright (c) 2026 Palabra.ai, MIT licence. The converted file is not published or endorsed by LAB260 or Palabra.ai.",
+            Changes: OptimizedForCpu,
+            VoiceModelId: "redimnet2-plus"),
+
         new("redimnet2-b3", NoticeKind.VoiceModel,
             "ReDimNet2 b3",
             "Palabra.ai",
@@ -53,7 +65,7 @@ public static class ThirdPartyNotices
             "https://github.com/PalabraAI/redimnet2 ; downloaded from https://huggingface.co/" + VoiceModelRepos.ReDimNet2B3,
             "ReDimNet2 b3 speaker model, Copyright (c) 2026 Palabra.ai, MIT licence. Yakovlev and Okhotnikov, \"ReDimNet2: Scaling Speaker Verification via "
             + "Time-Pooled Dimension Reshaping\" (Interspeech 2026). The converted file is not published or endorsed by Palabra.ai.",
-            Changes: "Converted to ONNX with the audio front end inside the graph; weights under 1e-15 set to zero. The weights were not retrained.",
+            Changes: OptimizedForCpu,
             VoiceModelId: "redimnet2-b3"),
 
         new("campplus-zh-en-advanced", NoticeKind.VoiceModel,

@@ -39,6 +39,8 @@ public sealed class VoiceEmbedderFactoryTests : IDisposable
         Assert.Equal("campplus-zh-en-advanced", Factory().ActiveProfile!.Id);   // until the download is there
         Install(SpeakerEmbeddingModelLocator.ReDimNet2B3FolderName, "{ \"id\": \"redimnet2-b3\", \"dim\": 192, \"features\": \"waveform\" }");
         Assert.Equal("redimnet2-b3@1", Factory().ActiveProfile!.Space);
+        Install(SpeakerEmbeddingModelLocator.ReDimNet2PlusFolderName, "{ \"id\": \"redimnet2-plus\", \"dim\": 192, \"features\": \"waveform\" }");
+        Assert.Equal("redimnet2-plus@1", Factory().ActiveProfile!.Space);
         _settings.ModelId = "campplus-zh-en-advanced";
         Assert.Equal("campplus-zh-en-advanced", Factory().ActiveProfile!.Id);
         Assert.Null(Factory().Create("titanet-small@1"));                         // a space whose model is not installed

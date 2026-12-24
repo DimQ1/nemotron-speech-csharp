@@ -1,6 +1,6 @@
 # Voice library, phase 2: remembering people by voice (design as built)
 
-> Changed since (2026-12-24, [redimnet2-voices.md](redimnet2-voices.md)): ReDimNet2 b3 is the default model, the library has no limit on people, unfamiliar
+> Changed since (2026-12-24, [redimnet2-voices.md](redimnet2-voices.md)): ReDimNet2+ is the default model (ReDimNet2 b3 on a phone), the library has no limit on people, unfamiliar
 > speakers keep permanent numbers, and live checks are spaced by the state of the name. Numbers about 300 people below are from the first version.
 
 Status 2026-12-14, branch `feat/voice-library` (not merged). Follows `speaker-identification-spike.md` (sections 7, 8.2, 8.3, 11) and

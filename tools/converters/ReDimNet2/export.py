@@ -59,6 +59,15 @@ class ConvMel(torch.nn.Module):
         return torch.matmul((a * a + b * b).transpose(1, 2), self.fb).transpose(1, 2)
 
 
+# ReDimNet2+ (github.com/lab260ai/redimnet2-plus): b6 trained for telephone and codecs. The file has the weights only; the shape is b6 without group norms between the stages.
+PLUS_PREFIX = "_orig_mod.encoder.model."
+PLUS_CONFIG = dict(C=64, F=72, agg_gnorm=False, block_1d_type="conv+att", block_2d_type="basic_resnet", causal="none", compress_tconvs=True, dual_agg=False, emb_bn=False,
+                   embed_dim=192, feat_type="tf", fm_weigthing_type="NC", global_context_att=True, group_divisor=1, hop_length=160, out_channels=224, pooling_func="ASTP",
+                   return_2d_output=True, spec_in_channels=1, spec_params=dict(do_preemph=True, do_spec_aug=False, norm_signal=True),
+                   stages_setup=[[[1, 1], 3, 3, [[3, 3]], 64], [[2, 1], 4, 2, [[3, 3]], 64], [[1, 2], 5, 2, [[3, 3]], 48], [[2, 1], 5, 1, [[3, 3]], 48], [[1, 2], 4, 0.75, [[3, 3]], 32],
+                                 [[2, 1], 3, 0.5, [[3, 3]], 24]])
+
+
 def load(source, checkpoint):
     ta = types.ModuleType("torchaudio")
     ta.transforms = types.ModuleType("torchaudio.transforms")
@@ -67,6 +76,8 @@ def load(source, checkpoint):
     sys.path.append(str(source))
     from redimnet2.redimnet2 import ReDimNet2Wrap
     d = torch.load(checkpoint, map_location="cpu", weights_only=True)          # never unpickle a foreign checkpoint
+    if any(k.startswith(PLUS_PREFIX) for k in d):
+        d = {"model_config": PLUS_CONFIG, "state_dict": {k[len(PLUS_PREFIX):]: v for k, v in d.items() if k.startswith(PLUS_PREFIX)}}
     m = ReDimNet2Wrap(**d["model_config"])
     r = m.load_state_dict(d["state_dict"], strict=False)
     assert not r.missing_keys and not r.unexpected_keys, r

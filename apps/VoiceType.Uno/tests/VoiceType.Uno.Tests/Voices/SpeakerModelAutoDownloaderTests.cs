@@ -133,8 +133,8 @@ public class SpeakerModelAutoDownloaderTests
     // ── the real services behind the items ────────────────────────────────────
 
     [Theory]
-    [InlineData(false, 4, "redimnet2-b3")]
-    [InlineData(true, 2, "campplus-zh-en-advanced")]
+    [InlineData(false, 5, "redimnet2-plus")]
+    [InlineData(true, 3, "redimnet2-b3")]
     public void Items_ShouldCoverTheDiarizerAndTheVoiceModels_AndFetchOnlyTheVoiceModelInUse(bool phone, int count, string fetched)
     {
         using var temp = new TempDirectory();

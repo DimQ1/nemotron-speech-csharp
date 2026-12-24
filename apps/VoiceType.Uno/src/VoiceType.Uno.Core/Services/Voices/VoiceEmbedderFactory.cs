@@ -7,7 +7,7 @@ namespace VoiceType.Uno.Voices;
 /// <summary>
 /// Finds the speaker-embedding models under <c>&lt;models root&gt;/diarization</c> (<see cref="SpeakerEmbeddingModelLocator"/>) and loads the one the
 /// settings select. Without a choice, or while the chosen one is not installed, it is the first installed one in the order of
-/// <see cref="SpeakerModelProfiles.All"/>: ReDimNet2 b3, CAM++, the hybrid, a TitaNet folder.
+/// <see cref="SpeakerModelProfiles.All"/>: ReDimNet2+, ReDimNet2 b3, CAM++, the hybrid, a TitaNet folder.
 /// </summary>
 public sealed class VoiceEmbedderFactory(
     Func<IReadOnlyList<string>> modelRoots, Func<VoiceLibrarySettings> settings, Func<string>? compute = null) : IVoiceEmbedderFactory

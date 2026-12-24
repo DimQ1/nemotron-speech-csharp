@@ -51,12 +51,6 @@ public static class VoiceProbeBuilder
     public const double IdentifyBudgetSeconds = 30;
 
     /// <summary>
-    /// A window further than this (cosine) from the mean of the speaker's windows is somebody else's words or noise the detection gave them: it is left out, so a
-    /// remembered voice is made of one person's speech.
-    /// </summary>
-    public const double MinWindowCosine = 0.4;
-
-    /// <summary>
     /// The probe of <paramref name="ranges"/>, or null when no window could be embedded. <see cref="VoiceProbe.Seconds"/> is the
     /// speech that was embedded.
     /// </summary>
@@ -87,7 +81,7 @@ public static class VoiceProbeBuilder
         var centroid = VoiceMath.Centroid(vectors.Select(x => (x.Vector, 1.0)));
         for (var round = 0; round < 2 && centroid is not null && vectors.Count > 2; round++)
         {
-            var kept = vectors.Where(x => VoiceMath.Cosine(x.Vector, centroid) >= MinWindowCosine).ToList();
+            var kept = vectors.Where(x => VoiceMath.Cosine(x.Vector, centroid) >= embedder.Profile.Thresholds.MinWindowCosine).ToList();
             if (kept.Count == 0 || kept.Count == vectors.Count)
                 break;
             vectors = kept;

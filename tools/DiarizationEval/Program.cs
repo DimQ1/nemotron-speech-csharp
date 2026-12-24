@@ -60,7 +60,7 @@ foreach (var wav in files)
             return v;
         }
         var audio = ReadWav(wav);
-        var r = new VoiceDiarizer(model, Embed, new OfflineDiarizerOptions { Preset = preset, PostProcessing = post })
+        var r = new VoiceDiarizer(model, new ReplyVoice(Embed, embedder.Profile.Thresholds.SamePerson), new OfflineDiarizerOptions { Preset = preset, PostProcessing = post })
             .Diarize(() => audio.Chunk(80000).Select(b => new ReadOnlyMemory<float>(b)), audio.Length / 16000.0);
         voiceStats = $" | windows {r.Voices.Windowed} replies {r.Voices.Replies} judged {r.Voices.Judged} moved {r.Voices.Moved} mixed {100 * r.Voices.Mixed:F1} % vectors {vectors} in {voiceSeconds:F1} s";
         result = new DiarizationResult(r.Turns, r.Timeline, r.DurationSeconds, r.ElapsedSeconds, preset);

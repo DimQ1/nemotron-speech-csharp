@@ -143,6 +143,7 @@ public static class VoiceUi
     /// </summary>
     public static string ModelNote(SpeakerModelProfile? profile) => profile?.Id switch
     {
+        "redimnet2-plus" => Loc.T("Voices.Model.ReDimNet2Plus.Note"),
         "redimnet2-b3" => Loc.T("Voices.Model.ReDimNet2B3.Note"),
         "campplus-zh-en-advanced" => Loc.T("Voices.Model.CamPlus.Note"),
         "campp-titanet-s-hybrid" => Loc.T("Voices.Model.Hybrid.Note"),

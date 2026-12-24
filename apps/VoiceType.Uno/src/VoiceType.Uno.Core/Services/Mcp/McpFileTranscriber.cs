@@ -157,7 +157,7 @@ public sealed class McpFileTranscriber
         using var diarizer = _diarizers.Create(model, options);
         var total = audio.Length / (double)rate;
         using var voice = JobVoices.TryCreate(_voices);
-        var run = diarizer.Diarize(() => Blocks(audio, rate, ct), total, voice is null ? null : voice.EmbedReply, new Progress<double>(f => progress?.Report(0.85 + 0.14 * Math.Clamp(f, 0, 1))), ct);
+        var run = diarizer.Diarize(() => Blocks(audio, rate, ct), total, voice.ForReplies(), new Progress<double>(f => progress?.Report(0.85 + 0.14 * Math.Clamp(f, 0, 1))), ct);
 
         var layer = SpeakerLayerBuilder.Build(run.Timeline, "r1", document, "v1").Document;
         return (SpeakerNames(layer), null);

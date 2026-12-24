@@ -56,6 +56,9 @@ public static class SpeakerEmbeddingModelLocator
     /// <summary>Folder name of the CAM++ + TitaNet-small hybrid (one ONNX file with both front ends inside).</summary>
     public const string HybridFolderName = "campp-titanet-s-hybrid-onnx";
 
+    /// <summary>Folder name of the ReDimNet2+ export (one ONNX file, the front end inside).</summary>
+    public const string ReDimNet2PlusFolderName = "redimnet2-plus-onnx";
+
     /// <summary>Folder name of the ReDimNet2 b3 export (one ONNX file, the front end inside).</summary>
     public const string ReDimNet2B3FolderName = "redimnet2-b3-onnx";
 
