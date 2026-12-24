@@ -30,3 +30,18 @@ data folder seeded as above, plus, done once in the app: speakers detected and r
 translated to English, the chat "Release 2.0 and customer feedback" over two recordings. Run only ONE copy at a time: two runs
 close each other's window. The Models screenshot was dropped (its Settings link is not reliably reachable through UIA).
 `make-listing-v2.0.0.py` uses a language's own set when all six files exist, the English set otherwise.
+
+## On a CI runner (2.3.0: meetings, speakers, voices)
+
+The workflow `.github/workflows/store-screenshots.yml` takes the pictures of `docs/store/imports/v2.3.0/screenshots/<lang>/`
+on a `windows-2025` runner. Nothing runs on a developer's computer (`ci/shoot.ps1` refuses outside GitHub Actions).
+
+- The Windows head (`net11.0-windows10.0.26100`, Debug hooks with `Optimize=true`), screen 1920x1080 at 150 %.
+- Models from Hugging Face (`ci/fetch_models.py`, cached): Parakeet Ultra INT4, the INT8 diarizer, ReDimNet2+, Gemma 4 E2B.
+- Meetings of invented people spoken by four Piper voices (`ci/meetings.json`, `ci/make_audio.py`).
+- `ci/shoot.ps1`: imports two recordings through the app's MCP server and names the speakers (the voice library learns them),
+  then per language records the third one live from the file (`VOICETYPE_FILE_AUDIO`, `VOICETYPE_MEETING_FAKE`), and takes
+  `01-meeting-offer` (full screen with the Windows notification), `02-live-speakers`, `03-history-speakers`,
+  `04-meetings-settings`, `05-voices`. `ci/screen.ps1` switches "Do not disturb" off and puts a plain window behind the app.
+- A push to `feat/store-shots` with `[shots]` in the commit message runs it; later `gh workflow run store-screenshots.yml`.
+  Pictures and logs are the artifact `store-screenshots`.
