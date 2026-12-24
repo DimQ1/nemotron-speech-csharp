@@ -1,6 +1,6 @@
 """The models of the pictures, in the app's own folder layout (ModelStorageLayout), and the Piper voices of the meetings.
 
-    python fetch_models.py <models root> <voices folder>
+    python fetch_models.py <models root> <voices folder> [--no-llm]
 """
 import json
 import pathlib
@@ -32,7 +32,7 @@ def main():
     folder("DimQ1/parakeet-ultra-onnx", root / "asr/parakeet-ultra-onnx-int4-v2", "int4-v2")
     folder("DimQ1/nemotron-3-diarization-onnx", root / "diarization/nemotron-3-diarization-onnx-int8", "int8")
     folder("DimQ1/redimnet2-plus-onnx", root / "diarization/redimnet2-plus-onnx", ignore=("reference/*",))
-    if not (root / "llm/gemma-4-E2B-it.litertlm").exists():
+    if "--no-llm" not in sys.argv and not (root / "llm/gemma-4-E2B-it.litertlm").exists():
         hf_hub_download("litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm", local_dir=root / "llm")
         shutil.rmtree(root / "llm/.cache", ignore_errors=True)
 
