@@ -85,6 +85,8 @@ function Shoot-Language([string]$lang) {
                 if ($scroll.Current.VerticallyScrollable) { $scroll.SetScrollPercent(-1, 100); Start-Sleep 1; $scroll.SetScrollPercent(-1, 100) }
             }
             Start-Sleep 2
+            # The people with their names are in the sheet behind "Manage voices".
+            Invoke-ByName $script:h (L $lang 'Voices.Settings.Manage') 4000
         }
         Save-Window "$dir\$($page[1])"
         Get-Text | Set-Content "$Work\logs\$lang-$($page[0] -replace ':', '-').txt" -Encoding utf8
