@@ -49,6 +49,18 @@ public class LiveSpeakerSessionTests
             }
         }
 
+        /// <summary>
+        /// One second of audio, then the time that real time would give: until the stage has reached <paramref name="frontier"/> and the round of
+        /// embedding it started on a worker task is over. Without it a busy machine drops rounds.
+        /// </summary>
+        public void RunSecond(LiveChannelEmbeddingProbe probe, double frontier)
+        {
+            Run(1.0);
+            Assert.True(LiveTestModel.WaitUntil(() => Stage.FrontierSeconds >= frontier - 0.5), $"frontier {Stage.FrontierSeconds}, expected {frontier}");
+            Thread.Sleep(5); // the round starts right after the frontier has moved
+            Assert.True(LiveTestModel.WaitUntil(() => !probe.IsBusy));
+        }
+
         public static List<WordTiming> Words((string Text, double Start, double End) c)
         {
             var words = c.Text.Split(' ');
@@ -241,8 +253,7 @@ public class LiveSpeakerSessionTests
 
         for (var s = 0; s < 14; s++)
         {
-            rig.Run(1.0);
-            Thread.Sleep(40); // a round of embedding runs on a worker task: give it room, as real time does
+            rig.RunSecond(probe, s + 1 - 1.0);
         }
         await rig.Session.CompleteAsync();
         Assert.True(LiveTestModel.WaitUntil(() => probe.Stats.Embeddings >= 6), $"embeddings {probe.Stats.Embeddings} skipped {probe.Stats.Skipped} frontier {rig.Stage.FrontierSeconds}");
@@ -263,8 +274,7 @@ public class LiveSpeakerSessionTests
 
         for (var s = 0; s < 24; s++)
         {
-            rig.Run(1.0);
-            Thread.Sleep(40);
+            rig.RunSecond(probe, s + 1 - 1.0);
         }
         await rig.Session.CompleteAsync();
 
@@ -290,6 +300,7 @@ public class LiveSpeakerSessionTests
         {
             lock (_counts)
                 _counts.Add(samples16k.Length);
+            Thread.Sleep(50); // a slow machine: the tests must not depend on how fast a round is
             return new SpeechLib.Diarization.SpeakerEmbedding("fake", new float[192], samples16k.Length / 16000.0);
         }
 

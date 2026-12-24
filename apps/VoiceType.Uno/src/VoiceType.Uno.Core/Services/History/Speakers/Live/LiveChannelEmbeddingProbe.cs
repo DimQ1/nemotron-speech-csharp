@@ -61,6 +61,9 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
         }
     }
 
+    /// <summary>A round of embedding is running on its worker task.</summary>
+    internal bool IsBusy => Volatile.Read(ref _running) != 0;
+
     /// <summary>
     /// A channel's window was embedded (worker task): the channel, the vector, and the seconds of NEW exclusive speech of that channel
     /// since the previous round. The voice namer (phase 3) listens; nothing else does.
