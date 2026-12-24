@@ -1,0 +1,21 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/Live/LiveChannelEmbeddingProbe.cs
+  s_28b2fc62be9d0d::t_e28ccb8ed042de 64-66
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveSpeakerSessionTests.cs
+  s_28b2fc62be9d0d::t_08dfe4bbb7abbc 52-63,256,277,303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cc6d8aef56359cabd2d30f8bf2ef06df40c095b3",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
