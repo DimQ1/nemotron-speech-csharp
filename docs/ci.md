@@ -134,8 +134,9 @@ Other local facts that matter for CI parity:
    as VoiceType, so the title never shows the tag or "VoiceType.Uno"; the tag and the asset names stay, because the updater of installed
    copies looks for exactly these (`Services/Updates/AppUpdates.cs`). Assets: `VoiceType.Uno-win-x64.zip`, `VoiceType.Uno-linux-x64.tar.gz`, `voicetype-uno_<version>_amd64.deb`, the
    `README.md` and `SHA256SUMS` of the `.deb` folder, `*-Signed.aab`, `*-Signed.apk`, `VoiceType.Uno-macos-arm64.dmg` and `.zip` with
-   `macOS-README.md` and `macOS-SHA256SUMS` (renamed in the release job: asset names are flat), the two iOS zips. The release step fails
-   when one of them is missing.
+   `macOS-README.md` and `macOS-SHA256SUMS` (renamed in the release job: asset names are flat). The release step fails
+   when one of them is missing. The two iOS zips are built beside it and attached afterwards (job `attach-ios`): GitHub often has no
+   free `xcode-27` machine and cancels them after 15 minutes; the run is then red, the release is complete without the iOS zips.
 3. Android-only hotfix: tag `uno-android-vMAJOR.MINOR.PATCH` (release title `VoiceType for Android X.Y.Z`); the workflow can also be started by hand, which builds and keeps the
    packages as workflow artifacts without a release.
 4. Version numbers come from the tag: `ApplicationDisplayVersion` = `X.Y.Z` (the app reads it back for the History `app.version`, the
