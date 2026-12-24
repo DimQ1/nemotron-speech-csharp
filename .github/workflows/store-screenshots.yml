@@ -80,8 +80,7 @@ jobs:
             $to = "work/run/logs/$($from.Name)"; New-Item -ItemType Directory -Force $to | Out-Null
             Get-ChildItem $from -File | Where-Object Name -ne 'mcp-token.txt' | Copy-Item -Destination $to
             if (Test-Path "$from/sessions") {
-              Copy-Item "$from/sessions" $to -Recurse
-              Get-ChildItem "$to/sessions" -Recurse -Filter *.ogg | Remove-Item
+              Copy-Item "$from/sessions" $to -Recurse   # with audio.ogg: synthetic voices only
             }
           }
 

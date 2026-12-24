@@ -56,7 +56,12 @@ function Shoot-Language([string]$lang) {
     $id = ($list | Select-String -Pattern '"(?:recordingId|id)"\s*:\s*"([^"]+)"').Matches[0].Groups[1].Value
     Write-Host (Invoke-Mcp $root 'rename_recording' @{ recordingId = $id; title = $script:data.recordings.weekly.title })
     Write-Host (Invoke-Mcp $root 'get_transcript' @{ recordingId = $id })
+    $speakers = Invoke-Mcp $root 'list_speakers' @{ recordingId = $id }
+    Write-Host $speakers
+    $expected = @($script:data.recordings.weekly.turns | ForEach-Object { $_[0] } | Select-Object -Unique)
+    $found = @(($speakers | ConvertFrom-Json).speakers)
     Stop-App
+    if ($found.Count -ne $expected.Count) { throw "weekly : $($found.Count) speakers found after the offline job, $($expected.Count) speak (recording $id)" }
 
     # 03: History with the meeting open.
     Start-App $root
