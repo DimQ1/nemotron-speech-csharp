@@ -122,7 +122,7 @@ public static class ModelCatalog
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
             Research: new ModelResearch(new WerMetrics(8.72, 6.43, 10.83), new SpeedMetrics(0.21), Cv17, "docs/research/asr/parakeet-hybrid-quality-speed.md",
-                NineLanguages(10.83, 6.24, 5.35, 4.52, 7.29, 4.43, 8.87, 8.75, 5.12), LongSpeechPercent: 2.30),
+                NineLanguages(10.83, 6.24, 5.35, 4.52, 7.29, 4.43, 8.87, 8.75, 5.12), LongSpeechPercent: 2.30, BackgroundVoicesPercent: 13.97),
             QuantizationFolder: "int4-v2",
             IsRecommended: true,
             Replaces:
@@ -143,48 +143,35 @@ public static class ModelCatalog
             Languages: AlloyLanguages,
             Tagline: "Best Russian, plus all Parakeet languages",
             Description: "Alloy joins Parakeet Ultra with a GigaAM Russian stack in one download and picks the right one for the language you speak. Punctuation and capital letters in every language, Russian errors well below Parakeet's when e and yo are treated alike, English and the other European languages as in Parakeet Ultra. Keeps the last 20 seconds in mind: in long recordings it misses and invents far fewer words than the previous version (tested in English). Live text, compact 4-bit and 8-bit weights.",
-            SizeBytes: 724_153_375,
+            SizeBytes: 724_154_245,
             Precision: ModelPrecision.Int4,
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
             Research: new ModelResearch(new WerMetrics(8.31, 5.56, 10.83), new SpeedMetrics(0.30), Cv17, "docs/research/asr/parakeet-hybrid-quality-speed.md",
-                NineLanguages(10.83, 3.24, 5.30, 4.43, 7.22, 4.15, 8.22, 8.56, 4.85), LongSpeechPercent: 2.62),
+                NineLanguages(10.83, 3.24, 5.30, 4.43, 7.22, 4.15, 8.22, 8.56, 4.85), LongSpeechPercent: 2.62, BackgroundVoicesPercent: 13.24),
             QuantizationFolder: "int4-int8-v3",
             Replaces: ["alloy-asr-multilingual-onnx-int4-int8", "alloy-asr-multilingual-onnx-int4-int8-v2"]),
 
-        // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, cache-aware streaming, plain ONNX Runtime) ─
-        // Measured 2026-12-14 on an idle CPU, tools/WerEval gigaam --streaming --vad --future 640, CV17 TEST, 250 clips x 9 languages (en ru de es fr it nl pt pl):
-        // WER = total over the nine languages (strict normaliser; Russian with yo folded into e: 3.77 % INT4, 3.58 % INT8), RTF = whole run. The raw head would be
-        // 7.72 % (INT4) but writes no punctuation; the app uses the e2e head.
+        // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, plain ONNX Runtime) ─
+        // Full context over a window with a cached left context, run by the Parakeet recognizer (2026-12-24, docs/research/asr/gigaam-window.md); the builds in
+        // Retired are the model's own streaming mode, which hears at most 0.64 s ahead. CV17 TEST, 250 clips x 9 languages, the language told: 8.71 -> 6.85 %
+        // strict, 8.47 -> 6.62 % with yo = e; all nine languages gained.
         new(
             CommercialName: "GigaAM Multilingual v2",
             RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
             Languages: GigaAmLanguages,
-            Tagline: "21 languages, light on memory",
-            Description: "GigaAM-Multilingual v2 by SberDevices: 21 languages with punctuation and capital letters. Live text in short steps, compact 4-bit download.",
-            SizeBytes: 521_330_629,
+            Tagline: "21 languages, few errors, light on memory",
+            Description: "GigaAM-Multilingual v2 by SberDevices: 21 languages with punctuation and capital letters. Text appears after about a second and is final about two seconds after you speak, with about a fifth fewer errors than the previous version. It is most accurate when you choose the language you speak. Compact 4-bit download.",
+            SizeBytes: 503_433_497,
             Precision: ModelPrecision.Int4,
-            ContextWindow: "0.64s",
+            ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.71, 6.09, 13.23), new SpeedMetrics(0.127), Cv17, "build/wer-reports/gigaam-int4-20261214.md",
-                NineLanguages(13.23, 3.77, 6.45, 5.40, 9.77, 6.91, 15.97, 5.52, 8.56)),
-            QuantizationFolder: "int4"),
-        new(
-            CommercialName: "GigaAM Multilingual v2",
-            RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
-            Languages: GigaAmLanguages,
-            Tagline: "21 languages, 8-bit precision",
-            Description: "The 8-bit build of GigaAM-Multilingual v2: a larger download and about twice the memory of the 4-bit one.",
-            SizeBytes: 906_425_690,
-            Precision: ModelPrecision.Int8,
-            ContextWindow: "0.64s",
-            Latency: ModelLatencyProfile.Streaming,
-            UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.26, 5.90, 12.56), new SpeedMetrics(0.154), Cv17, "build/wer-reports/gigaam-int8-20261214.md",
-                NineLanguages(12.56, 3.58, 6.58, 5.44, 9.32, 5.89, 14.94, 5.26, 8.07)),
-            QuantizationFolder: "int8"),
+            Research: new ModelResearch(new WerMetrics(6.85, 5.51, 11.50), new SpeedMetrics(0.164), Cv17, "docs/research/asr/gigaam-window.md",
+                NineLanguages(11.50, 3.34, 5.39, 5.02, 9.20, 5.29, 8.31, 4.44, 6.05), LongSpeechPercent: 2.67, BackgroundVoicesPercent: 36.64),
+            QuantizationFolder: "int4-v2",
+            Replaces: ["gigaam-multilingual-v2-onnx-int4", "gigaam-multilingual-v2-onnx-int8"]),
 
         // ── Nemotron 3.5 ASR (RNN-T, ONNX Runtime, streaming) ──
         new(
@@ -326,6 +313,36 @@ public static class ModelCatalog
             Research: new ModelResearch(new WerMetrics(7.89, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md",
                 NineLanguages(11.05, 3.19, 5.60, 4.89, 7.29, 4.19, 8.68, 8.94, 5.01), LongSpeechPercent: 10.09),
             QuantizationFolder: "int4-int8-v2"),
+        // The streaming mode of the model itself, measured 2026-12-14 on an idle CPU, tools/WerEval gigaam --streaming --vad --future 640, the same nine sets
+        // (strict normaliser; Russian with yo folded into e: 3.77 % INT4, 3.58 % INT8).
+        new(
+            CommercialName: "GigaAM Multilingual v2 (2026-12-14)",
+            RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
+            Languages: GigaAmLanguages,
+            Tagline: "Previous version",
+            Description: "The first build of GigaAM-Multilingual v2, replaced by one that makes fewer errors.",
+            SizeBytes: 521_330_629,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: "0.64s",
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(8.71, 6.09, 13.23), new SpeedMetrics(0.127), Cv17, "build/wer-reports/gigaam-int4-20261214.md",
+                NineLanguages(13.23, 3.77, 6.45, 5.40, 9.77, 6.91, 15.97, 5.52, 8.56), LongSpeechPercent: 3.10),
+            QuantizationFolder: "int4"),
+        new(
+            CommercialName: "GigaAM Multilingual v2 (2026-12-14)",
+            RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
+            Languages: GigaAmLanguages,
+            Tagline: "Previous version",
+            Description: "The first 8-bit build of GigaAM-Multilingual v2, replaced by a smaller one that makes fewer errors.",
+            SizeBytes: 906_425_690,
+            Precision: ModelPrecision.Int8,
+            ContextWindow: "0.64s",
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(8.26, 5.90, 12.56), new SpeedMetrics(0.154), Cv17, "build/wer-reports/gigaam-int8-20261214.md",
+                NineLanguages(12.56, 3.58, 6.58, 5.44, 9.32, 5.89, 14.94, 5.26, 8.07)),
+            QuantizationFolder: "int8"),
     };
 
     /// <summary>Every language that a model of the catalog states.</summary>

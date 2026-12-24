@@ -171,6 +171,8 @@ if (codecOnly)
 }
 
 using var recognizer = CreateRecognizer(provider, modelDir, lang, ep, streamingOptions, nemotron, gigaam, silero, (gatePreMs, gateHangMs, gateThreshold, gateGain));
+if (lang is not null && recognizer is ParakeetTdtRecognizer { Language: not null } told && !told.TrySetLanguage(lang))   // "ru", "ru,en" or "auto"
+    Console.WriteLine($"  Warning: the model does not know the language '{lang}'.");
 var currentFile = "";
 StreamWriter? pauseWriter = null;
 if (recognizer is NemotronUtteranceRecognizer nemotronInfo)
@@ -663,11 +665,11 @@ enum Op { Ok, Sub, Ins, Del }
 /// <summary>Parakeet buffer-streaming parameters (see ParakeetTdtRecognizer constructor).</summary>
 sealed class ParakeetStreamingOptions
 {
-    public double ChunkSeconds = ParakeetTdtRecognizer.DefaultChunkSeconds;
+    public double? ChunkSeconds;   // null = what the model folder asks for
     public double? RightContextSeconds;   // null = the model folder's own default (config.json streaming_defaults), else 1.0 s
     public double LeftContextSeconds = ParakeetTdtRecognizer.DefaultLeftContextSeconds;
     public double SilenceContextSeconds = ParakeetTdtRecognizer.DefaultSilenceContextSeconds;
-    public double OnsetContextSeconds = ParakeetTdtRecognizer.DefaultOnsetContextSeconds;
+    public double? OnsetContextSeconds;
     public bool Preview = true;
 }
 

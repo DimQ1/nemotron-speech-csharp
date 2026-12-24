@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
+using SpeechLib.GigaAm;
 using SpeechLib.Models;
 
 namespace SpeechLib.ParakeetTdt;
@@ -48,7 +49,7 @@ namespace SpeechLib.ParakeetTdt;
 /// ~300 ms for the first word after a pause and late by up to ~300 ms for a sentence-final word, so
 /// they are snapped to the speech energy by <see cref="TokenTimingRefiner"/> (<c>refineTimings</c>).</para>
 /// </summary>
-public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUtteranceRecognizer
+public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUtteranceRecognizer, ILanguageConfigurable
 {
     private static readonly Regex DecodeSpacePattern = new(@"\A\s|\s\B|(\s)\b", RegexOptions.Compiled);
 
@@ -78,9 +79,10 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// Shortest encoder window from which tokens are committed. The first seconds of a
     /// session have no left context; the encoder normalises features over the window, so
     /// committing from a very short window mis-hears the first word (the preview still
-    /// shows it immediately, revisable).
+    /// shows it immediately, revisable). A model that does not normalise asks for less
+    /// (config.json, streaming_defaults.commit_warmup_seconds).
     /// </summary>
-    private const int MinCommitSamples = 48 * DefaultSamplesPerFrame; // 3.84 s
+    private const int DefaultCommitWarmupSamples = 48 * DefaultSamplesPerFrame; // 3.84 s
 
     /// <summary>Default step: text shows within a third of a second of being spoken.</summary>
     public const double DefaultChunkSeconds = 0.32;
@@ -103,6 +105,12 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
 
     private readonly Dictionary<int, string> _vocab = new();
     private readonly HashSet<int> _wordStartIds = new();
+
+    /// <summary>
+    /// The token "▁" of a vocabulary whose pieces do not carry the word mark themselves (GigaAM), else −1 (Parakeet: "▁the"). It is no text:
+    /// it makes the next piece a word start, which is reported as <c>id + _vocabSize</c> (see <see cref="AsWordStart"/>).
+    /// </summary>
+    private readonly int _spaceToken = -1;
     private readonly int _vocabSize;
     private readonly int _blankIdx;
     private readonly int _maxTokensPerStep;
@@ -122,11 +130,15 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private readonly int _leftSamples;
     private readonly int _rightSamples;
     private readonly int _onsetSamples;
+    private readonly int _commitWarmupSamples;
     private readonly int _silenceSamples;
     private readonly int _stopEouSamples;
     private readonly bool _previewEnabled;
     private readonly ParakeetEncoderCache? _encoderCache;   // activations of the left context (null: the graph re-encodes every window)
+    private readonly bool _freshContextAfterPause;          // the encoder forgets what was said before a pause (config.json, fresh_context_after_pause)
+    private readonly LanguageInput? _languageInput;         // the language the encoder is told (null: the graph has no such input)
     private readonly LogMelStream? _logMel;                 // features of the window, frame by frame (null: computed anew for every window)
+    private long _contextStart;             // absolute sample before which the encoder does not look: the last pause of a model that forgets
     private double _melSeconds, _encoderSeconds;   // parts of the last step (trace)
     private double _lastStepSeconds;    // compute time of the last encoder step (adaptive step rate)
 
@@ -151,10 +163,12 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     // Token alignment (ITimedUtteranceRecognizer): positions in absolute samples of the stream.
     private List<TimedWordBuilder.RawToken> _stepTokens = new();     // committed tokens of the last step (parallel to its ids)
     private List<TimedWordBuilder.RawToken> _previewTokens = new();  // revisable tail (parallel to _previewIds)
+    private DecoderState? _previewState;    // the decoder after the revisable tail
     private readonly List<TimedWordBuilder.RawToken> _partialTokens = new();      // parallel to _partial
     private readonly List<TimedWordBuilder.RawToken> _pendingFinalTokens = new(); // parallel to _pendingFinal
     private long _lastTokenStartSample = long.MinValue;  // start of the last committed token (energy refinement context)
     private readonly bool _refineTimings;
+    private readonly int _tokenDelaySamples;                // how long after its sound the model emits a token (config.json, token_delay_seconds)
 
     /// <inheritdoc />
     public int SampleRate => 16000;
@@ -184,7 +198,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     public double OnsetContextSeconds => _onsetSamples / 16000.0;
 
     /// <summary>Audio a fresh session must accumulate before anything is committed (preview is not delayed), in seconds.</summary>
-    public double CommitWarmupSeconds => MinCommitSamples / 16000.0;
+    public double CommitWarmupSeconds => _commitWarmupSamples / 16000.0;
 
     /// <summary>True when the uncommitted tail is decoded into revisable partial text on every step.</summary>
     public bool PreviewEnabled => _previewEnabled;
@@ -213,7 +227,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// quantization suffix — the folder itself selects the precision).
     /// </summary>
     /// <param name="modelDir">Path to the quantization folder (e.g. .../int8).</param>
-    /// <param name="chunkSeconds">New audio that triggers a step; also the commit granularity.</param>
+    /// <param name="chunkSeconds">New audio that triggers a step; also the commit granularity. Null = what the model folder asks for, else <see cref="DefaultChunkSeconds"/>.</param>
     /// <param name="leftContextSeconds">Audio context prepended to each encoder window.</param>
     /// <param name="rightContextSeconds">Future audio a frame must have before it is committed.
     /// Larger = better accuracy at step boundaries, higher commit latency.</param>
@@ -227,19 +241,20 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// needs before the committed boundary moves past it. Sentence onsets after a pause
     /// need more right context than words inside a sentence (see <see cref="Step"/>).</param>
     /// <param name="onsetContextSeconds">Future audio the first word of an utterance needs
-    /// before it is committed; later words use <paramref name="rightContextSeconds"/>.</param>
+    /// before it is committed; later words use <paramref name="rightContextSeconds"/>. Null = what the model folder asks for,
+    /// else <see cref="DefaultOnsetContextSeconds"/>.</param>
     /// <param name="refineTimings">Snap the decoder's token / word times to the speech energy
     /// of the audio (<see cref="TokenTimingRefiner"/>); false = raw encoder-frame positions.</param>
     public ParakeetTdtRecognizer(
         string modelDir,
-        double chunkSeconds = DefaultChunkSeconds,
+        double? chunkSeconds = null,
         double leftContextSeconds = DefaultLeftContextSeconds,
         double? rightContextSeconds = null,
         double stopHistoryEouSeconds = 0.8,
         string executionProvider = "cpu",
         bool previewPartials = true,
         double silenceContextSeconds = DefaultSilenceContextSeconds,
-        double onsetContextSeconds = DefaultOnsetContextSeconds,
+        double? onsetContextSeconds = null,
         bool refineTimings = true)
     {
         _refineTimings = refineTimings;
@@ -247,22 +262,27 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         if (!Directory.Exists(dir))
             throw new DirectoryNotFoundException($"Model directory not found: {dir}");
 
-        var options = CreateSessionOptions(executionProvider);
-        _preprocessor = new InferenceSession(Path.Combine(dir, "nemo128.onnx"), options);
         var configPath = Path.Combine(dir, "config.json");
+        if (IsCpuOnly(configPath) && !executionProvider.Equals("cpu", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"  Warning: this model runs on the CPU only, not on '{executionProvider}': {dir}");
+            executionProvider = "cpu";
+        }
+
+        var options = CreateSessionOptions(executionProvider);
         int cachedLeftFrames = LoadConfigInt(configPath, "cached_left_frames", 0);
         if (cachedLeftFrames > 0)
         {
-            // The window of such an encoder grows from step to step: the arena would keep a set of blocks for every length it has seen
-            // (757 instead of 352 MB measured for Parakeet Ultra INT4), and a memory plan per shape is never used again.
-            options.EnableCpuMemArena = false;
+            // The window of such an encoder grows from step to step, so a memory plan per window length is never used again, and with the
+            // arena it is expensive: 757 instead of 352 MB for Parakeet Ultra INT4. The arena alone costs 10 to 30 MB and saves 5 to 11 %
+            // of the time (no page faults for the large buffers of every step). The small graphs also see a new length all the time.
             options.EnableMemoryPattern = false;
-            options.LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR;   // a warning per optional cache input otherwise
         }
 
+        _preprocessor = new InferenceSession(Path.Combine(dir, "nemo128.onnx"), options);
+        if (cachedLeftFrames > 0)
+            options.LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR;   // a warning per optional cache input otherwise
         _encoder = new InferenceSession(Path.Combine(dir, "encoder-model.onnx"), options);
-        options.EnableCpuMemArena = true;
-        options.EnableMemoryPattern = true;
         options.LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING;
         options.IntraOpNumThreads = Math.Min(options.IntraOpNumThreads, DecoderThreads);
         _decoderJoint = new InferenceSession(Path.Combine(dir, "decoder_joint-model.onnx"), options);
@@ -270,6 +290,18 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         LoadVocab(Path.Combine(dir, "vocab.txt"));
         _vocabSize = _vocab.Count;
         _blankIdx = _vocab.First(kv => kv.Value == "<blk>").Key;
+        if (_wordStartIds.Count == 1 && _vocab[_wordStartIds.First()] == " ")
+        {
+            _spaceToken = _wordStartIds.First();
+            _wordStartIds.Clear();
+            for (int id = 0; id < _vocabSize; id++)
+            {
+                if (id == _spaceToken || id == _blankIdx || !_vocab.TryGetValue(id, out var piece) || piece.Length == 0)
+                    continue;
+                _vocab[id + _vocabSize] = " " + piece;
+                _wordStartIds.Add(id + _vocabSize);
+            }
+        }
 
         _maxTokensPerStep = LoadMaxTokensPerStep(configPath);
 
@@ -288,12 +320,13 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
 
         // Window boundaries are cut on whole encoder frames so committed frames line up
         // exactly from one step to the next (5 s = 62.5 frames would drift half a frame).
-        _chunkSamples = ToFrameSamples(chunkSeconds, minFrames: 1);
+        _chunkSamples = ToFrameSamples(chunkSeconds ?? LoadConfigDouble(configPath, "streaming_defaults", "chunk_seconds") ?? DefaultChunkSeconds, minFrames: 1);
         _leftSamples = ToFrameSamples(leftContextSeconds, minFrames: 0);
         // null = what the model folder asks for in config.json ("streaming_defaults.right_context_seconds": the alloy models run best with 0.64 s), else 1.0 s.
         _rightSamples = ToFrameSamples(rightContextSeconds ?? LoadConfigDouble(configPath, "streaming_defaults", "right_context_seconds") ?? DefaultRightContextSeconds, minFrames: 0);
         _silenceSamples = Math.Max(_rightSamples, ToFrameSamples(silenceContextSeconds, minFrames: 0));
-        _onsetSamples = Math.Max(_rightSamples, ToFrameSamples(onsetContextSeconds, minFrames: 0));
+        _onsetSamples = Math.Max(_rightSamples, ToFrameSamples(onsetContextSeconds ?? LoadConfigDouble(configPath, "streaming_defaults", "onset_context_seconds") ?? DefaultOnsetContextSeconds, minFrames: 0));
+        _commitWarmupSamples = LoadConfigDouble(configPath, "streaming_defaults", "commit_warmup_seconds") is { } warmup ? ToFrameSamples(warmup, minFrames: 0) : DefaultCommitWarmupSamples;
         _stopEouSamples = (int)(16000 * stopHistoryEouSeconds);
         _previewEnabled = previewPartials;
         StopHistoryEouSeconds = stopHistoryEouSeconds;
@@ -304,6 +337,41 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         // Features that are not normalised go only to an encoder of the same export: it is the one that normalises them itself.
         if (_encoderCache is not null && _preprocessor.OutputMetadata.ContainsKey(LogMelOutput))
             _logMel = new LogMelStream(_melDim, RunLogMel);
+        _languageInput = LanguageInput.For(_encoder, configPath);
+        _freshContextAfterPause = LoadConfigInt(configPath, "fresh_context_after_pause", 0) > 0;
+        _tokenDelaySamples = (int)(Math.Clamp(LoadConfigDouble(configPath, "word_timing", "token_delay_seconds") ?? 0, 0, 1) * SampleRate);
+    }
+
+    /// <summary>The language the model is told to expect: <c>auto</c>, an ISO 639-1 code or several ("ru,en"); null when the model has no such input.</summary>
+    public string? Language => _languageInput?.Code;
+
+    /// <summary>
+    /// Tells a model with a language input (GigaAM-Multilingual, the Alloy hybrid) which language to expect: <c>auto</c>, an ISO 639-1 or BCP-47 code or a
+    /// Nemotron numeric id. Several, separated by commas, mean "one of these": the model still finds the language, but makes fewer errors
+    /// than on <c>auto</c> (those it does not know are left out). False, and no change, when it knows none of them and for a model that
+    /// takes no language (Parakeet).
+    /// </summary>
+    public bool TrySetLanguage(string language)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _languageInput?.TrySet(language) == true;
+    }
+
+    /// <summary>The folder says that its graphs were verified on the CPU provider only (config.json, <c>"execution_provider": "cpu"</c>).</summary>
+    private static bool IsCpuOnly(string configPath)
+    {
+        if (!File.Exists(configPath))
+            return false;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configPath));
+            return doc.RootElement.TryGetProperty("execution_provider", out var provider) && provider.ValueKind == System.Text.Json.JsonValueKind.String
+                && provider.GetString() == "cpu";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
     }
 
     private int ToFrameSamples(double seconds, int minFrames)
@@ -328,7 +396,12 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         // waiting for the next word (or Flush) to confirm the boundary.
         var pause = HasTrailingSilence();
         if (pause)
+        {
+            if (TakeClosingMark() is { } mark)
+                ids.Add(mark);
             StartNewUtteranceState();
+        }
+
         return DetokenizeCompleteWords(ids, flush: pause);
     }
 
@@ -368,6 +441,13 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         AppendUtterances(Step(flush: false));
         if (HasTrailingSilence())
         {
+            if (TakeClosingMark() is { } mark && _partial.Length > 0)
+            {
+                _partial.Append(_vocab[mark]);
+                long end = _partialTokens.Count > 0 ? _partialTokens[^1].EndSample : _state.LastEmitSample;
+                _partialTokens.Add(new TimedWordBuilder.RawToken(mark, end, end));   // heard in the silence: it takes no time
+            }
+
             FinalizeCurrentPartial();
             StartNewUtteranceState();
         }
@@ -390,6 +470,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         ObjectDisposedException.ThrowIf(_disposed, this);
         _audio.Clear();
         _trimmedSamples = 0;
+        _contextStart = 0;
         _committedSamples = 0;
         _examinedSamples = 0;
         _steppedSamples = 0;
@@ -422,7 +503,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     public void WarmUp()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _ = Transcribe(new float[MinCommitSamples]);
+        _ = Transcribe(new float[DefaultCommitWarmupSamples]);
         ResetStreamingState();
     }
 
@@ -438,10 +519,25 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
 
     /// <summary>Snaps token positions to the speech energy of the audio they lie in (see <see cref="TokenTimingRefiner"/>).</summary>
     private List<TimedWordBuilder.RawToken> RefineTokens(
-        List<TimedWordBuilder.RawToken> tokens, ReadOnlySpan<float> audio, long audioStartSample, long previousStart) =>
-        _refineTimings && tokens.Count > 0
-            ? TokenTimingRefiner.Refine(tokens, id => _wordStartIds.Contains(id), audio, audioStartSample, previousStart)
-            : tokens;
+        List<TimedWordBuilder.RawToken> tokens, ReadOnlySpan<float> audio, long audioStartSample, long previousStart)
+    {
+        if (!_refineTimings || tokens.Count == 0)
+            return tokens;
+        if (_tokenDelaySamples > 0)
+        {
+            // Only the starts move: a late token says when its sound began, and by then the sound is about over. The next token ends it.
+            var earlier = new List<TimedWordBuilder.RawToken>(tokens.Count);
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                long start = Math.Max(0, tokens[i].StartSample - _tokenDelaySamples);
+                long next = i + 1 < tokens.Count ? tokens[i + 1].StartSample - _tokenDelaySamples : long.MaxValue;
+                earlier.Add(tokens[i] with { StartSample = start, EndSample = Math.Max(start + 1, Math.Min(tokens[i].EndSample, next)) });
+            }
+
+            tokens = earlier;
+        }
+        return TokenTimingRefiner.Refine(tokens, id => _wordStartIds.Contains(id), audio, audioStartSample, previousStart);
+    }
 
     private List<WordTiming> BuildWords(IReadOnlyList<TimedWordBuilder.RawToken> tokens) =>
         TimedWordBuilder.Build(tokens, SampleRate, id => _wordStartIds.Contains(id),
@@ -512,14 +608,14 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         int cachedFrames = _encoderCache?.Held(boundaryFrame) ?? 0;
         int windowStart = cachedFrames > 0
             ? (int)((boundaryFrame - cachedFrames) * _alignSamples - _trimmedSamples)
-            : Math.Max(0, _committedSamples - _leftSamples) / _alignSamples * _alignSamples;
+            : (int)Math.Max(Math.Max(0, _committedSamples - _leftSamples) / _alignSamples * _alignSamples, _contextStart - _trimmedSamples);
         int windowLength = _audio.Count - windowStart;
 
         // Phase-1 extent: everything but the trailing right context, on whole frames.
         // Nothing is committed from a window too short to have proper context.
         int examineSamples = flush
             ? open
-            : windowLength < MinCommitSamples
+            : windowLength < _commitWarmupSamples
                 ? 0
                 : Math.Max(0, open - right) / _frameSamples * _frameSamples;
         bool preview = _previewEnabled && !flush;
@@ -531,7 +627,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
 
         // Silence gate: a near-silent or room-tone-only open region with nothing pending carries no
         // information, so account for it as blank without running the encoder.
-        if (!flush && _previewIds.Count == 0)
+        if (!flush && !IsPreviewSpeech())
         {
             var nearSilent = IsNearSilent(_committedSamples, open);
             if (nearSilent || IsRoomTone(_committedSamples, open))
@@ -590,7 +686,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             {
                 // Commit through the last token's own duration; what follows is re-decoded
                 // next step from this state (a repeated frame after a token yields blank).
-                _state = scratch.Clone();
+                _state = (decoded.BeforeSpace ?? scratch).Clone();
                 _carriedState = null;
                 // The boundary may run past the examined frontier when the last token's
                 // duration does: those frames belong to that token, re-decoding them from
@@ -620,6 +716,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         {
             var tail = DecodeFrames(encodings, nextFrame, totalFrames, windowStartAbs, scratch);
             _previewIds.AddRange(tail.Tokens);
+            _previewState = tail.BeforeSpace ?? scratch;
             _previewTokens = RefineTokens(tail.Timed, energyAudio, energyStartAbs, _lastTokenStartSample);
         }
 
@@ -721,8 +818,49 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     {
         if (_state.LastToken == _blankIdx)
             return; // already fresh
-        _carriedState = _state;
+        // With an encoder that has forgotten the words before the pause, the decoder that remembers them invents a continuation.
+        _carriedState = _freshContextAfterPause ? null : _state;
         _state = new DecoderState(_blankIdx) { LastEmitSample = _state.LastEmitSample };
+
+        if (_freshContextAfterPause)
+        {
+            // The window of the next utterance starts in the pause, half way between the last word and what proved that it was the last.
+            long inPause = (_state.LastEmitSample + _frameSamples + _stopEouSamples / 2) / _alignSamples * _alignSamples;
+            _contextStart = Math.Max(_trimmedSamples + _committedSamples, Math.Min(inPause, _trimmedSamples + _audio.Count)) / _alignSamples * _alignSamples;
+            _committedSamples = Math.Max(_committedSamples, (int)(_contextStart - _trimmedSamples));
+            _examinedSamples = Math.Max(_examinedSamples, _committedSamples);
+            _encoderCache?.Clear();
+        }
+    }
+
+    /// <summary>The revisable tail holds words, not only marks: a model may close the sentence at the end of every window in a pause.</summary>
+    private bool IsPreviewSpeech()
+    {
+        foreach (int id in _previewIds)
+        {
+            if (_vocab.TryGetValue(id, out var piece) && piece.Any(char.IsLetterOrDigit))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The mark that ends the sentence when the pause after it is the reason for it: with the pause as its right context the model puts it
+    /// at the end of the window, where it would never be committed. Null when the tail holds none or the utterance has ended before.
+    /// </summary>
+    private int? TakeClosingMark()
+    {
+        if (_state.LastToken == _blankIdx || _previewIds.Count == 0)
+            return null;
+        int mark = _previewIds[0];
+        _previewIds.Clear();
+        _previewTokens = new();
+        if (!_vocab.TryGetValue(mark, out var piece) || piece is not ("." or "?" or "!" or "…"))
+            return null;
+        if (_previewState is { } heard)
+            _state = new DecoderState(heard.LastToken) { State1 = heard.State1, State2 = heard.State2, LastEmitSample = _state.LastEmitSample };   // it is not said again
+        return mark;
     }
 
     /// <summary>
@@ -736,7 +874,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     {
         if (_state.LastEmitSample < 0)
             return false;
-        if (_previewIds.Count > 0)
+        if (IsPreviewSpeech())
             return false;
 
         long lastEmit = _state.LastEmitSample;
@@ -964,6 +1102,9 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         /// <summary>Absolute sample of the frame that emitted the last token; −1 before any token.</summary>
         public long LastEmitSample = -1;
 
+        /// <summary>The last token was <see cref="_spaceToken"/>: the next piece starts a word.</summary>
+        public bool PendingSpace;
+
         public DecoderState(int blankIdx) => LastToken = blankIdx;
 
         public DecoderState Clone() => new(LastToken)
@@ -971,6 +1112,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             State1 = (float[])State1.Clone(),
             State2 = (float[])State2.Clone(),
             LastEmitSample = LastEmitSample,
+            PendingSpace = PendingSpace,
         };
     }
 
@@ -980,9 +1122,11 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     /// the decoder moved to right after emitting it), or −1 when no token was emitted.</param>
     /// <param name="NextFrame">Frame the decoder would visit next (may exceed the decoded range).</param>
     /// <param name="Timed">The tokens with absolute sample positions (emitting frame to end of its duration).</param>
+    /// <param name="BeforeSpace">The state after the last token when only a word mark followed it, else null: the mark is decoded again
+    /// with the word it belongs to. A model likes to add one after a sentence, long before there is a next word.</param>
     private readonly record struct DecodeOutput(
         List<int> Tokens, List<int> EouSplits, int LastTokenEnd, int NextFrame,
-        List<TimedWordBuilder.RawToken> Timed);
+        List<TimedWordBuilder.RawToken> Timed, DecoderState? BeforeSpace);
 
     private float[][] Encode(float[] waveform)
     {
@@ -1050,6 +1194,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         var splits = new List<int>();
         var timed = new List<TimedWordBuilder.RawToken>();
         int lastTokenEnd = -1;
+        DecoderState? beforeSpace = null;
 
         int t = startFrame;
         int emitted = 0;
@@ -1082,18 +1227,31 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
                     Console.Error.WriteLine($"[parakeet]   t={t} token={token} dur={duration} blankLogit={logits[_blankIdx]:F2} best={best}('{(best >= 0 && _vocab.TryGetValue(best, out var bt) ? bt : "?")}')={bestLogit:F2} last={state.LastToken}");
                 }
 
+                bool isSpace = token == _spaceToken;
+                int piece = token;
                 if (token != _blankIdx)
                 {
-                    // Blank-based endpointing: the silence between two emitted tokens
-                    // is the run of blank frames between them. A gap longer than
-                    // _stopEouSamples marks the start of a new utterance.
-                    long absSample = windowStartSample + (long)t * _frameSamples;
-                    if (state.LastEmitSample >= 0 && absSample - state.LastEmitSample > _stopEouSamples)
-                        splits.Add(tokens.Count);
-                    state.LastEmitSample = absSample;
+                    if (isSpace)
+                    {
+                        beforeSpace ??= state.Clone();
+                    }
+                    else
+                    {
+                        // Blank-based endpointing: the silence between two emitted tokens
+                        // is the run of blank frames between them. A gap longer than
+                        // _stopEouSamples marks the start of a new utterance.
+                        long absSample = windowStartSample + (long)t * _frameSamples;
+                        if (state.LastEmitSample >= 0 && absSample - state.LastEmitSample > _stopEouSamples)
+                            splits.Add(tokens.Count);
+                        state.LastEmitSample = absSample;
 
-                    tokens.Add(token);
-                    timed.Add(new TimedWordBuilder.RawToken(token, 0, 0)); // positions filled below
+                        piece = AsWordStart(token, state);
+                        tokens.Add(piece);
+                        timed.Add(new TimedWordBuilder.RawToken(piece, 0, 0)); // positions filled below
+                        beforeSpace = null;
+                    }
+
+                    state.PendingSpace = isSpace;
                     state.State1 = run.NextState1();
                     state.State2 = run.NextState2();
                     state.LastToken = token;
@@ -1116,11 +1274,11 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
                     emitted = 0;
                 }
 
-                if (token != _blankIdx)
+                if (token != _blankIdx && !isSpace)
                 {
                     lastTokenEnd = t;
                     // The frame that emitted the token up to the end of its duration (at least that frame).
-                    timed[^1] = PositionToken(token, windowStartSample, emitFrame, t, _frameSamples);
+                    timed[^1] = PositionToken(piece, windowStartSample, emitFrame, t, _frameSamples);
                 }
             }
         }
@@ -1129,7 +1287,20 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             run?.Dispose();
         }
 
-        return new DecodeOutput(tokens, splits, lastTokenEnd, t, timed);
+        return new DecodeOutput(tokens, splits, lastTokenEnd, t, timed, beforeSpace);
+    }
+
+    /// <summary>
+    /// The id under which a piece is reported by a model with separate word marks: the word-start form after a mark, and for the first piece
+    /// of a fresh state, which the model writes without one; only a closing mark belongs to what was said before the pause.
+    /// </summary>
+    private int AsWordStart(int token, DecoderState state)
+    {
+        if (_spaceToken < 0 || !_wordStartIds.Contains(token + _vocabSize))
+            return token;
+        bool startsWord = state.PendingSpace
+            || (state.LastToken == _blankIdx && _vocab[token][0] is var first && (!char.IsPunctuation(first) || "\"«„“(¿¡".Contains(first)));
+        return startsWord ? token + _vocabSize : token;
     }
 
     /// <summary>
@@ -1215,6 +1386,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             values.Add(OrtValue.CreateTensorValueFromMemory(new[] { featuresLens }, [1]));
             if (cachedFrames > 0)
                 _encoderCache!.AddInputs(boundaryFrame, names, values);
+            _languageInput?.Add(names, values);
 
             using var run = new RunOptions();
             var outputs = _encoder.Run(run, names, values, _encoder.OutputNames);
@@ -1299,6 +1471,64 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         using var state2 = OrtValue.CreateTensorValueFromMemory(state.State2, [2, 1, 640]);
         using var run = new RunOptions();
         return new JointRun(_decoderJoint.Run(run, JointInputs, [encoder, target, length, state1, state2], _decoderJoint.OutputNames), frames);
+    }
+
+    /// <summary>
+    /// The optional encoder input <c>language_vector</c> [1, slots]: the weights of the model's language embeddings, which add up to 1.
+    /// Slot 0 = the model finds the language; several languages share the weight, as in the model's own code. The Alloy hybrid only reads which
+    /// ones are above 0: without Ukrainian and Bulgarian among them it no longer asks whether Russian speech is one of the two.
+    /// </summary>
+    private sealed class LanguageInput(int slots, IReadOnlyList<string> languages, IReadOnlyDictionary<string, string> aliases)
+    {
+        private const string Name = "language_vector";
+        private float[]? _vector;   // null = the default of the graph (auto)
+
+        public string Code { get; private set; } = "auto";
+
+        public static LanguageInput? For(InferenceSession encoder, string configPath)
+        {
+            if (!encoder.OverridableInitializerMetadata.TryGetValue(Name, out var input) || input.Dimensions is not [1, > 1 and var slots])
+                return null;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(configPath));
+            var section = doc.RootElement.GetProperty("language");
+            var languages = section.GetProperty("languages").EnumerateArray().Select(l => l.GetString()!).ToList();
+            if (languages.Count >= slots)
+                throw new InvalidDataException($"config.json names {languages.Count} languages, the encoder has {slots} slots (one of them for \"auto\").");
+            var aliases = section.TryGetProperty("aliases", out var a) ? a.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!) : [];
+            return new LanguageInput(slots, languages, aliases);
+        }
+
+        public bool TrySet(string language)
+        {
+            var known = new SortedDictionary<int, string>();
+            foreach (var one in language.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (GigaAmLanguages.TrySlot(languages, aliases, one, out var code) is { } slot)
+                    known[slot] = code;
+            }
+
+            if (known.Count == 0)
+                return false;
+            float[]? vector = null;
+            if (!known.ContainsKey(0))
+            {
+                vector = new float[slots];
+                foreach (int slot in known.Keys)
+                    vector[slot] = 1f / known.Count;
+            }
+
+            // A new array each time: a run on another thread may still read the old one.
+            (_vector, Code) = (vector, vector is null ? "auto" : string.Join(',', known.Values));
+            return true;
+        }
+
+        public void Add(List<string> names, List<OrtValue> values)
+        {
+            if (_vector is not { } vector)
+                return;
+            names.Add(Name);
+            values.Add(OrtValue.CreateTensorValueFromMemory(vector, [1, vector.Length]));
+        }
     }
 
     // ------------------------------------------------------------------ //

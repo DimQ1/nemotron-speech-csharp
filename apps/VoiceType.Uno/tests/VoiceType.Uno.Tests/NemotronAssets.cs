@@ -75,7 +75,7 @@ internal static class NemotronAssets
     private static string? FindGigaAmFolder()
     {
         var fromEnvironment = Environment.GetEnvironmentVariable("GIGAAM_MODEL_DIR");
-        if (SpeechLib.GigaAm.GigaAmRecognizer.IsGigaAmModel(fromEnvironment))
+        if (IsGigaAm(fromEnvironment))
             return fromEnvironment;
         foreach (var repository in RepositoryRoots())
         {
@@ -83,11 +83,15 @@ internal static class NemotronAssets
             if (!Directory.Exists(asr))
                 continue;
             foreach (var folder in Directory.EnumerateDirectories(asr, "gigaam*").OrderBy(f => f, StringComparer.Ordinal))
-                if (SpeechLib.GigaAm.GigaAmRecognizer.IsGigaAmModel(folder))
+                if (IsGigaAm(folder))
                     return folder;
         }
         return null;
     }
+
+    /// <summary>Either export of GigaAM-Multilingual: the one with a cached window (it runs in the Parakeet recognizer) or the chunked one.</summary>
+    private static bool IsGigaAm(string? folder) =>
+        SpeechLib.ModelFormats.GigaAmModelDetector.IsGigaAmModel(folder) || SpeechLib.ModelFormats.ParakeetModelDetector.IsGigaAmModel(folder);
 
     private static bool IsModel(string? folder) =>
         !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, "genai_config.json")) && File.Exists(Path.Combine(folder, "vocab.txt"));

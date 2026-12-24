@@ -72,11 +72,11 @@ public sealed class Unit_ParakeetEndpointingTests
         var ctor = RecognizerType.GetConstructors().Single();
         var parameters = ctor.GetParameters();
         Assert.Equal(0.32, ParakeetTdtRecognizer.DefaultChunkSeconds);
-        Assert.Equal(ParakeetTdtRecognizer.DefaultChunkSeconds, parameters.Single(p => p.Name == "chunkSeconds").DefaultValue);
         Assert.Equal(1.0, ParakeetTdtRecognizer.DefaultRightContextSeconds);
-        // null = the folder's own streaming default (config.json), else the 1.0 s above (Unit_ParakeetStreamingDefaultsTests)
-        Assert.Null(parameters.Single(p => p.Name == "rightContextSeconds").DefaultValue);
-        Assert.Equal(2.0, parameters.Single(p => p.Name == "onsetContextSeconds").DefaultValue);
+        Assert.Equal(2.0, ParakeetTdtRecognizer.DefaultOnsetContextSeconds);
+        // null = the folder's own streaming default (config.json), else the values above (Unit_ParakeetStreamingDefaultsTests, Unit_ParakeetWordMarkTests)
+        foreach (var name in new[] { "chunkSeconds", "rightContextSeconds", "onsetContextSeconds" })
+            Assert.Null(parameters.Single(p => p.Name == name).DefaultValue);
         Assert.Equal(true, parameters.Single(p => p.Name == "previewPartials").DefaultValue);
     }
 

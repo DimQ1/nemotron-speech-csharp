@@ -1,4 +1,5 @@
-"""Weight-only quantisation of the GigaAM-Multilingual-v2 streaming encoder (MatMul -> MatMulNBits).
+"""Weight-only quantisation of a GigaAM-Multilingual-v2 encoder (MatMul -> MatMulNBits): a folder of export_window.py
+(encoder-model.onnx) or of export_streaming.py (encoder_step.onnx).
 
 usage: quantize_encoder.py <fp32 folder> <out folder> [--bits 4|8] [--block 32] [--asym] [--acc 0|1|2|3|4]
                            [--algo default|k_quant] [--keep PATTERN ...] [--attn-bits N] [--ffn-bits N]
@@ -38,7 +39,8 @@ ap.add_argument("--precision-label", default="")
 a = ap.parse_args()
 
 os.makedirs(a.dst, exist_ok=True)
-model = onnx.load(os.path.join(a.src, "encoder_step.onnx"), load_external_data=True)
+encoder = next(f for f in ("encoder-model.onnx", "encoder_step.onnx") if os.path.exists(os.path.join(a.src, f)))
+model = onnx.load(os.path.join(a.src, encoder), load_external_data=True)
 names = [n.name for n in model.graph.node if n.op_type == "MatMul"]
 keep = [n for n in names if any(p in n for p in a.keep)]
 
@@ -63,17 +65,17 @@ if a.ffn_bits:
 else:
     model = run(model, a.bits, a.block, keep)
 
-out = os.path.join(a.dst, "encoder_step.onnx")
+out = os.path.join(a.dst, encoder)
 for f in (out, out + ".data"):
     if os.path.exists(f):
         os.remove(f)
 onnx.save_model(model, out, save_as_external_data=True, all_tensors_to_one_file=True,
-                location="encoder_step.onnx.data", size_threshold=1024)
+                location=encoder + ".data", size_threshold=1024)
 size = os.path.getsize(out) + (os.path.getsize(out + ".data") if os.path.exists(out + ".data") else 0)
 print("encoder", round(size / 1e6), "MB")
 
 for f in os.listdir(a.src):
-    if f.startswith("encoder_step.onnx"):
+    if f.startswith(encoder):
         continue
     s = os.path.join(a.src, f)
     if os.path.isfile(s):
@@ -83,8 +85,8 @@ cfg_path = os.path.join(a.dst, "config.json")
 cfg = json.load(open(cfg_path, encoding="utf-8"))
 label = a.precision_label or (f"int{a.bits}" + (f"-ffn{a.ffn_bits}" if a.ffn_bits else "")) + f"-b{a.block}"
 cfg["precision"] = label
-if os.path.exists(out + ".data"):
-    cfg["encoder"]["data"] = "encoder_step.onnx.data"
+if "encoder" in cfg and os.path.exists(out + ".data"):
+    cfg["encoder"]["data"] = encoder + ".data"
 cfg["quantization"] = {"bits": a.bits, "block_size": a.block, "symmetric": not a.asym, "accuracy_level": a.acc,
                        "algo": a.algo, "ffn_bits": a.ffn_bits, "kept_float": keep}
 json.dump(cfg, open(cfg_path, "w", encoding="utf-8"), indent=2)

@@ -23,7 +23,7 @@ public static class AsrModelFamilies
             return Qwen3AsrStreaming;
         if (Qwen3ModelDetector.IsQwen3AsrModel(modelPath))
             return Qwen3Asr;
-        if (GigaAmModelDetector.IsGigaAmModel(modelPath))
+        if (GigaAmModelDetector.IsGigaAmModel(modelPath) || ParakeetModelDetector.IsGigaAmModel(modelPath))
             return GigaAm;
         if (ParakeetModelDetector.IsParakeetTdtModel(modelPath))
             return ParakeetTdt;

@@ -181,6 +181,7 @@ public sealed class OfflineRecognitionJob : IJobExecutor
         ModelPath = model.Path,
         ExecutionProvider = GetString(settings, SettingKeys.ExecutionProvider) ?? app.ExecutionProvider,
         Language = language,
+        ExpectedLanguages = app.SpokenLanguages,
         UseVad = GetBool(settings, SettingKeys.UseVad) ?? app.UseVad,
         RepetitionPenalty = GetDouble(settings, SettingKeys.RepetitionPenalty) ?? app.RepetitionPenalty,
         StreamingChunkSeconds = GetDouble(settings, SettingKeys.ChunkSec)

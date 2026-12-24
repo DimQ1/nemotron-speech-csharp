@@ -1,4 +1,5 @@
 using VoiceType.Uno.History;
+using VoiceType.Uno.Services;
 using Xunit;
 
 namespace VoiceType.Uno.Tests.History;
@@ -95,6 +96,26 @@ public class ReprocessPlanTests
     [InlineData(null, true)]
     public void SupportsLanguageChoice_ShouldBeFalseOnlyForParakeet(string? family, bool expected) =>
         Assert.Equal(expected, ReprocessPlan.SupportsLanguageChoice(family));
+
+    /// <summary>GigaAM runs in the Parakeet recognizer, but it takes a language: the family of the folder is what the model is, not what runs it.</summary>
+    [Theory]
+    [InlineData("", AsrModelFamilies.ParakeetTdt, false)]
+    [InlineData(", \"language\": { \"slots\": 32, \"languages\": [\"ru\", \"en\"] }", AsrModelFamilies.GigaAm, true)]
+    public void SupportsLanguageChoice_ShouldFollowTheModelInAParakeetFolder(string more, string family, bool expected)
+    {
+        var folder = Directory.CreateTempSubdirectory("model-family-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "config.json"), "{ \"model_type\": \"nemo-conformer-tdt\"" + more + " }");
+            Assert.Equal(family, AsrModelFamilies.Detect(folder));
+            Assert.Equal(family, LiveRecordingMetadata.DetectFamily(folder));
+            Assert.Equal(expected, ReprocessPlan.SupportsLanguageChoice(LiveRecordingMetadata.DetectFamily(folder)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 
     [Fact]
     public void NextVersionId_ShouldFollowTheHighestId() =>

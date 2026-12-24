@@ -30,7 +30,7 @@ public static class ModelAdvisor
 {
     /// <summary>
     /// Errors closer than this count as equal: a tenth is about what 250 clips can tell apart. Between equal models the recommended one of the
-    /// catalog wins, then the faster one.
+    /// catalog wins, then the one that makes fewer errors while other people talk in the background (not measured = last), then the faster one.
     /// </summary>
     public const double SameErrors = 1.10;
 
@@ -82,6 +82,7 @@ public static class ModelAdvisor
         var fewest = suitable.Min(m => Errors(m, measured));
         return suitable.Where(m => Errors(m, measured) <= fewest * SameErrors)
             .OrderBy(m => m.IsRecommended ? 0 : 1)
+            .ThenBy(m => m.Research.BackgroundVoicesPercent ?? double.MaxValue)
             .ThenBy(m => m.Research.Speed!.RealTimeFactor)
             .ThenBy(m => m.SizeBytes)
             .First();

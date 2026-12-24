@@ -158,7 +158,9 @@ internal static class Program
     private static ParakeetTdtRecognizer CreateParakeet(AppOptions opts)
     {
         var recognizer = new ParakeetTdtRecognizer(opts.ModelPath, executionProvider: opts.ExecutionProvider);
-        Console.WriteLine("  Model: Parakeet TDT (language auto-detected, blank-based endpointing)");
+        if (!string.IsNullOrEmpty(opts.LanguageArg))
+            recognizer.TrySetLanguage(opts.LanguageArg);
+        Console.WriteLine($"  Model: Parakeet TDT (language {(recognizer.Language is null or "auto" ? "auto-detected" : recognizer.Language)}, blank-based endpointing)");
         Console.WriteLine(
             $"  Streaming: step {recognizer.ChunkSeconds:F2}s, commit after {recognizer.RightContextSeconds:F2}s, " +
             $"left context {recognizer.LeftContextSeconds:F2}s, preview={recognizer.PreviewEnabled}");

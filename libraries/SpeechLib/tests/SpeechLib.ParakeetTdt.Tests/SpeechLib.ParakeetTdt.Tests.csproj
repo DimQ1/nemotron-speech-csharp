@@ -17,6 +17,7 @@
   <ItemGroup>
     <!-- Toy model of the alloy-hybrid geometry (tools/converters/Alloy/scripts/make_toy_geometry_model.py): a few KB. -->
     <Content Include="Fixtures\toy-geometry\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fixtures\toy-language\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

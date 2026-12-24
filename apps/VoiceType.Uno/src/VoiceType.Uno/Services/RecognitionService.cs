@@ -35,6 +35,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
     private Task? _processTask;
     private readonly object _recognizerOperationGate = new();
     private string? _loadedModelPath;
+    private IReadOnlyList<string> _expectedLanguages = [];
     private string? _lastPartial;
     private string? _lastCommitted;
     private Exception? _captureException;
@@ -127,6 +128,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
             ModelPath = settings.ModelPath,
             ExecutionProvider = settings.ExecutionProvider,
             Language = settings.Language,
+            ExpectedLanguages = settings.SpokenLanguages,
             UseVad = settings.UseVad,
             RepetitionPenalty = settings.RepetitionPenalty,
             NemotronPauseState = NemotronStreamPolicy.PauseState,
@@ -302,6 +304,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
                 runtimeConfigurable.TrySetSearchOptions(1, settings.RepetitionPenalty);
             }
 
+            _expectedLanguages = [.. settings.SpokenLanguages];
             SetLanguageCore(settings.Language);
         }
     }
@@ -343,11 +346,8 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
 
     private void SetLanguageCore(string language)
     {
-        if (_recognizer is not ILanguageConfigurable languageConfigurable)
-            return;
-
-        if (!string.IsNullOrWhiteSpace(language))
-            languageConfigurable.TrySetLanguage(language);
+        if (_recognizer is { } recognizer && !string.IsNullOrWhiteSpace(language))
+            RecognizerFactory.TrySetLanguage(recognizer, language, _expectedLanguages);
     }
 
     private Task ProcessLoop(

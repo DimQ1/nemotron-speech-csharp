@@ -8,7 +8,12 @@ namespace SpeechLib.GigaAm;
 internal static class GigaAmLanguages
 {
     /// <summary>The slot and the normalised code for <paramref name="value"/>; null when the model does not know the language.</summary>
-    public static int? TrySlot(GigaAmModelConfig config, string? value, out string code)
+    public static int? TrySlot(GigaAmModelConfig config, string? value, out string code) =>
+        TrySlot(config.Languages, config.LanguageAliases, value, out code);
+
+    /// <param name="languages">The languages of the model in slot order (language <c>i</c> is slot <c>i + 1</c>).</param>
+    /// <param name="aliases">Other codes for some of them.</param>
+    public static int? TrySlot(IReadOnlyList<string> languages, IReadOnlyDictionary<string, string> aliases, string? value, out string code)
     {
         code = "auto";
         var text = value?.Trim();
@@ -24,11 +29,11 @@ internal static class GigaAmLanguages
         }
 
         var primary = text.Split('-', '_')[0].ToLowerInvariant();
-        if (config.LanguageAliases.TryGetValue(primary, out var alias))
+        if (aliases.TryGetValue(primary, out var alias))
             primary = alias;
-        for (var i = 0; i < config.Languages.Count; i++)
+        for (var i = 0; i < languages.Count; i++)
         {
-            if (config.Languages[i] == primary)
+            if (languages[i] == primary)
             {
                 code = primary;
                 return i + 1;

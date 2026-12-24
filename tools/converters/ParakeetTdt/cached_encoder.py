@@ -559,6 +559,8 @@ def build_parakeet(source, target, codes, table):
 
 
 RIVALS, RIVAL_MARGIN = ("uk", "bg"), 50.0       # languages the language id of the hybrid takes for Russian
+# config.json, language.languages: slot i + 1 of the optional input language_vector [1, 26], slot 0 = the user named no language (the default)
+LANGUAGES = ["bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"]
 
 
 def language_veto(b, s, x, path):
@@ -576,7 +578,9 @@ def language_veto(b, s, x, path):
     ru = s.n("Add", [s.n("Gather", [total, c("m_ru", [names.index("ru")])], "m_total_ru", axis=2),
                      s.n("Mul", [s.n("ReduceSum", [speech, "i1"], "m_frames", keepdims=1), c("m_margin", RIVAL_MARGIN, F32)], "m_bonus")], "m_score_ru")
     rival = s.n("ReduceMax", [s.n("Gather", [total, c("m_rivals", [names.index(n) for n in RIVALS])], "m_total_rivals", axis=2)], "m_score_rival", axes=[2], keepdims=1)
-    return s.n("Reshape", [s.n("Greater", [rival, ru], "m_veto0"), "i1"], "m_veto")
+    # nobody speaks them: the user named other languages, so Russian that sounds like one of them stays Russian
+    spoken = s.n("ReduceSum", [s.n("Gather", ["language_vector", c("m_spoken_i", [0] + [LANGUAGES.index(n) + 1 for n in RIVALS])], "m_spoken0", axis=1), "i1"], "m_spoken1", keepdims=0)
+    return s.n("And", [s.n("Reshape", [s.n("Greater", [rival, ru], "m_veto0"), "i1"], "m_veto1"), s.n("Greater", [spoken, c("m_none", 0.0, F32)], "m_spoken")], "m_veto")
 
 
 def build_alloy(source, target, codes, table, language=None):
@@ -601,6 +605,8 @@ def build_alloy(source, target, codes, table, language=None):
                 if i in b.src:
                     b.weight(i)
     if language:
+        c("language_vector", [[1.0] + [0.0] * len(LANGUAGES)], F32)
+        inputs.append(info("language_vector", [1, len(LANGUAGES) + 1]))
         s.nodes[-1].output[0] = "m_rest_0"
         s.n("Or", ["m_rest_0", language_veto(b, s, recent, language)], "m_rest")
     # A branch continues from its own cache, or starts 5 s back in the window when the last step took the other one
@@ -689,6 +695,8 @@ def main():
     with open(os.path.join(o.source, "config.json"), encoding="utf-8") as f:
         config = json.load(f)
     config["cached_left_frames"] = o.context
+    if alloy and o.language:
+        config["language"] = {"slots": len(LANGUAGES) + 1, "auto": 0, "languages": LANGUAGES}
     with open(os.path.join(o.target, "config.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
     for f in os.listdir(o.source):

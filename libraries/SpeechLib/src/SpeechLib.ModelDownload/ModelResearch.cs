@@ -26,13 +26,18 @@ public sealed record SpeedMetrics(double RealTimeFactor)
 /// WER in percent on continuous English speech: 26 recordings of 77 to 90 s (LibriSpeech test-clean, 5,988 words). The short clips of the other sets do
 /// not show the words a model misses or invents while somebody speaks on. Null = not measured.
 /// </param>
+/// <param name="BackgroundVoicesPercent">
+/// WER in percent with other people talking in the background: 6 recordings with pauses, Russian and English, babble 15 dB below the speech (816 words).
+/// Decides between models that are equal on clean speech: some write down the people in the background. Null = not measured.
+/// </param>
 public sealed record ModelResearch(
     WerMetrics? Wer = null,
     SpeedMetrics? Speed = null,
     string? Dataset = null,
     string? Source = null,
     IReadOnlyDictionary<string, double>? ErrorsByLanguage = null,
-    double? LongSpeechPercent = null)
+    double? LongSpeechPercent = null,
+    double? BackgroundVoicesPercent = null)
 {
     /// <summary>The errors in percent per measured language: <see cref="ErrorsByLanguage"/>, else the Russian and English ones of <see cref="Wer"/>.</summary>
     public IReadOnlyDictionary<string, double> MeasuredErrors
