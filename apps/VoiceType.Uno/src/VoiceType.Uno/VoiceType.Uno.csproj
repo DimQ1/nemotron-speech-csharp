@@ -21,6 +21,10 @@
 
     <!-- Display name -->
     <ApplicationTitle>VoiceType</ApplicationTitle>
+    <!-- What Windows shows for the program: notifications, Task Manager, "is using your microphone" -->
+    <AssemblyTitle>VoiceType</AssemblyTitle>
+    <Product>VoiceType</Product>
+    <Company>VoiceType</Company>
     <!-- App Identifier -->
     <ApplicationId>com.companyname.voicetype-uno</ApplicationId>
     <!-- Versions -->
