@@ -48,3 +48,4 @@ on a `windows-2025` runner. Nothing runs on a developer's computer (`ci/shoot.ps
 
 Six pictures per language: `06-meeting-recording` is taken just after the offer is accepted. Commit message `[shots]` = `en`, `[shots all]` = the other 15 languages in four parallel jobs. Check picture 02 of a run against the script:
 `python tools/store-screenshots/ci/check_live.py tools/store-screenshots/ci/meetings.json <logs>/<lang>-live.txt`
+`[shots:ru,de]` retakes only the named languages.
