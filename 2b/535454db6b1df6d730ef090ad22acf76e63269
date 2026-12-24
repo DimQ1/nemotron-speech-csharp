@@ -1,0 +1,21 @@
+.github/workflows/voicetype-uno-linux-smoke.yml
+  s_28b2fc62be9d0d::t_ebeb3cc7e4678d 196
+tools/meeting-e2e/run.py
+  s_28b2fc62be9d0d::t_dfa0bd15b03e92 220-223,252-253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b535454db6b1df6d730ef090ad22acf76e63269",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
