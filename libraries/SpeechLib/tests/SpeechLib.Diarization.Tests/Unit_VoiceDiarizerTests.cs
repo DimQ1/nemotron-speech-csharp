@@ -153,6 +153,17 @@ public class Unit_VoiceDiarizerTests
     }
 
     [Fact]
+    public void Check_ShouldTellTwoAlikeVoicesInOneChannelApart()
+    {
+        // Two people whose voices are 0.5 alike: under the line of one person (0.6), and not by much.
+        Reply Alike(int window, double start, double seconds, int person) => Say(window, 0, start, seconds, person) with { Voice = VoiceOf(person, seconds, shared: 1) };
+        var channel = ReplyLinker.Check([Alike(0, 0, 6, 0), Alike(0, 8, 5, 1), Alike(0, 15, 4, 0), Alike(1, 31, 6, 1), Alike(1, 40, 5, 0)], samePerson: 0.6);
+
+        Assert.Equal<IEnumerable<int>>([channel[0], channel[1], channel[0], channel[1], channel[0]], channel);
+        Assert.NotEqual(channel[0], channel[1]);
+    }
+
+    [Fact]
     public void Check_ShouldGiveOneVoiceInTwoChannelsToOnePerson()
     {
         // Person 0 comes back after a pause and the model takes them for somebody new.
