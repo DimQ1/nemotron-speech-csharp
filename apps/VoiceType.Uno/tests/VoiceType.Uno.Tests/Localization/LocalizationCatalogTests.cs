@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using SpeechLib.ModelDownload;
 using VoiceType.Uno.Localization;
+using VoiceType.Uno.Services;
 using Xunit;
 
 namespace VoiceType.Uno.Tests.Localization;
@@ -36,6 +38,18 @@ public sealed partial class LocalizationCatalogTests
     {
         Assert.NotEmpty(English);
         Assert.All(English, kv => Assert.False(string.IsNullOrWhiteSpace(kv.Value), kv.Key));
+    }
+
+    [Fact]
+    public void English_ShouldDescribeEverySpeechModelOfTheCatalog()
+    {
+        // Looked up by the folder name, so no source names these keys: a model in a new folder would show English texts in every language.
+        foreach (var model in ModelCatalog.Models)
+        {
+            var key = "Models.Catalog." + ModelCatalogText.KeyOf(model);
+            Assert.Equal(model.Tagline, English.GetValueOrDefault(key + ".Tagline"));
+            Assert.Equal(model.Description, English.GetValueOrDefault(key + ".Description"));
+        }
     }
 
     [Theory]

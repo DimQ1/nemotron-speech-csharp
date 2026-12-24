@@ -19,10 +19,10 @@ public static class ModelCatalog
     ];
 
     /// <summary>
-    /// Alloy (revision 2) runs the Parakeet branch for the same languages except two: its language identifier takes Ukrainian and Bulgarian for
-    /// Russian (measured 2026-12-24: three words in four wrong), so it is not proposed for them.
+    /// Alloy knows the same languages but is not proposed for Ukrainian: one window in ten still goes to its Russian branch, and it makes more errors there than
+    /// Parakeet Ultra (24 against 15 in 264 words, 2026-12-24). Bulgarian is level (63 against 60 in 374 words).
     /// </summary>
-    private static readonly string[] AlloyLanguages = [.. ParakeetLanguages.Where(l => l is not ("uk" or "bg"))];
+    private static readonly string[] AlloyLanguages = [.. ParakeetLanguages.Where(l => l != "uk")];
 
     /// <summary>The 21 languages of GigaAM-Multilingual v2 (<c>config.json</c> of the model).</summary>
     private static readonly string[] GigaAmLanguages =
@@ -63,7 +63,7 @@ public static class ModelCatalog
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(9.05, 6.67, 11.23), new SpeedMetrics(0.498), Cv17, "build/wer-reports/parakeet-tdt-int4-20261026.md"),
+            Research: new ModelResearch(new WerMetrics(9.05, 6.67, 11.23), new SpeedMetrics(0.498), Cv17, "build/wer-reports/parakeet-tdt-int4-20261026.md", LongSpeechPercent: 10.14),
             QuantizationFolder: "int4"),
         new(
             CommercialName: "Parakeet TDT 0.6B v3 Compact",
@@ -89,7 +89,7 @@ public static class ModelCatalog
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.72, 6.14, 11.10), new SpeedMetrics(0.508), Cv17, "build/wer-reports/parakeet-tdt-fp32-20261026.md"),
+            Research: new ModelResearch(new WerMetrics(8.72, 6.14, 11.10), new SpeedMetrics(0.508), Cv17, "build/wer-reports/parakeet-tdt-fp32-20261026.md", LongSpeechPercent: 11.61),
             QuantizationFolder: "fp32"),
         new(
             CommercialName: "Parakeet TDT 0.6B v3",
@@ -105,65 +105,54 @@ public static class ModelCatalog
             Research: new ModelResearch(new WerMetrics(12.84, 9.86, 15.58), new SpeedMetrics(0.296), Cv17, "build/wer-reports/parakeet-tdt-int8-20261026.md"),
             QuantizationFolder: "int8"),
 
-        // ── Parakeet Ultra (moondream/parakeet-ultra: parakeet-tdt-0.6b-v3 post-trained, same graphs and runtime) ─
-        // Measured 2026-12-04 with the same WerEval --streaming setup; v3 rerun that day: INT4 9.12 %, compact 8.96 %.
+        // ── Parakeet Ultra (moondream/parakeet-ultra: parakeet-tdt-0.6b-v3 post-trained) ─
+        // int4-v2 (2026-12-24): the encoder keeps the last 20 s in a cache instead of computing a 5 s window again, INT4 calibrated in closed form
+        // (docs/research/asr/parakeet-hybrid-quality-speed.md). WER on the short clips of Common Voice is that of the build before, long recordings are the gain.
+        // WER: tools/WerEval --streaming with a fixed step of 0.32 s, which is what an idle CPU gives the other entries too; RTF on an idle CPU.
+        // The build before (int4: 0.433 in Retired) needs 0.28 with the recognizer of today, its catalog value is from the recognizer of its time.
         new(
             CommercialName: "Parakeet Ultra 0.6B",
             RepoId: "DimQ1/parakeet-ultra-onnx",
             Languages: ParakeetLanguages,
-            Tagline: "Fewest errors, live text",
-            Description: "Parakeet v3 post-trained by Moondream: the fewest errors on our test set, most of all in Russian. Words show within a fraction of a second and settle about a second later. 25 European languages, compact 4-bit download.",
-            SizeBytes: 730_850_263,
+            Tagline: "Live text, easy on processor and memory",
+            Description: "Parakeet v3 post-trained by Moondream. Words show within a fraction of a second and settle about a second later. Keeps the last 20 seconds in mind: in long recordings it misses and invents far fewer words than the previous version (tested in English). 25 European languages, compact 4-bit download.",
+            SizeBytes: 474_343_319,
             Precision: ModelPrecision.Int4,
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.31, 5.51, 10.87), new SpeedMetrics(0.433), Cv17, "build/wer-reports/parakeet-ultra-int4-20261204.md",
-                NineLanguages(10.87, 5.32, 5.64, 4.85, 7.56, 4.39, 9.01, 8.81, 4.90)),
-            QuantizationFolder: "int4",
+            Research: new ModelResearch(new WerMetrics(8.72, 6.43, 10.83), new SpeedMetrics(0.21), Cv17, "docs/research/asr/parakeet-hybrid-quality-speed.md",
+                NineLanguages(10.83, 6.24, 5.35, 4.52, 7.29, 4.43, 8.87, 8.75, 5.12), LongSpeechPercent: 2.30),
+            QuantizationFolder: "int4-v2",
             IsRecommended: true,
             Replaces:
             [
-                "parakeet-tdt-0.6b-v3-onnx-int4", "parakeet-tdt-0.6b-v3-onnx-int8", "parakeet-tdt-0.6b-v3-onnx-fp32",
+                "parakeet-tdt-0.6b-v3-onnx-int4", "parakeet-tdt-0.6b-v3-onnx-int4-compact", "parakeet-tdt-0.6b-v3-onnx-int8", "parakeet-tdt-0.6b-v3-onnx-fp32",
+                "parakeet-ultra-onnx-int4", "parakeet-ultra-onnx-int4-compact",
             ]),
-        new(
-            CommercialName: "Parakeet Ultra 0.6B Compact",
-            RepoId: "DimQ1/parakeet-ultra-onnx",
-            Languages: ParakeetLanguages,
-            Tagline: "Post-trained Parakeet, smaller download",
-            Description: "Parakeet Ultra with a repacked encoder: a third smaller download and less memory, still fewer errors than the original Parakeet on our test set. Good for phones and machines with little RAM.",
-            SizeBytes: 477_239_719,
-            Precision: ModelPrecision.Int4,
-            ContextWindow: null,
-            Latency: ModelLatencyProfile.Streaming,
-            UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.56, 5.71, 11.19), new SpeedMetrics(0.428), Cv17, "build/wer-reports/parakeet-ultra-int4-compact-20261204.md"),
-            QuantizationFolder: "int4-compact",
-            Replaces: ["parakeet-tdt-0.6b-v3-onnx-int4-compact"]),
 
         // ── Alloy (training-free hybrid, tools/converters/Alloy): Parakeet Ultra layers 0..19 as the shared trunk, then per language ──
         // either the GigaAM-v4 stack with its e2e head (punctuation, capitals; Russian) or Parakeet Ultra layers 20..23 (English and every other
-        // language), chosen by a language identifier inside the encoder graph. The first build sent English through the raw GigaAM head too,
-        // which writes neither punctuation nor capitals: English now runs the Parakeet branch. Weights: Parakeet (CC-BY-4.0) + GigaAM-v4
-        // (MIT, Apache-2.0 parts); see the repo's NOTICE.md. Measured 2026-12-14 on an idle CPU, tools/WerEval --streaming (default right context of
-        // the folder: 0.96 s), CV17 TEST, 10 languages (en + ru re-run with this build, the other eight unchanged: same branch); RTF of the Russian
-        // run (English 0.37, the other languages about 0.45). Russian: the e2e head writes e for yo, which the strict WER counts (5.51 %; 3.19 % with
-        // yo folded into e; the raw head, which wrote no punctuation, had 2.66 %). A run under CPU load is NOT comparable: the streaming step rate adapts to the step time.
+        // language), chosen by a language identifier inside the encoder graph. Weights: Parakeet (CC-BY-4.0) + GigaAM-v4
+        // (MIT, Apache-2.0 parts); see the repo's NOTICE.md. int4-int8-v3 (2026-12-24): cached left context and calibrated INT4 like Parakeet Ultra int4-v2, and
+        // a second language classifier that keeps Bulgarian and most Ukrainian speech out of the Russian branch. Russian: the e2e head writes yo, most references write e,
+        // so the strict WER of the card is higher than the one with yo = e in ErrorsByLanguage.
         new(
             CommercialName: "Alloy Multilingual",
             RepoId: "DimQ1/alloy-asr-multilingual-onnx",
             Languages: AlloyLanguages,
             Tagline: "Best Russian, plus all Parakeet languages",
-            Description: "Alloy joins Parakeet Ultra with a GigaAM Russian stack in one download and picks the right one for the language you speak. Punctuation and capital letters in every language, Russian errors well below Parakeet's when e and yo are treated alike, English and the other European languages as in Parakeet Ultra. Live text, compact 4-bit and 8-bit weights.",
-            SizeBytes: 727_001_625,
+            Description: "Alloy joins Parakeet Ultra with a GigaAM Russian stack in one download and picks the right one for the language you speak. Punctuation and capital letters in every language, Russian errors well below Parakeet's when e and yo are treated alike, English and the other European languages as in Parakeet Ultra. Keeps the last 20 seconds in mind: in long recordings it misses and invents far fewer words than the previous version (tested in English). Live text, compact 4-bit and 8-bit weights.",
+            SizeBytes: 724_153_375,
             Precision: ModelPrecision.Int4,
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(7.89, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md",
-                NineLanguages(11.05, 3.19, 5.60, 4.89, 7.29, 4.19, 8.68, 8.94, 5.01)),
-            QuantizationFolder: "int4-int8-v2",
-            Replaces: ["alloy-asr-multilingual-onnx-int4-int8"]), // revision 2 (punctuation); int4-int8 on HF is revision 1, kept for old downloads
+            Research: new ModelResearch(new WerMetrics(8.31, 5.56, 10.83), new SpeedMetrics(0.30), Cv17, "docs/research/asr/parakeet-hybrid-quality-speed.md",
+                NineLanguages(10.83, 3.24, 5.30, 4.43, 7.22, 4.15, 8.22, 8.56, 4.85), LongSpeechPercent: 2.62),
+            QuantizationFolder: "int4-int8-v3",
+            Replaces: ["alloy-asr-multilingual-onnx-int4-int8", "alloy-asr-multilingual-onnx-int4-int8-v2"]),
+
         // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, cache-aware streaming, plain ONNX Runtime) ─
         // Measured 2026-12-14 on an idle CPU, tools/WerEval gigaam --streaming --vad --future 640, CV17 TEST, 250 clips x 9 languages (en ru de es fr it nl pt pl):
         // WER = total over the nine languages (strict normaliser; Russian with yo folded into e: 3.77 % INT4, 3.58 % INT8), RTF = whole run. The raw head would be
@@ -287,11 +276,63 @@ public static class ModelCatalog
 
     };
 
+    /// <summary>
+    /// Former entries: builds that a newer one has replaced. They are not offered any more, but many users have them: the app needs their names, and their
+    /// measured numbers to compare an offer with. Their folders stay on Hugging Face for the app versions that know nothing newer. The date tells them
+    /// from their successor of the same name.
+    /// </summary>
+    public static IReadOnlyList<ModelDescriptor> Retired { get; } = new List<ModelDescriptor>
+    {
+        // Measured 2026-12-04, tools/WerEval --streaming on an idle CPU.
+        new(
+            CommercialName: "Parakeet Ultra 0.6B (2026-12-04)",
+            RepoId: "DimQ1/parakeet-ultra-onnx",
+            Languages: ParakeetLanguages,
+            Tagline: "Previous version",
+            Description: "The first build of Parakeet Ultra, replaced by a faster one that makes fewer errors in long recordings.",
+            SizeBytes: 730_850_263,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: null,
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(8.31, 5.51, 10.87), new SpeedMetrics(0.433), Cv17, "build/wer-reports/parakeet-ultra-int4-20261204.md",
+                NineLanguages(10.87, 5.32, 5.64, 4.85, 7.56, 4.39, 9.01, 8.81, 4.90), LongSpeechPercent: 8.30),
+            QuantizationFolder: "int4"),
+        new(
+            CommercialName: "Parakeet Ultra 0.6B Compact (2026-12-04)",
+            RepoId: "DimQ1/parakeet-ultra-onnx",
+            Languages: ParakeetLanguages,
+            Tagline: "Previous version",
+            Description: "The first compact build of Parakeet Ultra, replaced by a faster one that makes fewer errors in long recordings.",
+            SizeBytes: 477_239_719,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: null,
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(8.56, 5.71, 11.19), new SpeedMetrics(0.428), Cv17, "build/wer-reports/parakeet-ultra-int4-compact-20261204.md"),
+            QuantizationFolder: "int4-compact"),
+        // Revision 2, measured 2026-12-14 on an idle CPU; RTF of the Russian run (English 0.37, the other languages about 0.45).
+        new(
+            CommercialName: "Alloy Multilingual (2026-12-14)",
+            RepoId: "DimQ1/alloy-asr-multilingual-onnx",
+            Languages: [.. ParakeetLanguages.Except(["uk", "bg"])], // it takes both for Russian: three words in four wrong
+            Tagline: "Previous version",
+            Description: "The second build of Alloy, replaced by a faster one that makes fewer errors in long recordings and no longer takes Bulgarian for Russian.",
+            SizeBytes: 727_001_625,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: null,
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(7.89, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md",
+                NineLanguages(11.05, 3.19, 5.60, 4.89, 7.29, 4.19, 8.68, 8.94, 5.01), LongSpeechPercent: 10.09),
+            QuantizationFolder: "int4-int8-v2"),
+    };
+
     /// <summary>Every language that a model of the catalog states.</summary>
     public static IReadOnlyList<string> Languages { get; } =
         Models.SelectMany(m => m.Languages ?? []).Distinct().Order(StringComparer.Ordinal).ToList();
 
-    /// <summary>The recommended everyday model (Parakeet Ultra INT4: fewest errors, live streaming).</summary>
+    /// <summary>The recommended everyday model (Parakeet Ultra: few errors, the lightest load of the accurate models, live streaming).</summary>
     public static ModelDescriptor Recommended => Models.First(m => m.IsRecommended);
 
     /// <summary>
@@ -317,10 +358,10 @@ public static class ModelCatalog
     }
 
     /// <summary>
-    /// Finds a catalog entry by its downloaded folder name (<see cref="ModelDescriptor.SubfolderName"/>),
+    /// Finds a catalog entry, also a former one (<see cref="Retired"/>), by its downloaded folder name (<see cref="ModelDescriptor.SubfolderName"/>),
     /// or null when the folder is not part of the catalog (custom/local model).
     /// </summary>
     public static ModelDescriptor? FindBySubfolder(string folderName)
-        => Models.FirstOrDefault(m =>
+        => Models.Concat(Retired).FirstOrDefault(m =>
             string.Equals(m.SubfolderName, folderName, StringComparison.OrdinalIgnoreCase));
 }

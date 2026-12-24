@@ -74,6 +74,10 @@ streaming mode: lower is better.
 | Nemotron 3.5 ASR | 794 MB (compact 496 MB) | more than 30 | 14.8 % | 21.0 % | languages the others do not have |
 | Qwen3-ASR 1.7B | 4.1 GB | multilingual | not measured here | not measured here | strong computers |
 
+The version after 2.1.6 replaces Parakeet Ultra (new download 474 MB, no separate compact build) and Alloy (724 MB) with builds that need about half the
+processor time. In continuous English speech (recordings of 77 to 90 seconds) they get 2.3 % and 2.6 % of the words wrong instead of 8.3 % and 10.1 %; on short
+phrases like those of the table they are about as accurate as before. The app offers the new build to everyone who has the old one.
+
 The list in the app comes from `libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelCatalog.cs`. The licences of the models
 are listed in the app under *Settings > General > Licences and third-party notices*.
 

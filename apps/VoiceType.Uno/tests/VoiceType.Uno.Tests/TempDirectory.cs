@@ -36,9 +36,9 @@ internal sealed class TempDirectory : IDisposable
             if (Directory.Exists(Path))
                 Directory.Delete(Path, recursive: true);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Best effort: the OS still holds a handle.
+            // Best effort: the OS still holds a handle (a file that was just deleted answers "access denied" for a moment).
         }
     }
 }

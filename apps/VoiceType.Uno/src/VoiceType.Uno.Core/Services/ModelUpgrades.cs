@@ -138,13 +138,13 @@ public static class ModelUpgrades
         from?.Research.Speed is not { } old || to.Research.Speed is not { } now || now.RealTimeFactor > old.RealTimeFactor * SpeedTolerance;
 
     /// <summary>
-    /// The catalog entry with the measured numbers of an installed folder. The first-run model of the versions before the choice by language and
+    /// The catalog entry, or the former one, with the measured numbers of an installed folder. The first-run model of the versions before the choice by language and
     /// device is not in the catalog; it is the INT4 0.56 s build with another opset stamp (docs/research/onnx/opset24-conversion.md).
     /// </summary>
     private static ModelDescriptor? Entry(string folder, IReadOnlyList<ModelDescriptor> catalog)
     {
         var name = folder.Equals(KnownModels.DefaultFolder, StringComparison.OrdinalIgnoreCase) ? KnownModels.DefaultMeasuredAs : folder;
-        return catalog.FirstOrDefault(m => m.SubfolderName.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return catalog.Concat(ModelCatalog.Retired).FirstOrDefault(m => m.SubfolderName.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 }
 
@@ -166,6 +166,8 @@ public static class ModelUpgradeText
             lines.Add(Loc.F("Models.Upgrade.Errors", errors.Model, errors.Other));
         else if (offer.To.Research.Wer is { } wer)
             lines.Add(Loc.F("Models.Upgrade.ErrorsOnly", ModelAdvisor.CommonErrors(offer.To, offer.To, offer.Languages)?.Model ?? wer.TotalPercent));
+        if (offer.To.Research.LongSpeechPercent is { } longNew && offer.From?.Research.LongSpeechPercent is { } longOld)
+            lines.Add(Loc.F("Models.Upgrade.LongErrors", longNew, longOld));
         if (offer.To.Research.Speed is { } speed)
         {
             lines.Add(offer.From?.Research.Speed is { } old

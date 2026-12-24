@@ -44,11 +44,12 @@ public sealed class Unit_ModelCatalogPresentationTests
     [Fact]
     public void ParakeetVariants_ShareTheirFamilysRepoButGetDistinctFolders()
     {
-        var parakeet = ModelCatalog.Models
+        // The builds that a newer one replaced still live in the same repo and may be installed next to it.
+        var parakeet = ModelCatalog.Models.Concat(ModelCatalog.Retired)
             .Where(m => m.CommercialName.StartsWith("Parakeet", StringComparison.Ordinal))
             .ToList();
 
-        // Each Parakeet repo (v3, Ultra) keeps one sub-folder per precision.
+        // Each Parakeet repo (v3, Ultra) keeps one sub-folder per build.
         foreach (var family in parakeet.GroupBy(m => m.RepoId, StringComparer.Ordinal))
         {
             Assert.True(family.Count() >= 2);

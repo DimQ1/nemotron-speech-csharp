@@ -17,6 +17,9 @@ public sealed class Unit_ModelCatalogReplacesTests
         Assert.Empty(Pairs.GroupBy(p => p.From, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key));
     }
 
+    /// <summary>
+    /// Fewer errors on the short clips, or as many there (within a tenth, what the clips can tell apart) and fewer in long recordings.
+    /// </summary>
     [Fact]
     public void Replaces_ShouldOnlyOfferModelsWithFewerMeasuredErrors()
     {
@@ -24,7 +27,12 @@ public sealed class Unit_ModelCatalogReplacesTests
         {
             if (ModelCatalog.FindBySubfolder(from) is not { } old)
                 continue; // a build that left the catalog
-            Assert.True(to.Research.Wer!.TotalPercent < old.Research.Wer!.TotalPercent, $"{from} -> {to.SubfolderName}");
+            var (now, before) = (to.Research, old.Research);
+            var fewer = now.Wer!.TotalPercent < before.Wer!.TotalPercent;
+            // Two builds of one model with the same encoder window: what was measured for one holds for the other.
+            var longBefore = before.LongSpeechPercent ?? ModelCatalog.Retired.FirstOrDefault(m => m.RepoId == old.RepoId && m.Research.LongSpeechPercent is not null)?.Research.LongSpeechPercent;
+            var equalButBetterInLong = now.Wer.TotalPercent < before.Wer.TotalPercent * 1.1 && now.LongSpeechPercent < longBefore;
+            Assert.True(fewer || equalButBetterInLong, $"{from} -> {to.SubfolderName}");
         }
     }
 
@@ -33,11 +41,24 @@ public sealed class Unit_ModelCatalogReplacesTests
     {
         List<int> Counts(string family) => ModelCatalog.Models.Where(m => m.RepoId.Contains(family)).Select(m => m.Languages!.Distinct().Count()).ToList();
 
-        Assert.Equal([25, 25, 25, 25, 25, 25], Counts("parakeet"));
-        Assert.Equal([23], Counts("alloy")); // Ukrainian and Bulgarian go to its Russian branch
+        Assert.Equal([25, 25, 25, 25, 25], Counts("parakeet"));
+        Assert.Equal([24], Counts("alloy")); // some Ukrainian still goes to its Russian branch
         Assert.Equal([21, 21], Counts("gigaam"));
         Assert.Equal([28, 28, 28, 28, 28, 28], Counts("nemotron"));
         Assert.Equal(44, ModelCatalog.Languages.Count);
+    }
+
+    [Fact]
+    public void Retired_ShouldBeKnownByNameButNotOffered()
+    {
+        Assert.All(ModelCatalog.Retired, old =>
+        {
+            Assert.DoesNotContain(ModelCatalog.Models, m => m.SubfolderName == old.SubfolderName || m.Title == old.Title);
+            Assert.Same(old, ModelCatalog.FindBySubfolder(old.SubfolderName));
+            Assert.Contains(Pairs, p => p.From == old.SubfolderName && p.To.RepoId == old.RepoId);
+            Assert.False(old.IsRecommended);
+        });
+        Assert.Single(ModelCatalog.Models, m => m.IsRecommended);
     }
 
     [Fact]
