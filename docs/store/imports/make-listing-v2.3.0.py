@@ -1,6 +1,7 @@
 """Partner Center listing for VoiceType 2.3.0.0: the 2.0 texts with the new functions of 2.2 and 2.3 and new screenshots.
 
-python docs/store/imports/make-listing-v2.3.0.py <fresh Partner Center export> [<upload folder, default work/store-upload/v2.3.0>]
+python docs/store/imports/make-listing-v2.3.0.py [--texts-only] <fresh Partner Center export> [<upload folder, default work/store-upload/v2.3.0>]
+--texts-only: the screenshots and their captions stay as exported (one CSV, no pictures).
 
 Texts: v2.3.0/texts.json (one block per language: short, meet, who, model, features, captions, notes); everything else comes from
 make-listing-v2.0.0.py. Screenshots: v2.3.0/screenshots/<lang>/ (new behaviour, tools/store-screenshots) and the ones of
@@ -61,8 +62,10 @@ def compose(lang):
 
 
 def main():
-    export = pathlib.Path(sys.argv[1])
-    out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "work" / "store-upload" / VERSION
+    args = [a for a in sys.argv[1:] if a != "--texts-only"]
+    texts_only = "--texts-only" in sys.argv
+    export = pathlib.Path(args[0])
+    out = pathlib.Path(args[1]) if len(args) > 1 else ROOT / "work" / "store-upload" / VERSION
     shots = [s for s in SCREENSHOTS if shot("en-us", s[0], s[1])]
     for s in SCREENSHOTS:
         if s not in shots:
@@ -103,15 +106,15 @@ def main():
     columns = table[0][4:]
     done = set()
     for row in table[1:]:
-        if row and row[0] in values:
+        if row and row[0] in values and not (texts_only and row[0].startswith("DesktopScreenshot")):
             done.add(row[0])
             row[4:] = [values[row[0]](c.lower() if c.lower() in base.LANGS else base._column_language(c)) for c in columns]
-    missing = [k for k in ("Title", "ShortDescription", "Description", "ReleaseNotes", "DesktopScreenshot1", "Feature1") if k not in done]
+    missing = [k for k in ("Title", "ShortDescription", "Description", "ReleaseNotes", "Feature1") if k not in done]
     assert not missing, ("the export has no rows", missing)
     out.mkdir(parents=True, exist_ok=True)
     with open(out / f"listingData-store-import-{VERSION}.csv", "w", encoding="utf-8-sig", newline="") as f:
         csv.writer(f, lineterminator="\r\n").writerows(table)
-    print(out, len(shots), "screenshots, languages:", " ".join(columns))
+    print(out, "texts only," if texts_only else f"{len(shots)} screenshots,", "languages:", " ".join(columns))
 
 
 if __name__ == "__main__":
