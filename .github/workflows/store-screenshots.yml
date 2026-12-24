@@ -51,6 +51,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             if [ "$INPUT" = all ]; then list="\"en\",$others"; else list="\"$(printf %s "$INPUT" | tr -cd 'A-Za-z,-')\""; fi
           elif printf %s "$MESSAGE" | grep -qF '[shots all]'; then list="$others"
+          elif printf %s "$MESSAGE" | grep -q '\[shots:[A-Za-z,-]*\]'; then list="\"$(printf %s "$MESSAGE" | sed -n 's/.*\[shots:\([A-Za-z,-]*\)\].*/\1/p' | head -n 1)\""
           else list='"en"'; fi
           echo "languages=[$list]" >> "$GITHUB_OUTPUT"
 
