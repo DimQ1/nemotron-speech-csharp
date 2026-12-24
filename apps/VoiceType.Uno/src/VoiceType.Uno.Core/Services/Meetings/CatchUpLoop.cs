@@ -32,9 +32,10 @@ public sealed class CatchUpLoop
 
     /// <param name="step">Processes one batch and publishes its result (the tap included).</param>
     /// <param name="stopRequested">The recording was stopped: only the rest of the queue remains.</param>
+    /// <param name="audioIsKept">The sound goes to a file, so recognition may be given up. Without a file the rest is always recognised after Stop.</param>
     /// <param name="progress">Called when the state changes and at most once a second while catching up.</param>
     public void Run(MeetingFeed feed, Action<float[]> step, Action<string> sourceChanged, Func<bool> stopRequested,
-        Action<CatchUpState>? progress = null)
+        Action<CatchUpState>? progress = null, bool audioIsKept = true)
     {
         var state = new CatchUpState(false, 0);
         long reportedAt = 0;
@@ -52,7 +53,7 @@ public sealed class CatchUpLoop
             }
 
             var speed = busy > 1 ? processed / busy : double.PositiveInfinity;
-            if (behind > MaxBehindSeconds || (stopRequested() && behind / speed > MaxDrain.TotalSeconds))
+            if (behind > MaxBehindSeconds || (audioIsKept && stopRequested() && behind / speed > MaxDrain.TotalSeconds))
             {
                 GaveUp = true;
                 feed.DropRecognition();

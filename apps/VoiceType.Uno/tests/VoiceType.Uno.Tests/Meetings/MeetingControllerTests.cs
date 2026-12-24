@@ -38,6 +38,9 @@ public class MeetingControllerTests
         public int Stops;
         public event Action? RecordingChanged;
         public event Action? UserTookOver;
+        public event Action? SoundHeard;
+
+        public void Hear() => SoundHeard?.Invoke();
 
         public Task<bool> StartAsync(MeetingProgram program, EarlyCapture capture)
         {

@@ -63,6 +63,10 @@ public sealed class RecordingManifest
     /// <summary>How <see cref="AutoTitle"/> was made (model, prompt version, time, source version); null when none.</summary>
     public AutoTitleInfo? AutoTitleInfo { get; set; }
 
+    /// <summary>Catalog key of the program a meeting recording was made for ("teams"); null for other recordings.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MeetingProgram { get; set; }
+
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
 

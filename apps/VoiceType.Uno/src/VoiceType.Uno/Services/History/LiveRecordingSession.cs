@@ -4,6 +4,7 @@ using SpeechLib.AudioStorage;
 using VoiceType.Uno.History;
 using AppInfo = VoiceType.Uno.History.AppInfo;
 using VoiceType.Uno.Localization;
+using VoiceType.Uno.Meetings;
 
 namespace VoiceType.Uno.Services;
 
@@ -26,7 +27,7 @@ public sealed record LiveRecordingOutcome(string? RecordingId, string? Warning)
 /// writing leaves a "text only" recording.
 /// </para>
 /// </summary>
-public sealed class LiveRecordingSession : IRecognitionTap
+public sealed class LiveRecordingSession : IRecognitionTap, IWriteAheadSink
 {
     private readonly RecordingStore _store;
     private readonly AppSettings _settings;
@@ -78,6 +79,18 @@ public sealed class LiveRecordingSession : IRecognitionTap
     /// <summary>Manual input was on or the field was cleared during the session (UI thread).</summary>
     public bool UserTouched { get; set; }
 
+    /// <summary>
+    /// A meeting recording: the file is written as the sound is captured (<see cref="IWriteAheadSink"/>, feed thread), so the
+    /// tap calls of the decode thread, which may be minutes behind, only time the text.
+    /// </summary>
+    public bool WriteAhead { get; init; }
+
+    void IWriteAheadSink.Append(float[] batch) => Write(batch);
+
+    void IWriteAheadSink.Muted(int samples) => WriteGap(samples);
+
+    void IWriteAheadSink.SourceChanged(string source) => _sourceChanges.Record(_audioSamples, source);
+
     /// <summary>Set when audio could not be started; the session records text only.</summary>
     public string? AudioWarning => _audioError is null ? null : Loc.F("Services.LiveRecording.AudioNotSaved", _audioError.Message);
 
@@ -90,7 +103,9 @@ public sealed class LiveRecordingSession : IRecognitionTap
         RecordingStore store,
         AppSettings settings,
         LiveRecognizerInfo recognizer,
-        LiveRecordingPlan plan)
+        LiveRecordingPlan plan,
+        DateTimeOffset? startedAt = null,
+        bool writeAhead = false)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(settings);
@@ -106,7 +121,7 @@ public sealed class LiveRecordingSession : IRecognitionTap
             Bitrate = HistoryAudioFormats.BitrateBps(quality),
             Source = settings.AudioSource,
         };
-        var entry = store.CreateRecording(DateTimeOffset.Now, plan.Mode, audio);
+        var entry = store.CreateRecording(startedAt ?? DateTimeOffset.Now, plan.Mode, audio);
 
         var isDefault = string.Equals(
             Path.GetFileName(recognizer.ModelPath?.TrimEnd('/', '\\')), DefaultAsrModel.FolderName, StringComparison.OrdinalIgnoreCase);
@@ -116,7 +131,7 @@ public sealed class LiveRecordingSession : IRecognitionTap
             isDefault ? DefaultAsrModel.RepoId : null,
             isDefault ? DefaultAsrModel.Title : null);
 
-        var session = new LiveRecordingSession(store, entry, settings, recognizer, plan, model);
+        var session = new LiveRecordingSession(store, entry, settings, recognizer, plan, model) { WriteAhead = writeAhead };
         try
         {
             session._writer = RecordingAudioWriterFactory.Create(
@@ -136,6 +151,12 @@ public sealed class LiveRecordingSession : IRecognitionTap
     public void OnAudio(float[] batch)
     {
         _lastLevelDb = LiveSegmentTimer.LevelDb(batch);
+        if (!WriteAhead)
+            Write(batch);
+    }
+
+    private void Write(float[] batch)
+    {
         if (_writer is null)
             return;
         try
@@ -150,9 +171,19 @@ public sealed class LiveRecordingSession : IRecognitionTap
         }
     }
 
-    public void OnSourceChanged(string source) => _sourceChanges.Record(_audioSamples, source);
+    public void OnSourceChanged(string source)
+    {
+        if (!WriteAhead)
+            _sourceChanges.Record(_audioSamples, source);
+    }
 
     public void OnMuted(int samples)
+    {
+        if (!WriteAhead)
+            WriteGap(samples);
+    }
+
+    private void WriteGap(int samples)
     {
         if (_writer is null)
             return;

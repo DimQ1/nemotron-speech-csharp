@@ -90,6 +90,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     private Task? _modelInitializationTask;
 
+    // A meeting recording (MainViewModel.Meetings.cs, desktop heads): its overrides hold while it is starting or running.
+    private bool MeetingStarting { get; set; }
+    private bool MeetingActive { get; set; }
+    private TimeSpan _sessionOffset;
+
+    partial void OnMeetingSessionStopped(Task<LiveRecordingOutcome?> saving);
+    partial void OnMeetingRecordingChanged();
+    partial void OnMeetingUserTookOver();
+
     // "Loading model" is derived from the jobs that prepare the model (open scopes) and the recognizer's own state, never
     // stored: a job that ends early or throws can no longer leave Record dead (see ModelPreparationTracker).
     private readonly ModelPreparationTracker _modelPreparation = new();
@@ -177,6 +186,7 @@ public sealed partial class MainViewModel : ObservableObject
                     : Task.FromResult<LiveRecordingOutcome?>(null);
                 if (liveSpeakers is not null)
                     _ = FinishLiveSpeakersAsync(liveSpeakers, saving);
+                OnMeetingSessionStopped(saving);
             });
         };
         _modelPreparation.Changed += () => _scheduler.Post(RefreshModelFlags);
@@ -454,7 +464,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     private void TypeStableText(string stableText)
     {
-        var canType = IsTextInjectionEnabled
+        var canType = !MeetingActive
+            && IsTextInjectionEnabled
             && IsTextInjectionAvailable
             && !_transcript.IsManualInputEnabled
             && _textInjector.IsFocusedWindowForeign();
@@ -531,6 +542,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnIsManualInputEnabledChanged(bool value)
     {
+        if (value)
+            OnMeetingUserTookOver();
+
         // Typing during a recording makes the saved text an edit of what was recognized.
         if (value && Volatile.Read(ref _historySession) is { } historySession)
             historySession.UserTouched = true;
@@ -880,6 +894,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (string.Equals(AudioSource, normalized, StringComparison.Ordinal))
             return;
         AudioSource = normalized;
+        OnMeetingUserTookOver();
     }
 
     partial void OnAudioSourceChanged(string value)
@@ -981,7 +996,7 @@ public sealed partial class MainViewModel : ObservableObject
         : Symbol.Microphone;
 
     /// <summary>State pill in the top bar: "Ready", "Rec 12:34", "Muted 12:34", …</summary>
-    public string StatePillText => RecordingStatusFormatter.GetPillText(RecordingPhase, _sessionClock.Elapsed);
+    public string StatePillText => RecordingStatusFormatter.GetPillText(RecordingPhase, SessionElapsed);
 
     /// <summary>Subtitle under the title: model · language · → target · Inject.</summary>
     public string ModeSummary => ModeSummaryFormatter.Format(
@@ -1054,7 +1069,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (IsModelLoading || IsModelDownloading)
+        if (IsModelLoading || IsModelDownloading || MeetingStarting)
             return;
 
         if (_recognition.ModelState != ModelLifecycleState.Loaded)
@@ -1109,14 +1124,17 @@ public sealed partial class MainViewModel : ObservableObject
     /// when History is off for it (disabled, or an Inject dictation that is excluded).
     /// Modes are taken now: the save decision follows the session START (design §5.7).
     /// </summary>
-    private async Task<LiveRecordingSession?> BeginHistorySessionAsync()
+    private async Task<LiveRecordingSession?> BeginHistorySessionAsync(DateTimeOffset? meetingStart = null)
     {
         var settings = _settingsStore.Snapshot();
         var plan = LiveRecordingPlan.Decide(
             settings.History,
-            injectText: IsTextInjectionEnabled && IsTextInjectionAvailable,
+            injectText: IsInjectingText,
             translation: IsTranslationEnabled);
-        if (!plan.Save || _recognition.RecognizerInfo is not { } recognizer)
+        // A meeting whose model did not load is still recorded (16 kHz, as captured).
+        var recognizer = _recognition.RecognizerInfo ?? (meetingStart is null ? null : new LiveRecognizerInfo(
+            settings.ModelPath, LiveRecordingMetadata.DetectFamily(settings.ModelPath), VoiceType.Uno.Meetings.EarlyCapture.SampleRate, false, 0, []));
+        if (!plan.Save || recognizer is null)
             return null;
 
         var fieldAtStart = FloatingText ?? "";
@@ -1125,7 +1143,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // Startup recovery must have finished, or it would finalize this new folder.
             await _historyMaintenance.Recovered;
-            var session = await Task.Run(() => LiveRecordingSession.Start(_recordings, settings, recognizer, plan));
+            var session = await Task.Run(() => LiveRecordingSession.Start(_recordings, settings, recognizer, plan, meetingStart, meetingStart is not null));
             session.FieldAtStart = fieldAtStart;
             session.UserTouched = manualInput;
             return session;
@@ -1270,6 +1288,7 @@ public sealed partial class MainViewModel : ObservableObject
         var muted = !IsCaptureMuted;
         _recognition.SetMuted(muted);
         IsCaptureMuted = muted;
+        OnMeetingUserTookOver();
         SetStatus(muted ? MutedStatus : ListeningStatus, routine: true);
     }
 
@@ -1309,6 +1328,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Volatile.Read(ref _historySession) is { } historySession)
             historySession.UserTouched = true;
+        OnMeetingUserTookOver();
         ClearLiveSpeakerView();
         _transcript.Clear();
         if (!IsTranslationEnabled)
@@ -1330,6 +1350,7 @@ public sealed partial class MainViewModel : ObservableObject
         else
             EndSession();
         OnModelUpgradeRecordingChanged(value);
+        OnMeetingRecordingChanged();
     }
 
     partial void OnIsCaptureMutedChanged(bool value) => UpdateKeepAliveNotice();
@@ -1663,7 +1684,9 @@ public sealed partial class MainViewModel : ObservableObject
             IsTextInjectionEnabled = settings.IsTextInjectionEnabled;
             IsAutoScrollEnabled = settings.IsAutoScrollEnabled;
             AlwaysOnTop = settings.AlwaysOnTop;
-            AudioSource = SettingsText.NormalizeAudioSource(settings.AudioSource, PlatformUi.IsAndroidLayout);
+            AudioSource = MeetingActive && _recognition.IsRunning
+                ? _recognition.ActiveSource.ToString()
+                : SettingsText.NormalizeAudioSource(settings.AudioSource, PlatformUi.IsAndroidLayout);
             IsTranslationEnabled = settings.TranslationEnabled;
             TranslationTargetLanguage = settings.TranslationTargetLanguage;
             _translation.SetTargetLanguage(settings.TranslationTargetLanguage);

@@ -43,6 +43,9 @@ public interface IMeetingRecorder
 
     /// <summary>The user paused, typed into the field or changed the source.</summary>
     event Action? UserTookOver;
+
+    /// <summary>The recording hears something (at most about once a second), so it is not left over after a call.</summary>
+    event Action? SoundHeard;
 }
 
 /// <summary>
@@ -89,6 +92,7 @@ public sealed class MeetingController : IAsyncDisposable
         _prompter.Answered += answer => _scheduler.Post(() => Answer(answer));
         _recorder.RecordingChanged += OnRecordingChanged;
         _recorder.UserTookOver += () => Detector.UserTookOver();
+        _recorder.SoundHeard += () => Detector.SoundHeard();
     }
 
     public MeetingDetector Detector { get; }

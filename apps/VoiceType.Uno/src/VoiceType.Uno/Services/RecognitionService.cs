@@ -5,6 +5,7 @@ using SpeechLib.PostProcessing;
 using SpeechLib.Providers;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Localization;
+using VoiceType.Uno.Meetings;
 
 namespace VoiceType.Uno.Services;
 
@@ -41,6 +42,7 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
     private Exception? _captureException;
     private IRecognitionPipeline? _pipeline;
     private LiveRecognizerInfo? _recognizerInfo;
+    private MeetingFeed? _feed;
 
     public RecognitionService(IAudioSourceFactory audioSourceFactory)
     {
@@ -257,6 +259,105 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
         _capture = capture;
         var sampleRate = _recognizer.SampleRate;
         _processTask = Task.Run(() => ProcessLoop(pipeline, tap, capture, buffer, signal, sampleRate));
+    }
+
+    /// <summary>The last meeting recording has only part of its text (the computer was too slow, or no model loaded).</summary>
+    public bool IsMeetingTextIncomplete { get; private set; }
+
+    /// <summary>
+    /// Continues a capture that already runs (a confirmed meeting): first the kept sound, faster than real time, then the live
+    /// sound. The audio goes to <paramref name="sink"/> as it is captured, however slow the recognizer is.
+    /// </summary>
+    /// <param name="recognize">False when no model could be loaded: the sound is only recorded.</param>
+    /// <param name="heard">Every captured batch, on the feed thread (silence detection).</param>
+    /// <param name="progress">Catch-up state, on the decode thread.</param>
+    public async Task StartMeetingAsync(
+        AppSettings settings, CaptureHandover handover, IWriteAheadSink? sink, IRecognitionTap? tap, bool recognize,
+        Action<float[]>? heard, Action<CatchUpState>? progress)
+    {
+        var pipeline = recognize ? _pipeline : null;
+        if (recognize && (pipeline is null || _recognizer is null || ModelState != ModelLifecycleState.Loaded))
+            throw new InvalidOperationException("Model is not loaded. Call LoadModelAsync first.");
+        if (recognize && _recognizer!.SampleRate != handover.SampleRate)
+            throw new InvalidOperationException($"The model takes {_recognizer.SampleRate} Hz; the meeting was captured at {handover.SampleRate} Hz.");
+
+        if (_processTask is not null || _capture is not null)
+            await StopAndCleanupAsync();
+
+        if (pipeline is not null)
+        {
+            ApplyRuntimeSettings(settings);
+            pipeline.Reset();
+            lock (_recognizerOperationGate)
+                _recognizer!.ResetStreamingState();
+        }
+        _lastPartial = null;
+        _lastCommitted = null;
+        _captureException = null;
+        IsMeetingTextIncomplete = !recognize;
+
+        _isRunning = true;
+        handover.Capture.Failed += OnCaptureFailed;
+        _capture = handover.Capture;
+        _signal = handover.Signal;
+        var feed = _feed = new MeetingFeed(handover, sink, () => _captureMuted, heard);
+        _processTask = Task.Run(() => MeetingLoop(pipeline, tap, feed, sink is not null, progress));
+    }
+
+    private void MeetingLoop(
+        IRecognitionPipeline? pipeline, IRecognitionTap? tap, MeetingFeed feed, bool audioIsKept, Action<CatchUpState>? progress)
+    {
+        try
+        {
+            if (pipeline is not null)
+            {
+                var loop = new CatchUpLoop();
+                loop.Run(feed, batch =>
+                {
+                    InvokeTap(ref tap, t => t.OnAudio(batch));
+                    RecognitionStep step;
+                    lock (_recognizerOperationGate)
+                        step = pipeline.Process(batch);
+                    InvokeTap(ref tap, t => t.OnStep(batch.Length, step.Tail, step.Committed, step.CommittedWords, step.CommittedContinuesPrevious));
+                    ApplyStep(step);
+                    RaiseCommitted(pipeline);
+                }, source => InvokeTap(ref tap, t => t.OnSourceChanged(source)), () => !_isRunning, progress, audioIsKept);
+                IsMeetingTextIncomplete |= loop.GaveUp;
+            }
+            else
+            {
+                feed.DropRecognition();
+            }
+
+            // Recognition may have ended before the call: the file goes on until Stop.
+            while (!feed.IsCompleted)
+                Thread.Sleep(50);
+
+            if (pipeline is null)
+                return;
+            RecognitionStep tail;
+            lock (_recognizerOperationGate)
+                tail = pipeline.Flush();
+            InvokeTap(ref tap, t => t.OnFlush(tail.Committed, tail.CommittedWords, tail.CommittedContinuesPrevious));
+            ApplyStep(tail);
+            RaiseCommitted(pipeline);
+            FinalResult?.Invoke(FinalPostProcessing.Execute(pipeline.CommittedText));
+        }
+        catch (Exception ex)
+        {
+            IsMeetingTextIncomplete = true;
+            _isRunning = false;
+            feed.Capture.Stop();
+            Error?.Invoke(_captureException ?? ex);
+        }
+        finally
+        {
+            // The sink must be complete before History closes the file.
+            feed.Capture.Stop();
+            while (!feed.IsCompleted)
+                Thread.Sleep(20);
+            Stopped?.Invoke();
+        }
     }
 
     /// <summary>The source capture runs on now (meaningful while <see cref="IsRunning"/>).</summary>
@@ -520,6 +621,15 @@ public sealed class RecognitionService : IDisposable, IAsyncDisposable
 
     private void CleanupCaptureResources()
     {
+        // The feed owns the capture and the signal of a meeting.
+        if (_feed is { } feed)
+        {
+            _feed = null;
+            _capture = null;
+            _signal = null;
+            feed.Dispose();
+        }
+
         _capture?.Dispose();
         _capture = null;
 
