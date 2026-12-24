@@ -96,6 +96,7 @@
   "Speakers.Job.CountingTalkTime": "बोलने का समय गिना जा रहा है…",
   "Speakers.Job.SummarySkipped": "सारांश छोड़ा गया: Gemma मॉडल इंस्टॉल नहीं है",
   "Speakers.Directory.DefaultName": "वक्ता {0}",
+  "Speakers.Directory.VoiceName": "आवाज़ {0}",
   "Speakers.Directory.Unknown": "वक्ता",
   "Speakers.Model.NotInstalled": "मॉडल इंस्टॉल नहीं है",
   "Speakers.Model.Status": "{0} · {1} MB",

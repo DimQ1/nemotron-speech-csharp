@@ -70,6 +70,18 @@ public static class JobsServiceCollectionExtensions
                 sp.GetRequiredService<VoiceType.Uno.Voices.VoiceLibrary>(), sp.GetRequiredService<RecordingStore>(),
                 sp.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(), () => settings.Current.History.Speakers.Voices);
         });
+        // Voices of another model are computed again and old numbers are forgotten in the background, never while a recording runs. Started in App.OnLaunched.
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            var activity = sp.GetRequiredService<IRecordingActivity>();
+            var upkeep = new VoiceType.Uno.Voices.VoiceUpkeep(() => sp.GetService<VoiceType.Uno.Voices.VoiceService>(), () => activity.IsLiveRecording);
+            activity.Changed += upkeep.Poke;                              // a start interrupts the work, Stop goes on with it
+            settings.Changed += () => _ = Task.Run(upkeep.PokeIfChanged); // the library was switched on, another model was chosen
+            if (sp.GetService<VoiceType.Uno.Voices.IVoiceModelService>() is { } models)
+                models.Changed += upkeep.PokeIfChanged;                   // the chosen model has arrived, or was deleted
+            return upkeep;
+        });
         services.AddSingleton<IJobExecutor>(sp =>
             new AnalyzeJob(sp.GetRequiredService<RecordingStore>(), () => sp.GetService<SpeechLib.Llm.ILlmHost>()));
         // One instance behind both types: ISpeakerService for the contract, SpeakerService for ChangeSegmentSpeaker / GetLayerInfo.
@@ -80,7 +92,8 @@ public static class JobsServiceCollectionExtensions
             return new SpeakerService(
                 sp.GetRequiredService<RecordingStore>(), sp.GetRequiredService<JobQueue>(),
                 sp.GetRequiredService<IDiarizerFactory>(), () => settings.Current.History,
-                poke: () => sp.GetRequiredService<JobRunner>().Poke());
+                poke: () => sp.GetRequiredService<JobRunner>().Poke(),
+                voices: () => sp.GetService<VoiceType.Uno.Voices.VoiceService>()); // a name typed for "Voice 12" goes to every recording of the voice
         });
         services.AddSingleton(sp => new ReprocessChain(sp.GetRequiredService<JobQueue>(), sp.GetRequiredService<RecordingStore>()));
         services.AddSingleton<IReprocessChainEnqueuer>(sp => new ReprocessChainEnqueuer(sp.GetRequiredService<ReprocessChain>(), sp.GetRequiredService<JobQueue>()));

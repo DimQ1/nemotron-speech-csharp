@@ -61,6 +61,12 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
         }
     }
 
+    /// <summary>
+    /// Asked before a round: the new exclusive speech (seconds) a channel needs before it is embedded again; null = <see cref="MinFreshSeconds"/>. The voice namer
+    /// sets it (<c>LiveVoiceNamer.FreshSecondsNeeded</c>): a channel whose name is settled is only checked from time to time, which is most of the cost.
+    /// </summary>
+    public Func<int, double>? FreshSecondsNeeded { get; init; }
+
     /// <summary>A round of embedding is running on its worker task.</summary>
     internal bool IsBusy => Volatile.Read(ref _running) != 0;
 
@@ -163,7 +169,7 @@ public sealed class LiveChannelEmbeddingProbe : IDisposable
                 if (aloneNow)
                     fresh += SpeakerActivityTimeline.FrameSeconds;
             }
-            if (picked.Count * SpeakerActivityTimeline.FrameSeconds < MinSpeechSeconds || fresh < MinFreshSeconds)
+            if (picked.Count * SpeakerActivityTimeline.FrameSeconds < MinSpeechSeconds || fresh < Math.Max(MinFreshSeconds, FreshSecondsNeeded?.Invoke(k) ?? 0))
                 continue; // too little speech, or nothing new since the last round (the fresh seconds keep adding up meanwhile)
 
             picked.Reverse();

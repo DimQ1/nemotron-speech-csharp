@@ -7,6 +7,12 @@ namespace VoiceType.Uno.Voices;
 /// <summary>The Hugging Face repos of the downloadable voice (speaker-embedding) models: the one place that names them.</summary>
 public static class VoiceModelRepos
 {
+    /// <summary>ReDimNet2+ by LAB260, one ONNX file with the front end inside.</summary>
+    public const string ReDimNet2Plus = "DimQ1/redimnet2-plus-onnx";
+
+    /// <summary>ReDimNet2 b3 by Palabra.ai, one ONNX file with the front end inside.</summary>
+    public const string ReDimNet2B3 = "DimQ1/redimnet2-b3-onnx";
+
     /// <summary>3D-Speaker CAM++ zh-en advanced, the sherpa-onnx export unchanged.</summary>
     public const string CamPlus = "DimQ1/campplus-zh-en-advanced-onnx";
 
@@ -24,7 +30,7 @@ public static class VoiceModelRepos
 /// <param name="Sha256">SHA-256 of <c>model.onnx</c>, lower-case hex.</param>
 /// <param name="RequiredFiles">Root files that must exist after the download besides <c>model.onnx</c> (the notice, and the metadata the folder needs).</param>
 /// <param name="IsRecommended">The default model of the app.</param>
-/// <param name="PhoneSupported">Offered (and downloaded automatically) on a phone: CAM++ yes, the hybrid needs about twice the processor time and stays on the desktop.</param>
+/// <param name="PhoneSupported">Offered on a phone: ReDimNet2 b3 (the default there) and CAM++; ReDimNet2+ needs three times the processor time of b3 and stays on the desktop, like the hybrid.</param>
 public sealed record VoiceCatalogModel(
     SpeakerModelProfile Profile, string RepoId, long SizeBytes, string Sha256, IReadOnlyList<string> RequiredFiles, bool IsRecommended, bool PhoneSupported)
 {
@@ -47,19 +53,32 @@ public sealed record VoiceCatalogModel(
     }
 }
 
-/// <summary>The voice models offered for download (the voice library of Settings > History > Voices; CAM++ is the default).</summary>
+/// <summary>The voice models offered for download (the voice library of Settings > History > Voices; ReDimNet2+ is the default, ReDimNet2 b3 on a phone).</summary>
 public static class VoiceModelCatalog
 {
     public const string NoticeFile = "NOTICE.md";
 
-    /// <summary>The licence text of CAM++ (the Apache-2.0 text the 3D-Speaker project ships); the hybrid carries its licences in <c>licenses/</c>.</summary>
+    /// <summary>The licence text of ReDimNet2 (MIT) and of CAM++ (the Apache-2.0 text the 3D-Speaker project ships); the hybrid carries its licences in <c>licenses/</c>.</summary>
     public const string LicenseFile = "LICENSE";
+
+    /// <summary>ReDimNet2+: the most accurate model, light enough for live names on a laptop (docs/research/asr/redimnet2-voices.md).</summary>
+    public static VoiceCatalogModel ReDimNet2Plus { get; } = new(
+        SpeakerModelProfiles.ReDimNet2Plus, VoiceModelRepos.ReDimNet2Plus, 23_863_814,
+        "5ec3ec809720e6203654f54aaf853078a4f01089031d2e03496812de00458092",
+        [NoticeFile, LicenseFile, SpeakerEmbeddingModelLocator.MetadataFile, "licenses/LICENSE-LAB260-Apache-2.0.txt", "licenses/LICENSE-Palabra.ai-MIT.txt"],
+        IsRecommended: true, PhoneSupported: false);
+
+    /// <summary>ReDimNet2 b3: a third of the size and of the processor time of ReDimNet2+, for phones and slow computers.</summary>
+    public static VoiceCatalogModel ReDimNet2B3 { get; } = new(
+        SpeakerModelProfiles.ReDimNet2B3, VoiceModelRepos.ReDimNet2B3, 10_454_812,
+        "1b07e27163b29d35ac5b50e99d9b79d2b2700933cdbd0182b3dd1c22e6e13a07",
+        [NoticeFile, LicenseFile, SpeakerEmbeddingModelLocator.MetadataFile], IsRecommended: false, PhoneSupported: true);
 
     /// <summary>CAM++: the sherpa-onnx export, 28 MB, unchanged (its SHA-256 equals the release checksum).</summary>
     public static VoiceCatalogModel CamPlus { get; } = new(
         SpeakerModelProfiles.CamPlus, VoiceModelRepos.CamPlus, 28_281_165,
         "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
-        [NoticeFile, LicenseFile], IsRecommended: true, PhoneSupported: true);
+        [NoticeFile, LicenseFile], IsRecommended: false, PhoneSupported: true);
 
     /// <summary>The hybrid: 57.6 MB, both front ends and both networks in one graph.</summary>
     public static VoiceCatalogModel Hybrid { get; } = new(
@@ -68,9 +87,18 @@ public static class VoiceModelCatalog
         [NoticeFile, SpeakerEmbeddingModelLocator.MetadataFile, "licenses/LICENSE-3D-Speaker-Apache-2.0.txt", "licenses/LICENSE-NeMo-Apache-2.0.txt"],
         IsRecommended: false, PhoneSupported: false);
 
-    public static IReadOnlyList<VoiceCatalogModel> All { get; } = [CamPlus, Hybrid];
+    public static IReadOnlyList<VoiceCatalogModel> All { get; } = [ReDimNet2Plus, ReDimNet2B3, CamPlus, Hybrid];
 
-    public static VoiceCatalogModel Default => CamPlus;
+    public static VoiceCatalogModel Default => ReDimNet2Plus;
+
+    /// <summary>The models of a device: on a phone the ones it runs well, and the first of them is the recommended one there.</summary>
+    public static IReadOnlyList<VoiceCatalogModel> ForDevice(bool isPhone, IReadOnlyList<VoiceCatalogModel>? catalog = null)
+    {
+        var models = (catalog ?? All).Where(m => !isPhone || m.PhoneSupported).ToList();
+        if (models.Count > 0 && !models.Any(m => m.IsRecommended))
+            models[0] = models[0] with { IsRecommended = true };
+        return models;
+    }
 
     /// <summary>The entry of a profile id (also a <c>Space</c> or a declared id), or null: TitaNet has no entry, it is found only when its folder is there.</summary>
     public static VoiceCatalogModel? Find(string? id)

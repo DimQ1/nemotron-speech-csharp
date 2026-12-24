@@ -11,36 +11,37 @@ internal static class HungarianAssignment
     {
         var rows = weight.GetLength(0);
         var cols = weight.GetLength(1);
-        var n = Math.Max(rows, cols);
+        var n = rows;
+        var m = Math.Max(rows, cols); // a row without a real column takes one of the padding ones
         var max = 0.0;
         for (var i = 0; i < rows; i++)
             for (var j = 0; j < cols; j++)
                 max = Math.Max(max, weight[i, j]);
 
-        // Minimise cost = max - weight on a square matrix (padding costs max, i.e. weight 0).
-        var cost = new double[n + 1, n + 1];
+        // Minimise cost = max - weight (padding costs max, i.e. weight 0). The work grows with rows * rows * columns.
+        var cost = new double[n + 1, m + 1];
         for (var i = 1; i <= n; i++)
-            for (var j = 1; j <= n; j++)
-                cost[i, j] = i <= rows && j <= cols ? max - weight[i - 1, j - 1] : max;
+            for (var j = 1; j <= m; j++)
+                cost[i, j] = j <= cols ? max - weight[i - 1, j - 1] : max;
 
         var u = new double[n + 1];
-        var v = new double[n + 1];
-        var p = new int[n + 1];
-        var way = new int[n + 1];
+        var v = new double[m + 1];
+        var p = new int[m + 1];
+        var way = new int[m + 1];
         for (var i = 1; i <= n; i++)
         {
             p[0] = i;
             var j0 = 0;
-            var minv = new double[n + 1];
+            var minv = new double[m + 1];
             Array.Fill(minv, double.PositiveInfinity);
-            var used = new bool[n + 1];
+            var used = new bool[m + 1];
             do
             {
                 used[j0] = true;
                 var i0 = p[j0];
                 var delta = double.PositiveInfinity;
                 var j1 = 0;
-                for (var j = 1; j <= n; j++)
+                for (var j = 1; j <= m; j++)
                 {
                     if (used[j])
                         continue;
@@ -56,7 +57,7 @@ internal static class HungarianAssignment
                         j1 = j;
                     }
                 }
-                for (var j = 0; j <= n; j++)
+                for (var j = 0; j <= m; j++)
                 {
                     if (used[j])
                     {
@@ -80,9 +81,9 @@ internal static class HungarianAssignment
 
         var result = new int[rows];
         Array.Fill(result, -1);
-        for (var j = 1; j <= n; j++)
+        for (var j = 1; j <= m; j++)
         {
-            if (p[j] >= 1 && p[j] <= rows && j <= cols)
+            if (p[j] >= 1 && j <= cols)
                 result[p[j] - 1] = j - 1;
         }
         return result;
@@ -146,11 +147,16 @@ public static class SpeakerDirectory
 
     public static SpeakerDirectoryInfo Ensure(RecordingManifest manifest) => manifest.Speakers ??= new SpeakerDirectoryInfo();
 
-    /// <summary>The name to show: the user's, else "Speaker N" by order of first appearance.</summary>
+    /// <summary>The name to show: the user's, else "Voice 12" for a remembered unfamiliar person, else "Speaker N" by order of first appearance.</summary>
     public static string DisplayName(SpeakerPersonInfo person, int indexInPeople = 0) =>
         !string.IsNullOrWhiteSpace(person.Name)
             ? person.Name!
-            : Loc.F("Speakers.Directory.DefaultName", (person.Number > 0 ? person.Number : indexInPeople + 1).ToString(CultureInfo.InvariantCulture));
+            : person.VoiceNumber is > 0 and { } number
+                ? VoiceName(number)
+                : Loc.F("Speakers.Directory.DefaultName", (person.Number > 0 ? person.Number : indexInPeople + 1).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>"Voice 12": an unfamiliar person who keeps this number in every recording.</summary>
+    public static string VoiceName(int number) => Loc.F("Speakers.Directory.VoiceName", number.ToString(CultureInfo.InvariantCulture));
 
     public static string DisplayName(SpeakerDirectoryInfo directory, string personId)
     {
@@ -269,7 +275,11 @@ public static class SpeakerDirectory
             return false;
         var from = directory.People[fromIndex];
 
-        var merged = new MergedPersonInfo { Id = from.Id, Name = from.Name, Color = from.Color, Number = from.Number, Index = fromIndex };
+        var merged = new MergedPersonInfo
+        {
+            Id = from.Id, Name = from.Name, Color = from.Color, Number = from.Number, Index = fromIndex,
+            VoiceId = from.VoiceId, VoiceNumber = from.VoiceNumber, VoiceAuto = from.VoiceAuto,
+        };
         foreach (var (run, map) in directory.Map)
         {
             foreach (var key in map.Where(kv => kv.Value == fromId).Select(kv => kv.Key).ToList())
@@ -301,7 +311,18 @@ public static class SpeakerDirectory
         if (merged.Count == 0)
             person.Merged = null;
 
-        var back = new SpeakerPersonInfo { Id = restored.Id, Name = restored.Name, Color = restored.Color, Number = restored.Number };
+        var back = new SpeakerPersonInfo
+        {
+            Id = restored.Id, Name = restored.Name, Color = restored.Color, Number = restored.Number,
+            VoiceId = restored.VoiceId, VoiceNumber = restored.VoiceNumber, VoiceAuto = restored.VoiceAuto,
+        };
+        // The kept person may have taken the voice link of the merged one: it goes back with them, two speakers are never one voice.
+        if (back.VoiceId is not null && back.VoiceId == person.VoiceId)
+        {
+            person.VoiceId = null;
+            person.VoiceNumber = null;
+            person.VoiceAuto = null;
+        }
         directory.People.Insert(Math.Clamp(restored.Index, 0, directory.People.Count), back);
         foreach (var channel in restored.Channels)
         {

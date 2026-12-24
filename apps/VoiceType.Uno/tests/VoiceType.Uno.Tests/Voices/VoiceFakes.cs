@@ -69,8 +69,11 @@ internal sealed class FakeVoiceEmbedderFactory(SpeakerModelProfile? profile) : I
     public SpeakerModelProfile? Profile { get; set; } = profile;
     public int Created;
 
+    /// <summary>Models that are on the disk but not selected (the one before a switch).</summary>
+    public List<SpeakerModelProfile> Others { get; } = [];
+
     public SpeakerModelProfile? ActiveProfile => Profile;
-    public IReadOnlyList<SpeakerModelProfile> Installed => Profile is null ? [] : [Profile];
+    public IReadOnlyList<SpeakerModelProfile> Installed => Profile is null ? [] : [Profile, .. Others];
 
     public IVoiceEmbedder? Create()
     {
@@ -79,6 +82,8 @@ internal sealed class FakeVoiceEmbedderFactory(SpeakerModelProfile? profile) : I
         Created++;
         return new FakeVoiceEmbedder(Profile);
     }
+
+    public IVoiceEmbedder? Create(string space) => Installed.FirstOrDefault(p => p.Space == space) is { } profile ? new FakeVoiceEmbedder(profile) : null;
 
     public VoiceType.Uno.History.IChannelEmbedder? CreateLive() => null;
 }

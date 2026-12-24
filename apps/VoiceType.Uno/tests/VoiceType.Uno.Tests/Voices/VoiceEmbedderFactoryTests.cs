@@ -33,13 +33,27 @@ public sealed class VoiceEmbedderFactoryTests : IDisposable
     }
 
     [Fact]
-    public void CamPlus_ShouldStayTheDefaultEvenWhenTheHybridIsInstalled()
+    public void ReDimNet2_ShouldBeUsedAsSoonAsItIsInstalled_UnlessTheUserChoseAnother()
+    {
+        Install(SpeakerEmbeddingModelLocator.CamPlusFolderName);
+        Assert.Equal("campplus-zh-en-advanced", Factory().ActiveProfile!.Id);   // until the download is there
+        Install(SpeakerEmbeddingModelLocator.ReDimNet2B3FolderName, "{ \"id\": \"redimnet2-b3\", \"dim\": 192, \"features\": \"waveform\" }");
+        Assert.Equal("redimnet2-b3@1", Factory().ActiveProfile!.Space);
+        Install(SpeakerEmbeddingModelLocator.ReDimNet2PlusFolderName, "{ \"id\": \"redimnet2-plus\", \"dim\": 192, \"features\": \"waveform\" }");
+        Assert.Equal("redimnet2-plus@1", Factory().ActiveProfile!.Space);
+        _settings.ModelId = "campplus-zh-en-advanced";
+        Assert.Equal("campplus-zh-en-advanced", Factory().ActiveProfile!.Id);
+        Assert.Null(Factory().Create("titanet-small@1"));                         // a space whose model is not installed
+    }
+
+    [Fact]
+    public void CamPlus_ShouldGoBeforeTheHybridWithoutAChoice()
     {
         Install(SpeakerEmbeddingModelLocator.HybridFolderName, HybridJson);
         Install(SpeakerEmbeddingModelLocator.CamPlusFolderName);
         var factory = Factory();
         Assert.Equal(new[] { "campplus-zh-en-advanced", "campp-titanet-s-hybrid" }, factory.Installed.Select(p => p.Id).ToArray());
-        Assert.Equal("campplus-zh-en-advanced", factory.ActiveProfile!.Id);   // the maintainer decides when the hybrid becomes the default
+        Assert.Equal("campplus-zh-en-advanced", factory.ActiveProfile!.Id);
     }
 
     [Fact]

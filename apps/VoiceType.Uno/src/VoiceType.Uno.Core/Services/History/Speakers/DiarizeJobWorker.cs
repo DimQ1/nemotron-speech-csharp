@@ -45,10 +45,10 @@ public interface IJobDiarizer : IDisposable
     /// <summary>Diarizes 16 kHz mono audio that arrives in blocks (memory does not grow with the recording).</summary>
     /// <param name="audio">Reads the recording from its start; called again for the second look at the replies.</param>
     /// <param name="voice">
-    /// Unit voice vector of a stretch of speech (<see cref="IVoiceEmbedder.EmbedReply"/>). With it the speaker of every reply is decided by
+    /// The voice model (<see cref="JobVoices.ForReplies"/>). With it the speaker of every reply is decided by
     /// its own voice and there may be more than 8 people (<see cref="VoiceDiarizer"/>); null = the channels of the model are the speakers.
     /// </param>
-    DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+    DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, ReplyVoice? voice,
         IProgress<double>? progress, CancellationToken cancellationToken);
 }
 
@@ -212,7 +212,7 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots, 
 
     private sealed class Job(DiarizationModel model, OfflineDiarizerOptions options) : IJobDiarizer
     {
-        public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+        public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, ReplyVoice? voice,
             IProgress<double>? progress, CancellationToken cancellationToken)
         {
             var g = model.Config.GetGeometry(options.Preset);
@@ -245,6 +245,10 @@ public sealed class OnnxDiarizerFactory(Func<IReadOnlyList<string>> modelRoots, 
 /// <summary>The voice model of a speaker-detection job.</summary>
 public static class JobVoices
 {
+    /// <summary>A loaded model as the diarizer asks it: a vector per reply, and from which cosine on two groups of replies are one person.</summary>
+    public static ReplyVoice? ForReplies(this IVoiceEmbedder? embedder) =>
+        embedder is null ? null : new ReplyVoice(embedder.EmbedReply, embedder.Profile.Thresholds.SamePerson);
+
     /// <summary>The installed voice model, or null when there is none or it does not load: speakers are detected without it then.</summary>
     public static IVoiceEmbedder? TryCreate(IVoiceEmbedderFactory? factory)
     {
@@ -380,7 +384,7 @@ public sealed class DiarizeJobWorker
         using var audio = RecordingAudioStream.Open(audioPath, DiarizationConfig.SampleRate);
         var total = audio.Length / (double)audio.SampleRate;
         var progress = new Progress95(sink);
-        var result = diarizer.Diarize(() => Blocks(audio, cancellationToken), total, voice is null ? null : voice.EmbedReply, progress, cancellationToken);
+        var result = diarizer.Diarize(() => Blocks(audio, cancellationToken), total, voice.ForReplies(), progress, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         sink.Detail(Loc.T("Speakers.Job.Saving"));

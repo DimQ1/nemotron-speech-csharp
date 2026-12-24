@@ -390,10 +390,10 @@ public class DiarizeJobWorkerTests : IDisposable
 
         private sealed class Job(FakeDiarizerFactory owner, DiarizerRunOptions options) : IJobDiarizer
         {
-            public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+            public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, ReplyVoice? voice,
                 IProgress<double>? progress, CancellationToken cancellationToken)
             {
-                owner.HadVoice = voice?.Invoke(Enumerable.Repeat(0.01f, 16000).ToArray()) is not null;
+                owner.HadVoice = voice?.Embed(Enumerable.Repeat(0.01f, 16000).ToArray()) is not null;
                 long samples = 0;
                 foreach (var block in audio())
                 {

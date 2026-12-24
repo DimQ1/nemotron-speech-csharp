@@ -78,10 +78,15 @@ public static class VoiceProbeBuilder
                 }
             }
         }
-        if (vectors.Count == 0)
-            return null;
-        var seconds = vectors.Sum(x => x.Seconds);
         var centroid = VoiceMath.Centroid(vectors.Select(x => (x.Vector, 1.0)));
-        return centroid is null ? null : new VoiceProbe(key, centroid, seconds, vectors.Count);
+        for (var round = 0; round < 2 && centroid is not null && vectors.Count > 2; round++)
+        {
+            var kept = vectors.Where(x => VoiceMath.Cosine(x.Vector, centroid) >= embedder.Profile.Thresholds.MinWindowCosine).ToList();
+            if (kept.Count == 0 || kept.Count == vectors.Count)
+                break;
+            vectors = kept;
+            centroid = VoiceMath.Centroid(vectors.Select(x => (x.Vector, 1.0)));
+        }
+        return centroid is null ? null : new VoiceProbe(key, centroid, vectors.Sum(x => x.Seconds), vectors.Count);
     }
 }

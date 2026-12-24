@@ -12,11 +12,12 @@ public sealed class VoiceSettingsTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     [Fact]
-    public void Defaults_ShouldBeOffAndCampPlus()
+    public void Defaults_ShouldBeOffWithNumbersForUnfamiliarPeopleOnceItIsOn()
     {
         var voices = new AppSettings().History.Speakers.Voices;
         Assert.False(voices.Enabled);      // opt-in, off by default (maintainer decision)
         Assert.True(voices.LiveNames);
+        Assert.True(voices.RememberUnknown);   // counts only while Enabled
         Assert.Null(voices.ModelId);
     }
 
@@ -28,12 +29,14 @@ public sealed class VoiceSettingsTests : IDisposable
         var settings = new AppSettings();
         settings.History.Speakers.Voices.Enabled = true;
         settings.History.Speakers.Voices.LiveNames = false;
+        settings.History.Speakers.Voices.RememberUnknown = false;
         settings.History.Speakers.Voices.ModelId = "titanet-large";
         service.Save(settings);
 
         var loaded = new SettingsService(path).Load().History.Speakers.Voices;
         Assert.True(loaded.Enabled);
         Assert.False(loaded.LiveNames);
+        Assert.False(loaded.RememberUnknown);
         Assert.Equal("titanet-large", loaded.ModelId);
     }
 

@@ -1,8 +1,9 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace VoiceType.Uno.Voices;
 
-/// <summary>Vector arithmetic of the library: unit vectors, cosine, weighted centroids, base64 storage.</summary>
+/// <summary>Vector arithmetic of the library: unit vectors, cosine, weighted centroids, storage as bytes.</summary>
 public static class VoiceMath
 {
     public static float[] Normalize(ReadOnlySpan<float> v)
@@ -25,8 +26,17 @@ public static class VoiceMath
     {
         if (a.Length != b.Length || a.Length == 0)
             return 0;
-        double dot = 0, na = 0, nb = 0;
-        for (var i = 0; i < a.Length; i++)
+        Vector<float> dots = default, squaresA = default, squaresB = default;
+        var i = 0;
+        for (; i <= a.Length - Vector<float>.Count; i += Vector<float>.Count)
+        {
+            var (x, y) = (new Vector<float>(a[i..]), new Vector<float>(b[i..]));
+            dots += x * y;
+            squaresA += x * x;
+            squaresB += y * y;
+        }
+        double dot = Vector.Sum(dots), na = Vector.Sum(squaresA), nb = Vector.Sum(squaresB);
+        for (; i < a.Length; i++)
         {
             dot += (double)a[i] * b[i];
             na += (double)a[i] * a[i];
@@ -59,26 +69,15 @@ public static class VoiceMath
         return unit.All(x => x == 0) ? null : unit;
     }
 
-    public static string Encode(ReadOnlySpan<float> v) => Convert.ToBase64String(MemoryMarshal.AsBytes(v));
+    public static byte[] Encode(ReadOnlySpan<float> v) => MemoryMarshal.AsBytes(v).ToArray();
 
-    /// <summary>Decodes <see cref="Encode"/>; null for text that is not a whole number of floats.</summary>
-    public static float[]? Decode(string? data)
+    /// <summary>Decodes <see cref="Encode"/>; null for bytes that are not a whole number of finite floats.</summary>
+    public static float[]? Decode(byte[]? data)
     {
-        if (string.IsNullOrEmpty(data))
+        if (data is null || data.Length == 0 || data.Length % sizeof(float) != 0)
             return null;
-        try
-        {
-            var bytes = Convert.FromBase64String(data);
-            if (bytes.Length == 0 || bytes.Length % sizeof(float) != 0)
-                return null;
-            var result = new float[bytes.Length / sizeof(float)];
-            Buffer.BlockCopy(bytes, 0, result, 0, bytes.Length);
-            return result.All(float.IsFinite) ? result : null;
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
+        var result = MemoryMarshal.Cast<byte, float>(data).ToArray();
+        return result.All(float.IsFinite) ? result : null;
     }
 
     /// <summary>Case-folded, trimmed, whitespace-collapsed name: the key by which "Anna" and " anna " are the same person.</summary>

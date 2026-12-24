@@ -93,6 +93,7 @@
   "Speakers.Job.CountingTalkTime": "発言時間を集計しています…",
   "Speakers.Job.SummarySkipped": "要約をスキップしました：Gemma モデルがインストールされていません",
   "Speakers.Directory.DefaultName": "話者 {0}",
+  "Speakers.Directory.VoiceName": "声 {0}",
   "Speakers.Directory.Unknown": "話者",
   "Speakers.Model.NotInstalled": "モデル未インストール",
   "Speakers.Model.Status": "{0} · {1} MB",

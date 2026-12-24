@@ -7,14 +7,17 @@ namespace VoiceType.Uno.Voices;
 /// <summary>Finds and loads the speaker-embedding model the library uses.</summary>
 public interface IVoiceEmbedderFactory
 {
-    /// <summary>The model that is selected and installed (the default CAM++, the one chosen in Settings, else the first installed), or null.</summary>
+    /// <summary>The model that is selected and installed (the one chosen in Settings, else the first installed of the app's order), or null.</summary>
     SpeakerModelProfile? ActiveProfile { get; }
 
-    /// <summary>Every known model that is installed (CAM++ first).</summary>
+    /// <summary>Every known model that is installed, the preferred one first.</summary>
     IReadOnlyList<SpeakerModelProfile> Installed { get; }
 
     /// <summary>Loads <see cref="ActiveProfile"/> for one job (the caller disposes it); null when none is installed.</summary>
     IVoiceEmbedder? Create();
+
+    /// <summary>Loads the installed model of a vector space (<see cref="SpeakerModelProfile.Space"/>), whichever is selected; null when it is not installed.</summary>
+    IVoiceEmbedder? Create(string space);
 
     /// <summary>
     /// Loads <see cref="ActiveProfile"/> for the live recording: one thread on the CPU, or the graphics card when the speaker compute setting asks for it and the serialised GPU scheduler grants it (the ASR encoder goes first).
@@ -93,18 +96,27 @@ public enum VoiceEnrolOutcome
 public sealed record VoiceEnrolResult(VoiceEnrolOutcome Outcome, VoicePerson? Person, string? Message = null);
 
 /// <summary>Counts of the library for the Settings page and the model-switch note.</summary>
+/// <param name="People">Everybody, with and without a name.</param>
+/// <param name="Usable">Those with vectors of the model in use.</param>
+/// <param name="NeedReenrol">Those with vectors of another model only.</param>
+/// <param name="Unknown">Of <paramref name="Usable"/>: unfamiliar people under a number.</param>
 public sealed record VoiceStatus(
-    bool Enabled, SpeakerModelProfile? Model, int People, int Usable, int NeedReenrol, bool ModelMissing, bool ThresholdsMeasured);
+    bool Enabled, SpeakerModelProfile? Model, int People, int Usable, int NeedReenrol, bool ModelMissing, bool ThresholdsMeasured, int Unknown = 0);
 
-/// <summary>What a re-enrolment from History did.</summary>
+/// <summary>What computing the voices again from the recordings of History did.</summary>
 public sealed record VoiceReenrolReport(int People, int Recordings, int NoAudio, int Failed);
 
 /// <summary>
 /// The voice library for the app (spike phase 2): enrols a speaker of a History recording (the audio stays in History, only vectors are
 /// kept), checks duplicates, recognises the speakers of a diarization run, confirms suggestions and forgets. Opt-in: every entry point
 /// is inert while <see cref="IsEnabled"/> is false. Blocking calls; run them off the UI thread.
+/// <para>
+/// With <see cref="VoiceLibrarySettings.RememberUnknown"/> the unfamiliar speakers are remembered too, under a number that never changes ("Voice 12"), until the user
+/// gives a name: then every recording of that voice shows the name (<c>VoiceService.People.cs</c>). When the voice model changes, the vectors are computed again
+/// from the audio History still keeps (<c>VoiceService.Recompute.cs</c>).
+/// </para>
 /// </summary>
-public sealed class VoiceService
+public sealed partial class VoiceService
 {
     /// <summary>Exclusive speech needed to remember a voice (spike 8.2; the centroid of about 15 s is the strong lever of section 11.4d).</summary>
     public const double MinEnrolSeconds = 10;
@@ -114,6 +126,9 @@ public sealed class VoiceService
     private readonly Func<VoiceLibrarySettings> _settings;
     private readonly Func<string, IVoiceAudioReader?> _audio;
     private readonly Func<DateTimeOffset> _now;
+
+    /// <summary>One change of the library and the links in the recordings at a time (the job after a recording, a name the user typed, the recomputation).</summary>
+    private readonly Lock _work = new();
 
     public VoiceService(
         VoiceLibrary library, RecordingStore store, IVoiceEmbedderFactory embedders, Func<VoiceLibrarySettings> settings,
@@ -142,7 +157,7 @@ public sealed class VoiceService
             return new VoiceStatus(
                 IsEnabled, model, Library.Count, model is null ? 0 : Library.CountUsable(model.Space),
                 model is null ? 0 : Library.NeedingReenrol(model.Space).Count, model is null,
-                model?.Thresholds.IsMeasured ?? true);
+                model?.Thresholds.IsMeasured ?? true, model is null ? 0 : Library.CountUsableUnknown(model.Space));
         }
     }
 
@@ -195,18 +210,9 @@ public sealed class VoiceService
             using var embedder = _embedders.Create();
             if (embedder is null)
                 return Fail(VoiceEnrolStatus.NoModel, name);
-            var timeline = RunProbabilityCodec.Timeline(_store.LoadDiarizationRun(recordingId, run.Id));
-            var ranges = VoiceSpeech.ExclusiveRanges(timeline, channels);
-            var seconds = VoiceSpeech.Total(ranges);
-            if (seconds < MinEnrolSeconds)
-                return Fail(VoiceEnrolStatus.NotEnoughSpeech, name, seconds);
-
-            using var audio = _audio(recordingId);
-            if (audio is null)
-                return Fail(VoiceEnrolStatus.NoAudio, name, seconds);
-            var probe = VoiceProbeBuilder.Build(personId, ranges, VoiceProbeBuilder.EnrolBudgetSeconds, audio, embedder, cancellationToken);
-            if (probe is null || probe.Seconds < MinEnrolSeconds)
-                return Fail(VoiceEnrolStatus.NotEnoughSpeech, name, probe?.Seconds ?? 0);
+            var (status, probe, seconds) = EnrolProbe(recordingId, run.Id, personId, channels, embedder, cancellationToken);
+            if (probe is null)
+                return Fail(status, name, seconds);
 
             var profile = embedder.Profile;
             return new VoiceEnrolPreparation
@@ -226,12 +232,38 @@ public sealed class VoiceService
         {
             throw;
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or DiarizationModelException or System.Text.Json.JsonException
-                                       or KeyNotFoundException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (IsExpected(ex))
         {
             return Fail(VoiceEnrolStatus.Failed, name, message: ex.Message);
         }
     }
+
+    private static bool IsExpected(Exception ex) =>
+        ex is IOException or InvalidOperationException or DiarizationModelException or System.Text.Json.JsonException
+            or KeyNotFoundException or UnauthorizedAccessException or NotSupportedException;
+
+    /// <summary>The voice of one speaker of a recording for the library: at least <see cref="MinEnrolSeconds"/> of their own speech, or the reason why there is none.</summary>
+    private (VoiceEnrolStatus Status, VoiceProbe? Probe, double Seconds) EnrolProbe(
+        string recordingId, string runId, string personId, IReadOnlyCollection<int> channels, IVoiceEmbedder embedder, CancellationToken cancellationToken)
+    {
+        var timeline = RunProbabilityCodec.Timeline(_store.LoadDiarizationRun(recordingId, runId));
+        var ranges = VoiceSpeech.ExclusiveRanges(timeline, channels);
+        var seconds = VoiceSpeech.Total(ranges);
+        if (seconds < MinEnrolSeconds)
+            return (VoiceEnrolStatus.NotEnoughSpeech, null, seconds);
+        using var audio = _audio(recordingId);
+        if (audio is null)
+            return (VoiceEnrolStatus.NoAudio, null, seconds);
+        var probe = VoiceProbeBuilder.Build(personId, ranges, VoiceProbeBuilder.EnrolBudgetSeconds, audio, embedder, cancellationToken);
+        return probe is null || probe.Seconds < MinEnrolSeconds
+            ? (VoiceEnrolStatus.NotEnoughSpeech, null, probe?.Seconds ?? 0)
+            : (VoiceEnrolStatus.Ready, probe, seconds);
+    }
+
+    private VoiceVector VectorOf(VoiceProbe probe, string space, string recordingId) => new()
+    {
+        Space = space, Data = VoiceMath.Encode(probe.Centroid), Seconds = probe.Seconds, AddedAt = _now(), Source = recordingId,
+    };
 
     /// <summary>Stores the prepared vectors according to the user's answer and links the speaker to the library person.</summary>
     public VoiceEnrolResult CommitEnrol(VoiceEnrolPreparation prep, VoiceEnrolDecision decision)
@@ -239,16 +271,16 @@ public sealed class VoiceService
         ArgumentNullException.ThrowIfNull(prep);
         if (prep.Status != VoiceEnrolStatus.Ready || prep.Probe is null)
             return new VoiceEnrolResult(VoiceEnrolOutcome.Failed, null, prep.Message);
+        lock (_work)
+            return CommitEnrolLocked(prep, prep.Probe, decision);
+    }
+
+    private VoiceEnrolResult CommitEnrolLocked(VoiceEnrolPreparation prep, VoiceProbe probe, VoiceEnrolDecision decision)
+    {
         try
         {
-            var vector = new VoiceVector
-            {
-                Space = prep.Space,
-                Data = VoiceMath.Encode(prep.Probe.Centroid),
-                Seconds = prep.Probe.Seconds,
-                AddedAt = _now(),
-                Source = prep.RecordingId,
-            };
+            var vector = VectorOf(probe, prep.Space, prep.RecordingId);
+            var numbered = LinkedUnknown(prep.RecordingId, prep.PersonId);
 
             VoicePerson target;
             string recordingName = prep.Name;
@@ -271,6 +303,7 @@ public sealed class VoiceService
             else
             {
                 target = Library.AddPerson(prep.Name, [vector]);
+                Library.SetNamedIn(target.Id, prep.RecordingId);
                 if (prep.DuplicateVoice is { } other)
                     Library.MarkNotSame(target.Id, other.Other.Id);
             }
@@ -281,12 +314,11 @@ public sealed class VoiceService
                 if (person is null)
                     return;
                 person.Name = recordingName;
-                person.VoiceId = target.Id;
-                person.VoiceAuto = null;
-                m.Speakers!.VoiceSuggestions?.RemoveAll(s => s.Person == prep.PersonId);
-                if (m.Speakers.VoiceSuggestions is { Count: 0 })
-                    m.Speakers.VoiceSuggestions = null;
+                Link(person, target.Id, number: null, auto: null);
+                DropSuggestions(m.Speakers!, s => s.Person == prep.PersonId);
             });
+            if (numbered is not null)
+                Absorb(target.Id, numbered.Id);
             return new VoiceEnrolResult(VoiceEnrolOutcome.Remembered, Library.Find(target.Id));
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
@@ -298,61 +330,174 @@ public sealed class VoiceService
     // ── Recognition of a run ─────────────────────────────────────────────
 
     /// <summary>
-    /// Matches the unnamed speakers of a diarization run against the library (after Stop, on the offline run, with all of a speaker's
-    /// speech): a clear match names the speaker (<see cref="SpeakerPersonInfo.VoiceAuto"/>), a weaker one becomes a suggestion, the rest
-    /// stays "Speaker N". Names are assigned uniquely inside the recording and never over a name somebody already gave. Never throws.
+    /// Recognises the unnamed speakers of a diarization run (after Stop, on the offline run, with all of a speaker's speech). A clear match with somebody who has a
+    /// name names the speaker (<see cref="SpeakerPersonInfo.VoiceAuto"/>), a weaker one becomes a suggestion. With <see cref="VoiceLibrarySettings.RememberUnknown"/> a
+    /// speaker nobody has named gets the number their voice has in the library ("Voice 12"), or a new one from <see cref="MinEnrolSeconds"/> of speech on. The rest stays
+    /// "Speaker N". Names and numbers are unique inside the recording and never replace a name somebody already gave. Never throws.
     /// </summary>
-    /// <returns>The matches (empty when nothing could be done).</returns>
+    /// <returns>The matches with people the library knew (empty when nothing could be done).</returns>
     public IReadOnlyList<VoiceMatch> IdentifyRun(string recordingId, string runId, CancellationToken cancellationToken = default)
     {
         try
         {
-            if (!IsEnabled || Library.Count == 0)
-                return [];
-            var manifest = _store.Get(recordingId)?.Manifest;
-            if (manifest?.Speakers is not { } directory || !manifest.HasAudio || manifest.FindRun(runId) is null)
-                return [];
-            var unnamed = directory.People
-                .Where(p => string.IsNullOrWhiteSpace(p.Name) && ChannelsOf(manifest, runId, p.Id).Count > 0).ToList();
-            if (unnamed.Count == 0)
-                return [];
-
-            using var embedder = _embedders.Create();
-            if (embedder is null || Library.CountUsable(embedder.Profile.Space) == 0)
-                return [];
-            var timeline = RunProbabilityCodec.Timeline(_store.LoadDiarizationRun(recordingId, runId));
-            using var audio = _audio(recordingId);
-            if (audio is null)
-                return [];
-
-            var probes = new List<VoiceProbe>();
-            foreach (var person in unnamed)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var ranges = VoiceSpeech.ExclusiveRanges(timeline, ChannelsOf(manifest, runId, person.Id));
-                if (VoiceSpeech.Total(ranges) < embedder.Profile.Thresholds.MinSuggestSeconds)
-                    continue;
-                if (VoiceProbeBuilder.Build(person.Id, ranges, VoiceProbeBuilder.IdentifyBudgetSeconds, audio, embedder, cancellationToken) is { } probe)
-                    probes.Add(probe);
-            }
-            if (probes.Count == 0)
-                return [];
-
-            var matches = VoiceMatcher.Identify(probes, Library.People, embedder.Profile, SpeakerNaming.NamesInUse(manifest, runId: runId), LanguageOf(manifest));
-            Apply(recordingId, runId, matches);
-            return matches;
+            lock (_work)
+                return IdentifyLocked(recordingId, runId, cancellationToken);
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or DiarizationModelException or System.Text.Json.JsonException
-                                       or KeyNotFoundException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (IsExpected(ex))
         {
             Console.WriteLine($"[VoiceType.Uno] Voice recognition of {recordingId} failed: {ex.Message}");
             return [];
         }
     }
+
+    private IReadOnlyList<VoiceMatch> IdentifyLocked(string recordingId, string runId, CancellationToken cancellationToken)
+    {
+        var remember = _settings().RememberUnknown && !Library.IsReadOnly;
+        if (!IsEnabled || (Library.Count == 0 && !remember))
+            return [];
+        var manifest = _store.Get(recordingId)?.Manifest;
+        if (manifest?.Speakers is not { } directory || !manifest.HasAudio || manifest.FindRun(runId) is null)
+            return [];
+        var speakers = SpeakerNaming.PeopleOf(manifest, runId).ToList();
+        var unnamed = speakers.Where(p => string.IsNullOrWhiteSpace(p.Name)).ToList();
+        if (unnamed.Count == 0)
+            return [];
+
+        using var embedder = _embedders.Create();
+        if (embedder is null || (!remember && Library.CountUsable(embedder.Profile.Space) == 0 && !CanReadOldVectors(embedder.Profile)))
+            return [];
+        var profile = embedder.Profile;
+        var timeline = RunProbabilityCodec.Timeline(_store.LoadDiarizationRun(recordingId, runId));
+        using var audio = _audio(recordingId);
+        if (audio is null)
+            return [];
+
+        var speech = new Dictionary<string, IReadOnlyList<SpeechRange>>(StringComparer.Ordinal);
+        foreach (var person in unnamed)
+        {
+            var ranges = VoiceSpeech.ExclusiveRanges(timeline, ChannelsOf(manifest, runId, person.Id));
+            if (VoiceSpeech.Total(ranges) >= profile.Thresholds.MinSuggestSeconds)
+                speech[person.Id] = ranges;
+        }
+        // What is remembered gets the longer budget: the better the vector, the surer the person is found again.
+        var budget = remember ? VoiceProbeBuilder.EnrolBudgetSeconds : VoiceProbeBuilder.IdentifyBudgetSeconds;
+        List<VoiceProbe> Probes(IVoiceEmbedder model, IEnumerable<string> people)
+        {
+            var probes = new List<VoiceProbe>();
+            foreach (var id in people)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (VoiceProbeBuilder.Build(id, speech[id], budget, audio, model, cancellationToken) is { } probe)
+                    probes.Add(probe);
+            }
+            return probes;
+        }
+
+        var probes = Probes(embedder, speech.Keys);
+        if (probes.Count == 0)
+            return [];
+        var byKey = probes.ToDictionary(p => p.Key, StringComparer.Ordinal);
+        var language = LanguageOf(manifest);
+        var names = SpeakerNaming.NamesInUse(manifest, runId: runId);
+        var people = Library.People;
+        var known = people.ToDictionary(p => p.Id, StringComparer.Ordinal);
+
+        // Who is taken: the people of the named speakers, and of those who said too little to be compared.
+        var taken = speakers.Where(p => p.VoiceId is not null && !byKey.ContainsKey(p.Id)).Select(p => p.VoiceId!).ToHashSet(StringComparer.Ordinal);
+        var result = new Dictionary<string, VoiceMatch>(StringComparer.Ordinal);
+
+        // 1. Clear matches with everybody the library knows.
+        foreach (var match in VoiceMatcher.Identify(probes, people, profile, names, language, taken))
+        {
+            if (match.State == VoiceMatchState.Named)
+                result[match.Key] = match;
+        }
+
+        // 2. A number the speaker already has (from the live labels, or an earlier detection of this recording) stays unless the voice speaks against it.
+        foreach (var person in unnamed.Where(p => p.VoiceId is not null && byKey.ContainsKey(p.Id) && !result.ContainsKey(p.Id)))
+        {
+            if (!known.TryGetValue(person.VoiceId!, out var own) || own.IsNamed || result.Values.Any(r => r.PersonId == own.Id)
+                || VoiceMatcher.Score(byKey[person.Id], own, profile) is not { } score)
+                continue;
+            if (score >= profile.Thresholds.Suggest(VoiceCrowd.Of(people, profile.Space).For(own, profile.Space), byKey[person.Id].Seconds, language, VoiceLibrary.SecondsOf(own, profile.Space)))
+                result[person.Id] = new VoiceMatch(person.Id, VoiceMatchState.Named, own.Id, score);
+        }
+
+        // 3. People whose vectors are still of the model before (their audio is gone, or they were not computed again yet): asked with that model while it is installed.
+        foreach (var old in OldSpaces(profile))
+        {
+            var open = byKey.Keys.Where(k => !result.ContainsKey(k)).ToList();
+            var waiting = people.Where(p => p.Vectors.All(v => v.Space != profile.Space)).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+            if (open.Count == 0 || waiting.Count == 0)
+                break;
+            using var oldModel = _embedders.Create(old);
+            if (oldModel is null)
+                continue;
+            var others = people.Where(p => !waiting.Contains(p.Id)).Select(p => p.Id).Concat(taken).Concat(result.Values.Select(r => r.PersonId!)).ToHashSet(StringComparer.Ordinal);
+            foreach (var match in VoiceMatcher.Identify(Probes(oldModel, open), people, oldModel.Profile, names, language, others))
+            {
+                if (match.State == VoiceMatchState.Named)
+                    result[match.Key] = match;
+            }
+        }
+
+        // 4. "Maybe Anna?" for the others: only people with a name are worth a question.
+        var suggested = new List<VoiceMatch>();
+        var rest = probes.Where(p => !result.ContainsKey(p.Key)).ToList();
+        if (rest.Count > 0)
+        {
+            var out4 = people.Where(p => !p.IsNamed).Select(p => p.Id).Concat(taken).Concat(result.Values.Select(r => r.PersonId!)).ToHashSet(StringComparer.Ordinal);
+            suggested.AddRange(VoiceMatcher.Identify(rest, people, profile, names, language, out4).Where(m => m.State != VoiceMatchState.Unknown)
+                .Select(m => m with { State = VoiceMatchState.Suggested }));
+        }
+
+        // 5. The voices learn from the recording: a number every time, a person with a name only when they have no vector of this model.
+        var changed = false;
+        foreach (var match in result.Values)
+        {
+            var person = known[match.PersonId!];
+            Library.Heard(person.Id, manifest.StartedAt);
+            if (person.IsNamed ? person.Vectors.Any(v => v.Space == profile.Space) || byKey[match.Key].Seconds < MinEnrolSeconds : !remember)
+                continue;
+            changed |= Library.AddVectors(person.Id, [VectorOf(byKey[match.Key], profile.Space, recordingId)]);
+        }
+
+        // 6. New numbers. Two speakers of one recording with the same voice are one person the detection has split: only the first gets a number.
+        var fresh = new Dictionary<string, VoicePerson>(StringComparer.Ordinal);
+        if (remember)
+        {
+            foreach (var person in unnamed)
+            {
+                if (result.ContainsKey(person.Id) || !byKey.TryGetValue(person.Id, out var probe) || probe.Seconds < MinEnrolSeconds
+                    || byKey.Values.Any(p => p.Key != person.Id && (result.ContainsKey(p.Key) || fresh.ContainsKey(p.Key))
+                        && VoiceMath.Cosine(p.Centroid, probe.Centroid) >= profile.Thresholds.MergeThreshold))
+                    continue;
+                if (Library.AddUnknown([VectorOf(probe, profile.Space, recordingId)]) is { } added)
+                    fresh[person.Id] = added;
+            }
+            foreach (var added in fresh.Values)
+                Library.Heard(added.Id, manifest.StartedAt);
+        }
+
+        Apply(recordingId, runId, byKey.Keys, result, suggested, fresh);
+        if (changed || fresh.Count > 0)
+            MergeAlikeVoices(profile);
+        return probes.Select(p => result.GetValueOrDefault(p.Key) ?? suggested.Find(m => m.Key == p.Key) ?? new VoiceMatch(p.Key, VoiceMatchState.Unknown, null, 0)).ToList();
+    }
+
+    /// <summary>The spaces of people who have no vector of the model in use, newest model first.</summary>
+    private IReadOnlyList<string> OldSpaces(SpeakerModelProfile active)
+    {
+        var installed = _embedders.Installed.Select(p => p.Space).ToHashSet(StringComparer.Ordinal);
+        return Library.NeedingReenrol(active.Space).SelectMany(p => p.Vectors).OrderByDescending(v => v.AddedAt).Select(v => v.Space)
+            .Distinct(StringComparer.Ordinal).Where(installed.Contains).ToList();
+    }
+
+    private bool CanReadOldVectors(SpeakerModelProfile active) => OldSpaces(active).Count > 0;
 
     /// <summary>The speech language of a recording for the threshold rule: the language the recognizer detected, else the one requested; null for auto or unknown.</summary>
     public static string? LanguageOf(RecordingManifest manifest)
@@ -366,46 +511,68 @@ public sealed class VoiceService
         return null;
     }
 
-    private void Apply(string recordingId, string runId, IReadOnlyList<VoiceMatch> matches)
+    private void Apply(
+        string recordingId, string runId, IEnumerable<string> asked, IReadOnlyDictionary<string, VoiceMatch> matches, IReadOnlyList<VoiceMatch> suggested,
+        IReadOnlyDictionary<string, VoicePerson> fresh)
     {
         _store.Update(recordingId, m =>
         {
             var directory = m.Speakers;
             if (directory is null)
                 return;
-            foreach (var match in matches)
+            foreach (var key in asked)
             {
-                var person = directory.People.Find(p => p.Id == match.Key);
-                // Re-check on the fresh manifest: the user may have typed a name since.
-                if (person is null || !string.IsNullOrWhiteSpace(person.Name))
+                var person = directory.People.Find(p => p.Id == key);
+                if (person is null)
                     continue;
-                directory.VoiceSuggestions?.RemoveAll(s => s.Person == person.Id);
-                var libraryPerson = match.PersonId is null ? null : Library.Find(match.PersonId);
-                if (libraryPerson is null || match.State == VoiceMatchState.Unknown)
-                    continue;
-                if (SpeakerNaming.FindConflict(m, person.Id, libraryPerson.Name, runId) is not null)
-                    continue;
-                if (match.State == VoiceMatchState.Named)
+                var libraryPerson = matches.TryGetValue(key, out var match) ? Library.Find(match.PersonId) : fresh.GetValueOrDefault(key);
+                // Re-check on the fresh manifest: the user may have typed a name since. The link stays, so the name can go to the voice (OnSpeakerNamed).
+                if (!string.IsNullOrWhiteSpace(person.Name))
                 {
-                    if (!AdoptEarlierPerson(m, runId, person, libraryPerson))
-                    {
-                        person.Name = libraryPerson.Name;
+                    if (person.VoiceId is null && libraryPerson is { IsNamed: false })
                         person.VoiceId = libraryPerson.Id;
-                        person.VoiceAuto = true;
-                    }
+                    continue;
                 }
-                else
-                {
-                    (directory.VoiceSuggestions ??= []).Add(new VoiceSuggestionInfo
-                    {
-                        Person = person.Id, Voice = libraryPerson.Id, Name = libraryPerson.Name,
-                        Score = Math.Round(match.Score, 3), Run = runId, At = _now(),
-                    });
-                }
+                DropSuggestions(directory, s => s.Person == person.Id);
+                if (libraryPerson is null || SpeakerNaming.FindConflict(m, person.Id, libraryPerson.Name, runId) is not null)
+                    Link(person, null, null, null);
+                else if (!AdoptEarlierPerson(m, runId, person, libraryPerson))
+                    Show(person, libraryPerson);
             }
-            if (directory.VoiceSuggestions is { Count: 0 })
-                directory.VoiceSuggestions = null;
+            foreach (var match in suggested)
+            {
+                if (directory.People.Find(p => p.Id == match.Key) is not { } person || !string.IsNullOrWhiteSpace(person.Name)
+                    || Library.Find(match.PersonId) is not { } libraryPerson || SpeakerNaming.FindConflict(m, person.Id, libraryPerson.Name, runId) is not null)
+                    continue;
+                (directory.VoiceSuggestions ??= []).Add(new VoiceSuggestionInfo
+                {
+                    Person = person.Id, Voice = libraryPerson.Id, Name = libraryPerson.Name,
+                    Score = Math.Round(match.Score, 3), Run = runId, At = _now(),
+                });
+            }
         });
+    }
+
+    /// <summary>The speaker of a recording is this person of the library: their name, or their number.</summary>
+    private static void Show(SpeakerPersonInfo person, VoicePerson libraryPerson)
+    {
+        if (libraryPerson.IsNamed)
+            person.Name = libraryPerson.Name;
+        Link(person, libraryPerson.Id, libraryPerson.IsNamed ? null : libraryPerson.Number, auto: true);
+    }
+
+    private static void Link(SpeakerPersonInfo person, string? voiceId, int? number, bool? auto)
+    {
+        person.VoiceId = voiceId;
+        person.VoiceNumber = number;
+        person.VoiceAuto = auto;
+    }
+
+    private static void DropSuggestions(SpeakerDirectoryInfo directory, Predicate<VoiceSuggestionInfo> which)
+    {
+        directory.VoiceSuggestions?.RemoveAll(which);
+        if (directory.VoiceSuggestions is { Count: 0 })
+            directory.VoiceSuggestions = null;
     }
 
     /// <summary>
@@ -419,6 +586,7 @@ public sealed class VoiceService
         if (!directory.Map.TryGetValue(runId, out var map))
             return false;
         var inThisRun = map.Values.ToHashSet(StringComparer.Ordinal);
+        // Both names are empty for a number.
         var earlier = directory.People.FirstOrDefault(p =>
             p.Id != fresh.Id && !inThisRun.Contains(p.Id) && p.VoiceId == libraryPerson.Id
             && VoiceMath.NormalizeName(p.Name) == VoiceMath.NormalizeName(libraryPerson.Name));
@@ -433,7 +601,7 @@ public sealed class VoiceService
     }
 
     /// <summary>
-    /// The names the live screen gave to channels (named: a name; suggested: "maybe") go into the saved live run: after Stop the recording
+    /// The names the live screen gave to channels (named: a name or a number; suggested: "maybe") go into the saved live run: after Stop the recording
     /// keeps what the user saw. Same rules as <see cref="IdentifyRun"/>: nobody is renamed, names are unique inside the run.
     /// </summary>
     public void ApplyLiveNames(string recordingId, string runId, IReadOnlyList<LiveVoiceResult> results)
@@ -456,11 +624,9 @@ public sealed class VoiceService
                         continue;
                     if (result.State == VoiceMatchState.Named)
                     {
-                        person.Name = libraryPerson.Name;
-                        person.VoiceId = libraryPerson.Id;
-                        person.VoiceAuto = true;
+                        Show(person, libraryPerson);
                     }
-                    else
+                    else if (libraryPerson.IsNamed)
                     {
                         (directory.VoiceSuggestions ??= []).Add(new VoiceSuggestionInfo
                         {
@@ -475,172 +641,5 @@ public sealed class VoiceService
         {
             Console.WriteLine($"[VoiceType.Uno] Live voice names were not saved: {ex.Message}");
         }
-    }
-
-    /// <summary>
-    /// "Yes" to "maybe Anna?": the speaker takes the name (rule c checked) and, when the recording's audio is still there and holds at least
-    /// <see cref="MinEnrolSeconds"/> of the speaker, the vectors join Anna's: the library improves with use, bounded.
-    /// </summary>
-    /// <returns>True when the name was applied.</returns>
-    public bool ConfirmSuggestion(string recordingId, string personId, CancellationToken cancellationToken = default)
-    {
-        var manifest = _store.Get(recordingId)?.Manifest;
-        var suggestion = manifest?.Speakers?.VoiceSuggestions?.Find(s => s.Person == personId);
-        if (manifest is null || suggestion is null || Library.Find(suggestion.Voice) is not { } libraryPerson)
-            return false;
-        if (SpeakerNaming.FindConflict(manifest, personId, libraryPerson.Name, suggestion.Run) is not null)
-            return false;
-
-        _store.Update(recordingId, m =>
-        {
-            var person = m.Speakers?.People.Find(p => p.Id == personId);
-            if (person is null)
-                return;
-            person.Name = libraryPerson.Name;
-            person.VoiceId = libraryPerson.Id;
-            person.VoiceAuto = null; // confirmed by the user: theirs now
-            m.Speakers!.VoiceSuggestions?.RemoveAll(s => s.Person == personId);
-            if (m.Speakers.VoiceSuggestions is { Count: 0 })
-                m.Speakers.VoiceSuggestions = null;
-        });
-
-        // Learn from the confirmation (audio permitting). A failure here never undoes the name.
-        try
-        {
-            var prep = PrepareEnrol(recordingId, personId, cancellationToken);
-            if (prep is { Status: VoiceEnrolStatus.Ready, Probe: { } probe })
-            {
-                Library.AddVectors(libraryPerson.Id, [new VoiceVector
-                {
-                    Space = prep.Space, Data = VoiceMath.Encode(probe.Centroid), Seconds = probe.Seconds, AddedAt = _now(), Source = recordingId,
-                }]);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
-        {
-            Console.WriteLine($"[VoiceType.Uno] The confirmed voice was not added: {ex.Message}");
-        }
-        return true;
-    }
-
-    /// <summary>"No" to "maybe Anna?": the suggestion goes away.</summary>
-    public void RejectSuggestion(string recordingId, string personId)
-    {
-        try
-        {
-            _store.Update(recordingId, m =>
-            {
-                m.Speakers?.VoiceSuggestions?.RemoveAll(s => s.Person == personId);
-                if (m.Speakers is { VoiceSuggestions.Count: 0 })
-                    m.Speakers.VoiceSuggestions = null;
-            });
-        }
-        catch (KeyNotFoundException)
-        {
-            // the recording is gone
-        }
-    }
-
-    // ── Forget ────────────────────────────────────────────────────────────
-
-    /// <summary>"Forget voice": the person's vectors are deleted; recordings keep the name that was typed there but lose the link and suggestions.</summary>
-    public bool Forget(string libraryPersonId)
-    {
-        var forgotten = Library.Forget(libraryPersonId);
-        SweepRecordings(voiceId => voiceId == libraryPersonId);
-        return forgotten;
-    }
-
-    /// <summary>"Delete all voices": the library file is deleted; recordings lose every voice link and suggestion (names stay).</summary>
-    public int DeleteAll()
-    {
-        var count = Library.DeleteAll();
-        SweepRecordings(_ => true);
-        return count;
-    }
-
-    /// <summary>Removes links and suggestions (and the names recognition gave and the user never typed) of matching library people from every recording.</summary>
-    private void SweepRecordings(Func<string, bool> matches)
-    {
-        try
-        {
-            foreach (var entry in _store.LoadAll().Recordings)
-            {
-                var directory = entry.Manifest.Speakers;
-                if (directory is null)
-                    continue;
-                if (!directory.People.Any(p => p.VoiceId is { } v && matches(v)) && directory.VoiceSuggestions?.Any(s => matches(s.Voice)) != true)
-                    continue;
-                _store.Update(entry.Id, m =>
-                {
-                    foreach (var person in m.Speakers!.People.Where(p => p.VoiceId is { } v && matches(v)))
-                    {
-                        // A name the voice gave, and the user never confirmed, goes with the voice: "Speaker N" again.
-                        if (person.VoiceAuto == true)
-                            person.Name = null;
-                        person.VoiceId = null;
-                        person.VoiceAuto = null;
-                    }
-                    m.Speakers.VoiceSuggestions?.RemoveAll(s => matches(s.Voice));
-                    if (m.Speakers.VoiceSuggestions is { Count: 0 })
-                        m.Speakers.VoiceSuggestions = null;
-                });
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyNotFoundException)
-        {
-            Console.WriteLine($"[VoiceType.Uno] Voice links were not cleared everywhere: {ex.Message}");
-        }
-    }
-
-    // ── Re-enrolment after a model switch ─────────────────────────────────
-
-    /// <summary>
-    /// Makes the people whose vectors are of another model usable again: for each, every recording in History that has the audio and a
-    /// speaker linked to them (<see cref="SpeakerPersonInfo.VoiceId"/>) gets its vectors recomputed with the model now in use.
-    /// </summary>
-    public VoiceReenrolReport Reenrol(string? libraryPersonId = null, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
-    {
-        var model = _embedders.ActiveProfile;
-        if (model is null || !IsEnabled)
-            return new VoiceReenrolReport(0, 0, 0, 0);
-        var targets = Library.NeedingReenrol(model.Space).Where(p => libraryPersonId is null || p.Id == libraryPersonId).ToList();
-        var entries = _store.LoadAll().Recordings;
-        int recordings = 0, noAudio = 0, failed = 0, done = 0, people = 0;
-        foreach (var target in targets)
-        {
-            var gained = false;
-            foreach (var entry in entries)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                foreach (var person in entry.Manifest.Speakers?.People.Where(p => p.VoiceId == target.Id) ?? [])
-                {
-                    if (!entry.Manifest.HasAudio)
-                    {
-                        noAudio++;
-                        continue;
-                    }
-                    var prep = PrepareEnrol(entry.Id, person.Id, cancellationToken);
-                    if (prep is not { Status: VoiceEnrolStatus.Ready, Probe: { } probe })
-                    {
-                        if (prep.Status == VoiceEnrolStatus.NoAudio)
-                            noAudio++;
-                        else
-                            failed++;
-                        continue;
-                    }
-                    Library.AddVectors(target.Id, [new VoiceVector
-                    {
-                        Space = prep.Space, Data = VoiceMath.Encode(probe.Centroid), Seconds = probe.Seconds, AddedAt = _now(), Source = entry.Id,
-                    }]);
-                    recordings++;
-                    gained = true;
-                }
-            }
-            if (gained)
-                people++;
-            progress?.Report(++done / (double)Math.Max(1, targets.Count));
-        }
-        return new VoiceReenrolReport(people, recordings, noAudio, failed);
     }
 }

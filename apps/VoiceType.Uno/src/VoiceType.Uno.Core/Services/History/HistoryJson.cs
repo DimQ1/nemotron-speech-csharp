@@ -69,14 +69,23 @@ internal static class HistoryJson
         WriteTextAtomic(path, json);
     }
 
-    public static void WriteTextAtomic(string path, string content)
+    /// <summary>The same without the whole text in memory, for a file that may grow large.</summary>
+    public static void WriteLargeAtomic<T>(string path, T value, JsonTypeInfo<T> typeInfo) => WriteAtomic(path, temp =>
+    {
+        using var stream = File.Create(temp);
+        JsonSerializer.Serialize(stream, value, typeInfo);
+    });
+
+    public static void WriteTextAtomic(string path, string content) => WriteAtomic(path, temp => File.WriteAllText(temp, content, Utf8));
+
+    private static void WriteAtomic(string path, Action<string> write)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(dir);
         var temp = Path.Combine(dir, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            File.WriteAllText(temp, content, Utf8);
+            write(temp);
             File.Move(temp, path, overwrite: true);
         }
         finally

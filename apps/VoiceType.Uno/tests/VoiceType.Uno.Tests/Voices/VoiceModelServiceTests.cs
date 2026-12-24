@@ -12,18 +12,19 @@ namespace VoiceType.Uno.Tests.Voices;
 public class VoiceModelCatalogTests
 {
     [Fact]
-    public void Catalog_ShouldOfferCamPlusAsTheDefaultAndTheHybrid()
+    public void Catalog_ShouldOfferReDimNet2AsTheDefault()
     {
-        Assert.Equal(["campplus-zh-en-advanced", "campp-titanet-s-hybrid"], VoiceModelCatalog.All.Select(m => m.Id));
-        Assert.Same(VoiceModelCatalog.CamPlus, VoiceModelCatalog.Default);
-        Assert.True(VoiceModelCatalog.CamPlus.IsRecommended);
-        Assert.False(VoiceModelCatalog.Hybrid.IsRecommended);
+        Assert.Equal(["redimnet2-plus", "redimnet2-b3", "campplus-zh-en-advanced", "campp-titanet-s-hybrid"], VoiceModelCatalog.All.Select(m => m.Id));
+        Assert.Same(VoiceModelCatalog.ReDimNet2Plus, VoiceModelCatalog.Default);
+        Assert.Equal(["redimnet2-plus"], VoiceModelCatalog.All.Where(m => m.IsRecommended).Select(m => m.Id));
         Assert.Equal(SpeakerModelProfiles.Default.Id, VoiceModelCatalog.Default.Id);
     }
 
     [Fact]
     public void Catalog_ShouldNameTheRepos_AndKeepTheThirdPartyProductNameOutOfTheHybridRepo()
     {
+        Assert.Equal("DimQ1/redimnet2-plus-onnx", VoiceModelCatalog.ReDimNet2Plus.RepoId);
+        Assert.Equal("DimQ1/redimnet2-b3-onnx", VoiceModelCatalog.ReDimNet2B3.RepoId);
         Assert.Equal("DimQ1/campplus-zh-en-advanced-onnx", VoiceModelCatalog.CamPlus.RepoId);
         Assert.Equal("DimQ1/speaker-embedding-hybrid-onnx", VoiceModelCatalog.Hybrid.RepoId);
         Assert.DoesNotContain("titanet", VoiceModelRepos.Hybrid, StringComparison.OrdinalIgnoreCase);
@@ -32,6 +33,8 @@ public class VoiceModelCatalogTests
     [Fact]
     public void Catalog_ShouldUseTheFolderNamesTheLocatorFinds()
     {
+        Assert.Equal("redimnet2-plus-onnx", VoiceModelCatalog.ReDimNet2Plus.Folder);
+        Assert.Equal("redimnet2-b3-onnx", VoiceModelCatalog.ReDimNet2B3.Folder);
         Assert.Equal(SpeakerEmbeddingModelLocator.CamPlusFolderName, VoiceModelCatalog.CamPlus.Folder);
         Assert.Equal(SpeakerEmbeddingModelLocator.HybridFolderName, VoiceModelCatalog.Hybrid.Folder);
         Assert.Equal("campp-titanet-s-hybrid-onnx", VoiceModelCatalog.Hybrid.Folder);
@@ -40,6 +43,10 @@ public class VoiceModelCatalogTests
     [Fact]
     public void Catalog_ShouldCarryTheCheckedSizesAndHashes()
     {
+        Assert.Equal(23_863_814, VoiceModelCatalog.ReDimNet2Plus.SizeBytes);
+        Assert.Equal("5ec3ec809720e6203654f54aaf853078a4f01089031d2e03496812de00458092", VoiceModelCatalog.ReDimNet2Plus.Sha256);
+        Assert.Equal(10_454_812, VoiceModelCatalog.ReDimNet2B3.SizeBytes);
+        Assert.Equal("1b07e27163b29d35ac5b50e99d9b79d2b2700933cdbd0182b3dd1c22e6e13a07", VoiceModelCatalog.ReDimNet2B3.Sha256);
         Assert.Equal(28_281_165, VoiceModelCatalog.CamPlus.SizeBytes);
         Assert.Equal("53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b", VoiceModelCatalog.CamPlus.Sha256);
         Assert.Equal(57_585_403, VoiceModelCatalog.Hybrid.SizeBytes);
@@ -50,6 +57,9 @@ public class VoiceModelCatalogTests
     [Fact]
     public void Catalog_ShouldRequireTheLicenceFilesNextToTheModel()
     {
+        Assert.Equal(["NOTICE.md", "LICENSE", "speaker_model.json", "licenses/LICENSE-LAB260-Apache-2.0.txt", "licenses/LICENSE-Palabra.ai-MIT.txt"],
+            VoiceModelCatalog.ReDimNet2Plus.RequiredFiles);
+        Assert.Equal(["NOTICE.md", "LICENSE", "speaker_model.json"], VoiceModelCatalog.ReDimNet2B3.RequiredFiles);
         Assert.Contains("NOTICE.md", VoiceModelCatalog.CamPlus.RequiredFiles);
         Assert.Contains("LICENSE", VoiceModelCatalog.CamPlus.RequiredFiles);
         Assert.Contains("NOTICE.md", VoiceModelCatalog.Hybrid.RequiredFiles);
@@ -85,13 +95,14 @@ public class VoiceModelCatalogTests
 
     [Fact]
     public void DownloadKeys_ShouldBeUnique() =>
-        Assert.Equal(["voice-campplus-zh-en-advanced", "voice-campp-titanet-s-hybrid"], VoiceModelCatalog.All.Select(VoiceModelCatalog.DownloadKey));
+        Assert.Equal(["voice-redimnet2-plus", "voice-redimnet2-b3", "voice-campplus-zh-en-advanced", "voice-campp-titanet-s-hybrid"], VoiceModelCatalog.All.Select(VoiceModelCatalog.DownloadKey));
 
     [Fact]
-    public void Offer_OnlyTheDesktopGetsTheHybrid()
+    public void Offer_APhoneGetsTheLightModels_AndB3IsTheRecommendedOneThere()
     {
-        Assert.True(VoiceModelCatalog.CamPlus.PhoneSupported);
-        Assert.False(VoiceModelCatalog.Hybrid.PhoneSupported);
+        Assert.Equal(["redimnet2-b3", "campplus-zh-en-advanced"], VoiceModelCatalog.ForDevice(isPhone: true).Select(m => m.Id));
+        Assert.Equal([true, false], VoiceModelCatalog.ForDevice(isPhone: true).Select(m => m.IsRecommended));
+        Assert.Equal(VoiceModelCatalog.All, VoiceModelCatalog.ForDevice(isPhone: false));
     }
 }
 

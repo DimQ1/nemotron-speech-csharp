@@ -26,7 +26,7 @@ internal static class VoiceServices
 
 /// <summary>
 /// The voice library flows of History and Settings (spike section 8.2): "Remember this voice" with the duplicate questions, suggestions,
-/// the rename rule (no two speakers of one recording with the same name), and the voices sheet (Forget, Delete all, re-enrol).
+/// the rename rule (no two speakers of one recording with the same name), and the voices sheet (names, Forget, Delete all, duplicates, re-enrol).
 /// All text goes through <c>Loc</c> (keys <c>Voices.*</c>); the decisions are made by <see cref="VoiceService"/>.
 /// </summary>
 internal static class VoiceDialogs
@@ -113,20 +113,17 @@ internal static class VoiceDialogs
         return false;
     }
 
-    /// <summary>The voices sheet: the people of the library with Forget, "Delete all voices", re-enrolment and duplicate search.</summary>
+    /// <summary>The voices sheet: the people of the library with their names and numbers, search, Forget, "Delete all voices", re-enrolment and duplicate search.</summary>
     public static async Task ShowVoicesAsync(XamlRoot? root)
     {
         if (VoiceServices.Current is not { } service)
             return;
-        var list = new StackPanel { Spacing = 6 };
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = 0.75 };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var panel = new StackPanel { Spacing = 10, MinWidth = 380, Children = { status, actions, list } };
+        var panel = new VoicesPanel(service) { ListMaxHeight = Chat.ChatDialogs.ListMaxHeight(root, reserved: 360) };
         var dialog = new ContentDialog
         {
             XamlRoot = root,
             Title = Loc.T("Voices.Sheet.Title"),
-            Content = new ScrollViewer { Content = panel, MaxHeight = 480, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Content = panel,
             CloseButtonText = Loc.T("Voices.Sheet.Done"),
         };
 
@@ -140,108 +137,97 @@ internal static class VoiceDialogs
             dialog.Hide();
         }
 
-        void Rebuild()
+        panel.RenameRequested += person => RunOutside(() => RenameVoiceAsync(root, service, person));
+        panel.ForgetRequested += person => RunOutside(async () =>
         {
-            list.Children.Clear();
-            actions.Children.Clear();
-            var model = service.ActiveModel;
-            var info = service.Status;
-            status.Text = VoiceUi.StatusLine(info);
-            if (model is null)
-                return;
-
-            var people = service.Library.People.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-            if (people.Count == 0)
-                list.Children.Add(new TextBlock { Text = Loc.T("Voices.Sheet.Empty"), TextWrapping = TextWrapping.Wrap });
-            foreach (var person in people)
-                list.Children.Add(Row(person, model.Space));
-
-            if (info.NeedReenrol > 0)
-                actions.Children.Add(ActionButton(Loc.T("Voices.Sheet.Reenrol"), async () =>
-                {
-                    status.Text = Loc.T("Voices.Sheet.Working");
-                    var report = await Task.Run(() => service.Reenrol());
-                    Rebuild();
-                    status.Text = VoiceUi.ReenrolText(report) + " " + VoiceUi.StatusLine(service.Status);
-                }));
-            if (people.Count > 1)
-                actions.Children.Add(ActionButton(Loc.T("Voices.Sheet.FindDuplicates"), () => FindDuplicatesAsync(model)));
-            if (people.Count > 0)
-                actions.Children.Add(ActionButton(Loc.T("Voices.Sheet.DeleteAll"), () =>
-                {
-                    RunOutside(async () =>
-                    {
-                        if (await HistoryDialogs.AskAsync(root, Loc.T("Voices.DeleteAll.Title"), Loc.F("Voices.DeleteAll.Body", people.Count), Loc.T("Voices.Sheet.DeleteAll")))
-                            await Task.Run(() => service.DeleteAll());
-                    });
-                    return Task.CompletedTask;
-                }));
-        }
-
-        Task FindDuplicatesAsync(SpeechLib.Diarization.SpeakerModelProfile model)
+            if (await HistoryDialogs.AskAsync(root, Loc.F("Voices.Forget.Title", person.Title), Loc.T("Voices.Forget.Body"), Loc.T("Voices.Sheet.Forget")))
+                await ChangeAsync(() => service.Forget(person.Id));
+        });
+        panel.DeleteAllRequested += count => RunOutside(async () =>
         {
-            var pairs = VoiceDuplicates.FindPairs(service.Library, model);
-            if (pairs.Count == 0)
-            {
-                status.Text = Loc.T("Voices.Duplicates.None");
-                return Task.CompletedTask;
-            }
-            var (a, b, _) = pairs[0];
-            RunOutside(async () =>
-            {
-                var merge = await HistoryDialogs.AskAsync(root, Loc.F("Voices.Duplicates.Pair", a.Name, b.Name), Loc.F("Voices.Duplicates.Body", a.Name, b.Name),
-                    Loc.F("Voices.Duplicates.Merge", a.Name), Loc.T("Voices.Duplicates.Keep"));
-                if (merge)
-                    service.Library.Merge(a.Id, b.Id);
-                else
-                    service.Library.MarkNotSame(a.Id, b.Id);
-            });
-            return Task.CompletedTask;
-        }
-
-        UIElement Row(VoicePerson person, string space)
+            if (await HistoryDialogs.AskAsync(root, Loc.T("Voices.DeleteAll.Title"), Loc.F("Voices.DeleteAll.Body", count), Loc.T("Voices.Sheet.DeleteAll")))
+                await ChangeAsync(() => service.DeleteAll());
+        });
+        panel.DuplicateFound += (keep, drop) => RunOutside(async () =>
         {
-            var grid = new Grid { ColumnSpacing = 8, MinHeight = 52 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = person.Name, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock { Text = VoiceUi.PersonLine(person, space), FontSize = 12, Opacity = 0.75 });
-            grid.Children.Add(text);
-            var forget = new Button { Content = Loc.T("Voices.Sheet.Forget"), MinHeight = 44, VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(forget, Loc.F("Voices.Sheet.ForgetName", person.Name));
-            forget.Click += (_, _) => RunOutside(async () =>
-            {
-                if (await HistoryDialogs.AskAsync(root, Loc.F("Voices.Forget.Title", person.Name), Loc.T("Voices.Forget.Body"), Loc.T("Voices.Sheet.Forget")))
-                    await Task.Run(() => service.Forget(person.Id));
-            });
-            Grid.SetColumn(forget, 1);
-            grid.Children.Add(forget);
-            return new Border
-            {
-                Padding = new Thickness(8, 4, 8, 4),
-                CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1),
-                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-                Child = grid,
-            };
-        }
-
-        static Button ActionButton(string text, Func<Task> click)
-        {
-            var button = new Button { Content = text, MinHeight = 44 };
-            button.Click += async (_, _) => await click();
-            return button;
-        }
+            var (a, b) = (VoiceUi.DisplayName(keep), VoiceUi.DisplayName(drop));
+            var merge = await HistoryDialogs.AskAsync(root, Loc.F("Voices.Duplicates.Pair", a, b), Loc.F("Voices.Duplicates.Body", a, b),
+                Loc.F("Voices.Duplicates.Merge", a), Loc.T("Voices.Duplicates.Keep"));
+            if (merge)
+                await ChangeAsync(() => service.MergeVoices(keep.Id, drop.Id)); // the recordings of the second one show the first
+            else
+                await ChangeAsync(() => service.Library.MarkNotSame(keep.Id, drop.Id));
+        });
 
         while (true)
         {
             outside = null;
-            Rebuild();
+            _ = panel.ReloadAsync();
             await HistoryDialogs.ShowSafeAsync(dialog);
             if (outside is not { } action)
                 break;
             await action();
+        }
+    }
+
+    /// <summary>A change of the library, off the UI thread: it writes the whole library file, and the recordings of the voice.</summary>
+    private static async Task ChangeAsync(Action change)
+    {
+        try
+        {
+            await Task.Run(change);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Console.WriteLine($"[VoiceType.Uno] The voices were not changed: {ex.Message}");
+        }
+    }
+
+    /// <summary>"Give a name" to a number, or another name to a person: every recording of the voice shows it. A name that is somebody else's is asked for again.</summary>
+    private static async Task RenameVoiceAsync(XamlRoot? root, VoiceService service, VoiceListItem person)
+    {
+        var old = person.IsNamed ? person.Title : "";
+        var box = new TextBox { Text = old, MinHeight = 44, MaxLength = 60 };
+        AutomationProperties.SetName(box, person.RenameName);
+        var problem = new TextBlock
+        {
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"],
+        };
+        AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = person.RenameName,
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                MaxWidth = 440,
+                Children =
+                {
+                    box,
+                    problem,
+                    new TextBlock { Text = Loc.T("Voices.Rename.Body"), FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap },
+                },
+            },
+            PrimaryButtonText = Loc.T("Speakers.Rename.Save"),
+            CloseButtonText = Loc.T("Voices.Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+        };
+        box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = box.Text.Trim() is { Length: > 0 } typed && typed != old;
+        dialog.Opened += (_, _) => { box.Focus(FocusState.Programmatic); box.SelectAll(); };
+
+        while (await HistoryDialogs.ShowSafeAsync(dialog) == ContentDialogResult.Primary)
+        {
+            var name = box.Text.Trim();
+            var outcome = await Task.Run(() => service.RenameVoice(person.Id, name));
+            if (outcome is VoiceNameOutcome.Named or VoiceNameOutcome.Merged)
+                return;
+            problem.Text = outcome == VoiceNameOutcome.Taken ? Loc.F("Voices.Rename.Taken", name) : Loc.T("Voices.Rename.Failed");
+            problem.Visibility = Visibility.Visible;
         }
     }
 }

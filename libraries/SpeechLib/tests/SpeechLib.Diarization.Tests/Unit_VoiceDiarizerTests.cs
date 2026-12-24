@@ -90,6 +90,17 @@ public class Unit_VoiceDiarizerTests
     }
 
     [Fact]
+    public void Link_ShouldUseTheSamePersonLineOfTheModel()
+    {
+        // Two windows whose voices have a cosine of 0.45: one person for a model with low cosines, two for the others.
+        var a = Say(0, 0, 0, 10, 0) with { Voice = [10f, 0f] };
+        var b = Say(1, 0, 30, 10, 0) with { Voice = [4.5f, 8.93f] };
+
+        Assert.Equal(2, ReplyLinker.Link([a, b])!.People);
+        Assert.Equal(1, ReplyLinker.Link([a, b], samePerson: 0.4)!.People);
+    }
+
+    [Fact]
     public void Link_ShouldSayNothingWithoutVoices()
     {
         Assert.Null(ReplyLinker.Link([]));
@@ -190,7 +201,7 @@ public class Unit_VoiceDiarizerTests
     {
         using var model = new DiarizationModel(
             new DiarizationModelDescriptor("fake", DiarizationPrecision.Int8, "s", "f", "c", 0, [DiarizationPrecision.Int8]), TestConfig.Default, new CrowdEngine(), "Cpu");
-        return new VoiceDiarizer(model, embed ?? Embed).Diarize(
+        return new VoiceDiarizer(model, new ReplyVoice(embed ?? Embed)).Diarize(
             () => audio.Chunk(80000).Select(b => new ReadOnlyMemory<float>(b)), audio.Length / 16000.0, progress);
     }
 
@@ -282,7 +293,7 @@ public class Unit_VoiceDiarizerTests
         var audio = Talk([0, 1, 0, 1], 6);
         float[]? Cancelling(float[] speech) { cts.Cancel(); return Embed(speech); }
 
-        Assert.ThrowsAny<OperationCanceledException>(() => new VoiceDiarizer(model, Cancelling).Diarize(
+        Assert.ThrowsAny<OperationCanceledException>(() => new VoiceDiarizer(model, new ReplyVoice(Cancelling)).Diarize(
             () => audio.Chunk(80000).Select(b => new ReadOnlyMemory<float>(b)), audio.Length / 16000.0, null, cts.Token));
     }
 

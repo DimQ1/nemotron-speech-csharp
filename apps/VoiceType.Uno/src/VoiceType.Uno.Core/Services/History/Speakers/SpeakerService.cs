@@ -16,17 +16,22 @@ public sealed class SpeakerService : ISpeakerService
     private readonly IDiarizerFactory _factory;
     private readonly Func<HistorySettings> _settings;
     private readonly Action? _poke;
+    private readonly Func<VoiceType.Uno.Voices.VoiceService?>? _voices;
     private readonly HashSet<string> _labelling = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
 
     /// <param name="poke">Wakes the job runner after a job was queued (JobRunner.Poke); optional.</param>
-    public SpeakerService(RecordingStore store, JobQueue queue, IDiarizerFactory factory, Func<HistorySettings> settings, Action? poke = null)
+    /// <param name="voices">The voice library: a name typed for "Voice 12" goes to every recording of that voice; optional.</param>
+    public SpeakerService(
+        RecordingStore store, JobQueue queue, IDiarizerFactory factory, Func<HistorySettings> settings, Action? poke = null,
+        Func<VoiceType.Uno.Voices.VoiceService?>? voices = null)
     {
         _store = store;
         _queue = queue;
         _factory = factory;
         _settings = settings;
         _poke = poke;
+        _voices = voices;
         _store.Changed += OnStoreChanged;
     }
 
@@ -142,14 +147,31 @@ public sealed class SpeakerService : ISpeakerService
         return job.Id;
     }
 
-    public void RenamePerson(string recordingId, string personId, string name) =>
+    public void RenamePerson(string recordingId, string personId, string name)
+    {
         Edit(() => _store.RenamePerson(recordingId, personId, name));
+        TellVoices(v => v.OnSpeakerNamed(recordingId, personId));
+    }
+
+    /// <summary>The last change passed on to the voice library: it reads and writes other recordings too, so it runs in the background.</summary>
+    public Task VoiceWork { get; private set; } = Task.CompletedTask;
+
+    private void TellVoices(Action<VoiceType.Uno.Voices.VoiceService> action)
+    {
+        if (_voices?.Invoke() is not { IsEnabled: true } voices)
+            return;
+        lock (_gate)
+            VoiceWork = VoiceWork.ContinueWith(_ => action(voices), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+    }
 
     public void SetPersonColor(string recordingId, string personId, int color) =>
         Edit(() => _store.SetPersonColor(recordingId, personId, color));
 
-    public void MergePeople(string recordingId, string intoPersonId, string fromPersonId) =>
+    public void MergePeople(string recordingId, string intoPersonId, string fromPersonId)
+    {
         Edit(() => _store.MergePeople(recordingId, intoPersonId, fromPersonId));
+        TellVoices(v => v.OnSpeakersMerged(recordingId, intoPersonId, fromPersonId));
+    }
 
     public void SplitPerson(string recordingId, string personId) =>
         Edit(() => _store.SplitPerson(recordingId, personId));
@@ -275,7 +297,7 @@ public static class SpeakerLabels
         if (manifest is null || layer is null)
             return "";
         var directory = manifest.Speakers;
-        var names = directory is null ? "" : string.Join('|', directory.People.Select(p => p.Id + "=" + p.Name));
+        var names = directory is null ? "" : string.Join('|', directory.People.Select(p => p.Id + "=" + (p.Name ?? "#" + p.VoiceNumber)));
         var map = directory is not null && directory.Map.TryGetValue(layer.Run, out var m)
             ? string.Join(',', m.Select(kv => kv.Key + ">" + kv.Value))
             : "";
@@ -283,9 +305,10 @@ public static class SpeakerLabels
         return $"{layer.Id}:{names}:{map}:{directory?.Overrides.Count ?? 0}:{Loc.Current.Code}";
     }
 
-    /// <summary>Names the user gave (default "Speaker N" names are not searchable text).</summary>
+    /// <summary>Names the user gave and the numbers of remembered voices ("Voice 12"); default "Speaker N" names are not searchable text.</summary>
     public static IReadOnlyList<string> GivenNames(RecordingManifest manifest) =>
-        manifest.Speakers?.People.Where(p => !string.IsNullOrWhiteSpace(p.Name)).Select(p => p.Name!).ToList() ?? [];
+        manifest.Speakers?.People.Where(p => !string.IsNullOrWhiteSpace(p.Name) || p.VoiceNumber > 0)
+            .Select(p => SpeakerDirectory.DisplayName(p)).ToList() ?? [];
 }
 
 /// <summary>When a recording was saved: queue speaker detection or a whole Reprocess chain (design §11.5).</summary>

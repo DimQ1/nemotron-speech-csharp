@@ -111,7 +111,13 @@ public sealed class VoiceLibrarySettings
     /// <summary>Show recognised names on the live screen (needs live speaker labels). On once the library is enabled.</summary>
     public bool LiveNames { get; set; } = true;
 
-    /// <summary>Speaker-embedding model: a <c>SpeakerModelProfile.Id</c>; null = CAM++ (the default), else the first installed one.</summary>
+    /// <summary>
+    /// The unfamiliar people of a recording are remembered too, under a number ("Voice 12") that stays the same in later recordings until the user gives a
+    /// name. Only while <see cref="Enabled"/>.
+    /// </summary>
+    public bool RememberUnknown { get; set; } = true;
+
+    /// <summary>Speaker-embedding model: a <c>SpeakerModelProfile.Id</c>; null = the default of the app (<c>SpeakerModelProfiles.All</c>, the first installed one).</summary>
     public string? ModelId { get; set; }
 
     public VoiceLibrarySettings Clone() => (VoiceLibrarySettings)MemberwiseClone();

@@ -110,7 +110,7 @@ A name given to such a channel is then wrong for everybody else in it.
 1. The model follows the whole recording, as before. It stops as soon as all 8 channels have 5 s of speech.
 2. If it gets to the end, the recording is read once more in pieces of 30 s and every reply gets a voice vector from the frames in which nobody else talks (0.3 s are enough). The replies are put together by voice. When at least
    5 % of the speech, and at least 10 s of it, belongs to somebody else than the main person of its channel, the channels are not people.
-3. In both cases the recording is diarized again in windows of 30 s that know nothing of each other; nobody has more than 8 speakers in 30 s. The channels of the windows are joined by the cosine of their voices (0.5; two channels of one
+3. In both cases the recording is diarized again in windows of 30 s that know nothing of each other; nobody has more than 8 speakers in 30 s. The channels of the windows are joined by the cosine of their voices (0.5 here, today a line per model, see `redimnet2-voices.md` section 5; two channels of one
    window are never one person), then every reply goes to the person its **own** voice is closest to. The channel only counts for 0.1 next to the voice, so it decides short replies and close calls.
 4. Otherwise the channels stay, and a reply moves to another person only when its voice (1 s or more) is closer to that person by 0.15.
 

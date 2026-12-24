@@ -93,6 +93,7 @@
   "Speakers.Job.CountingTalkTime": "正在统计发言时长…",
   "Speakers.Job.SummarySkipped": "已跳过摘要：未安装 Gemma 模型",
   "Speakers.Directory.DefaultName": "说话人 {0}",
+  "Speakers.Directory.VoiceName": "声音 {0}",
   "Speakers.Directory.Unknown": "说话人",
   "Speakers.Model.NotInstalled": "未安装模型",
   "Speakers.Model.Status": "{0} · {1} MB",

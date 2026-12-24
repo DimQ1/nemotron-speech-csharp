@@ -26,6 +26,12 @@ public sealed class SettingsStore
         _current = service.Load();
     }
 
+    /// <summary>
+    /// Raised after every change, on any thread, when <see cref="Current"/> already has it. It does not say what changed: a subscriber
+    /// compares what it depends on. A handler that throws does not break the change.
+    /// </summary>
+    public event Action? Changed;
+
     /// <summary>The live settings instance. Mutate it only through this type.</summary>
     public AppSettings Current => _current;
 
@@ -45,12 +51,13 @@ public sealed class SettingsStore
         {
             mutate(_current);
             await WriteAsync().ConfigureAwait(false);
-            return _current;
         }
         finally
         {
             _writeGate.Release();
         }
+        RaiseChanged();
+        return _current;
     }
 
     /// <summary>Persists the current settings under the write gate.</summary>
@@ -66,11 +73,24 @@ public sealed class SettingsStore
         {
             _current = settings;
             await WriteAsync().ConfigureAwait(false);
-            return _current;
         }
         finally
         {
             _writeGate.Release();
+        }
+        RaiseChanged();
+        return _current;
+    }
+
+    private void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[VoiceType.Uno] A settings change was not handled: {ex.Message}");
         }
     }
 

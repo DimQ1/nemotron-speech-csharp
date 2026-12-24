@@ -56,6 +56,12 @@ public static class SpeakerEmbeddingModelLocator
     /// <summary>Folder name of the CAM++ + TitaNet-small hybrid (one ONNX file with both front ends inside).</summary>
     public const string HybridFolderName = "campp-titanet-s-hybrid-onnx";
 
+    /// <summary>Folder name of the ReDimNet2+ export (one ONNX file, the front end inside).</summary>
+    public const string ReDimNet2PlusFolderName = "redimnet2-plus-onnx";
+
+    /// <summary>Folder name of the ReDimNet2 b3 export (one ONNX file, the front end inside).</summary>
+    public const string ReDimNet2B3FolderName = "redimnet2-b3-onnx";
+
     /// <summary>The ONNX file of a folder.</summary>
     public const string ModelFile = "model.onnx";
 
@@ -85,7 +91,7 @@ public static class SpeakerEmbeddingModelLocator
         return null;
     }
 
-    /// <summary>Every known model that is installed under <paramref name="modelRoots"/>, in the order of <see cref="SpeakerModelProfiles.All"/> (CAM++ first).</summary>
+    /// <summary>Every known model that is installed under <paramref name="modelRoots"/>, in the order of <see cref="SpeakerModelProfiles.All"/> (the default first).</summary>
     public static IReadOnlyList<SpeakerEmbeddingModelDescriptor> FindAll(IEnumerable<string> modelRoots)
     {
         ArgumentNullException.ThrowIfNull(modelRoots);

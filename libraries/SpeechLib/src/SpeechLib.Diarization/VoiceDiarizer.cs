@@ -22,6 +22,11 @@ public sealed record ReplyVoiceStats(bool Windowed, int Replies, int Judged, int
 public sealed record VoiceDiarizationResult(
     IReadOnlyList<SpeakerTurn> Turns, SpeakerActivityTimeline Timeline, double DurationSeconds, double ElapsedSeconds, ReplyVoiceStats Voices);
 
+/// <summary>The voice model as <see cref="VoiceDiarizer"/> needs it.</summary>
+/// <param name="Embed">Unit voice vector of 16 kHz mono speech, or null when it cannot say (see <see cref="SpeakerEmbedder"/>).</param>
+/// <param name="SamePerson">Two groups of replies are one person from this cosine on: every model has its own scale (<see cref="SpeakerThresholdRule.SamePerson"/>).</param>
+public sealed record ReplyVoice(Func<float[], float[]?> Embed, double SamePerson = ReplyLinker.SamePerson);
+
 /// <summary>
 /// Diarizes a whole recording and decides the speaker of every reply by its own voice instead of trusting the channel it came in.
 /// The diarization model knows 8 speakers: with more people, and from a far microphone with fewer already, it puts several of them into one
@@ -53,16 +58,16 @@ public sealed class VoiceDiarizer
     private const int EdgeFrames = 10;   // a turn begins and ends with soft frames that belong to it
 
     private readonly DiarizationModel _model;
-    private readonly Func<float[], float[]?> _embed;
+    private readonly ReplyVoice _voice;
     private readonly OfflineDiarizerOptions _options;
 
     /// <param name="model">The diarization model; not disposed.</param>
-    /// <param name="embed">Unit voice vector of 16 kHz mono speech, or null when it cannot say (see <see cref="SpeakerEmbedder"/>).</param>
+    /// <param name="voice">The voice model.</param>
     /// <param name="options">As for <see cref="OfflineDiarizer"/>; the probabilities are always kept.</param>
-    public VoiceDiarizer(DiarizationModel model, Func<float[], float[]?> embed, OfflineDiarizerOptions? options = null)
+    public VoiceDiarizer(DiarizationModel model, ReplyVoice voice, OfflineDiarizerOptions? options = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
-        _embed = embed ?? throw new ArgumentNullException(nameof(embed));
+        _voice = voice ?? throw new ArgumentNullException(nameof(voice));
         _options = options ?? new OfflineDiarizerOptions();
     }
 
@@ -113,7 +118,7 @@ public sealed class VoiceDiarizer
         if (whole is not null)
         {
             var known = Replies((first, _) => whole.CopyRange(first, first + WindowFrames), s => Report(0.4, 0.6, s));
-            mixed = ReplyLinker.Mixed(known);
+            mixed = ReplyLinker.Mixed(known, _voice.SamePerson);
             if (!mixed.TooMuch)
             {
                 var channel = ReplyLinker.Check(known);
@@ -130,7 +135,7 @@ public sealed class VoiceDiarizer
             windows.Append(rows);
             return rows;
         }, s => Report(start, 1, s));
-        if (ReplyLinker.Link(replies) is { } linked)
+        if (ReplyLinker.Link(replies, _voice.SamePerson) is { } linked)
             return Result(Spread(windows, replies, linked), windowed: true, replies,
                 Enumerable.Range(0, replies.Count).Count(i => linked.PersonOfReply[i] != linked.PersonOfChannel[(replies[i].Window, replies[i].Channel)]));
 
@@ -228,7 +233,7 @@ public sealed class VoiceDiarizer
         for (int i = 0; i < pieces; i++)
         {
             int from = (int)((long)speech.Length * i / pieces), to = (int)((long)speech.Length * (i + 1) / pieces);
-            if (_embed(speech[from..to]) is not { } v) continue;
+            if (_voice.Embed(speech[from..to]) is not { } v) continue;
             float weight = (to - from) / (float)DiarizationConfig.SampleRate;
             sum ??= new float[v.Length];
             for (int k = 0; k < v.Length; k++) sum[k] += weight * v[k];

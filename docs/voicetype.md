@@ -51,8 +51,9 @@ names and chats. Text can be edited, recognized again with another model, played
 Markdown. Audio is deleted after 30 days by default (7 days to never) or when it takes more than 2 GB; the text stays until you delete it.
 
 **Speakers.** After a recording VoiceType finds who spoke when (tested with up to 16 people). Speakers can be renamed. Two options are off by
-default: live speaker labels while recording (desktop) and the voice library, which recognizes people you have named in later
-recordings. The library stores numeric voice prints on the device, never audio, and does not export them.
+default: live speaker labels while recording (desktop) and the voice library. The library recognizes people in later recordings: those you
+have named by their name, the others by a permanent number ("Voice 12") until you name them once, which renames them in every recording. The
+number of remembered voices is not limited. The library stores numeric voice prints on the device, never audio, and does not export them.
 
 **Translation and answers.** With the optional Gemma 4 model VoiceType translates live into 16 languages, translates finished
 recordings next to the original, writes summaries and titles, and answers questions across recordings with links to the exact moment.

@@ -6,14 +6,17 @@ using Xunit;
 
 namespace VoiceType.Uno.Tests.Voices;
 
-/// <summary>The voice library service over a real recording store, with a fake model and fake audio (a "voice" is an integer).</summary>
+/// <summary>
+/// The voice library service over a real recording store, with a fake model and fake audio (a "voice" is an integer). Only people with names here; the numbers
+/// of unfamiliar people are in <see cref="VoiceNumbersTests"/>.
+/// </summary>
 public sealed class VoiceServiceTests : IDisposable
 {
     private readonly SpeakerFixtures _f = new();
     private readonly SpeakerModelProfile _profile = VoiceFakes.Profile();
     private readonly FakeVoiceEmbedderFactory _embedders;
     private readonly VoiceLibrary _library = new();
-    private readonly VoiceLibrarySettings _settings = new() { Enabled = true };
+    private readonly VoiceLibrarySettings _settings = new() { Enabled = true, RememberUnknown = false };
     private readonly VoiceService _service;
     private Func<string, Func<double, int>?> _voices = _ => null;
 

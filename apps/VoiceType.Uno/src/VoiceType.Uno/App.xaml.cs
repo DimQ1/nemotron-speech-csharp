@@ -355,13 +355,13 @@ public partial class App : Application
                         sp.GetRequiredService<ModelDownloadManager>(),
                         sp.GetRequiredService<SettingsStore>(),
                         OperatingSystem.IsAndroid()));
-                    // Voice models (CAM++, the hybrid): download, check, install, delete over the same queue.
+                    // Voice models: download, check, install, delete over the same queue.
                     services.AddSingleton<VoiceType.Uno.Voices.IVoiceModelService>(sp => VoiceType.Uno.Voices.VoiceModelService.ForSettings(
                         sp.GetRequiredService<ModelDownloadManager>(),
                         sp.GetRequiredService<SettingsStore>(),
                         sp.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(),
                         OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()));
-                    // The small speaker models (diarizer INT8, CAM++, on a desktop the hybrid) arrive on their own in the background:
+                    // The small speaker models (diarizer INT8 and the voice model in use) arrive on their own in the background:
                     // no question, quiet retries, and a model the user deleted by hand stays deleted.
                     services.AddSingleton(sp => SpeakerModelAutoDownloader.ForServices(
                         sp.GetRequiredService<IDiarizationModelService>(),
@@ -426,6 +426,9 @@ public partial class App : Application
         };
         Host.Services.GetRequiredService<JobRunner>().Start();
         Host.Services.GetRequiredService<SpeakerModelAutoDownloader>().Start();
+        Host.Services.GetRequiredService<VoiceType.Uno.Voices.VoiceUpkeep>().Start();
+        // Reads the voice library, which may be a large file, before a page asks for it on the UI thread.
+        _ = Task.Run(() => Host.Services.GetService<VoiceType.Uno.Voices.VoiceService>());
         if (UpdateService.IsSupported)
             _ = mainViewModel.CheckForUpdatesOnStartAsync(Host.Services.GetRequiredService<UpdateService>());
 #if VOICE_TYPE_MCP
