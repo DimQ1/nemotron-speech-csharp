@@ -204,7 +204,7 @@ jobs:
 
       - name: Build the app; models and synthetic voices
         run: |
-          dotnet build apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj -c Debug -p:Optimize=true \
+          dotnet build apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj -c Debug \
             -f net11.0-desktop -p:RuntimeIdentifier=linux-x64 -o build/app > build.log 2>&1 & build=$!
           python3 -m venv work/python
           work/python/bin/pip install --quiet huggingface_hub piper-tts numpy scipy
