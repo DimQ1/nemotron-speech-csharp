@@ -1,0 +1,33 @@
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/Settings/StorageFolderUi.cs
+  s_28b2fc62be9d0d::t_059feabc4b06ec 49-51
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/UpdateDialog.cs
+  s_28b2fc62be9d0d::t_005d05aad81c0c 107-109
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/MeetingHost.cs
+  s_28b2fc62be9d0d::t_f8bd073a925c52 208-217
+docs/design/voicetype-uno-meetings/README.md
+  s_28b2fc62be9d0d::t_3c5405c3851af6 3-6,18
+docs/store/imports/make-listing-v2.3.0.py
+  s_28b2fc62be9d0d::t_5c0fd34491bf83 1-118
+docs/store/imports/v2.3.0/texts.json
+  s_28b2fc62be9d0d::t_26faede6cadd81 1-146
+docs/store/uno-store-release.md
+  s_28b2fc62be9d0d::t_0567fe6edb51da 52,147-148,155-156
+libraries/SpeechLib/src/SpeechLib/Translation/LiveTranslationSession.cs
+  s_28b2fc62be9d0d::t_c46c7d5080f746 211-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21c82d37f11cb450764c3cdefa84f4c9b771344e",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
