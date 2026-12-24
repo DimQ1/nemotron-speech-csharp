@@ -13,33 +13,37 @@
 </head>
 <body>
 <h1>VoiceType Privacy Policy</h1>
-<p class="updated">Last updated: 2026-07-26</p>
+<p class="updated">Last updated: 2026-12-24</p>
 
 <h2>Summary</h2>
-<p><strong>VoiceType does NOT collect, transmit, or sell your personal data.</strong> All processing happens locally on your device. VoiceType is an offline-first application — after initial model download, no internet connection is required.</p>
+<p><strong>VoiceType works on your device. It has no account and no server of its own, and it does not collect, upload or sell your data.</strong> Recordings, transcripts, translations and voice prints stay on your device until you delete them. The internet is used to download models and to look for updates.</p>
 
-<h2>Data Collection & Processing</h2>
-<h3>Audio Recordings</h3>
-<p>Audio is captured from your microphone for the sole purpose of speech-to-text transcription. All audio processing is performed <strong>locally on your device</strong> using the Nemotron ASR engine (ONNX Runtime). Audio is never uploaded to any server or cloud service. Audio is discarded immediately after transcription.</p>
+<h2>What VoiceType stores on your device</h2>
+<h3>Recordings and transcripts</h3>
+<p>While you record, VoiceType turns speech into text on your device. The source is the one you choose: the microphone, the sound your computer plays (desktop only), or both. Other people in a call can be part of a recording; whether you may record them depends on the law where you live.</p>
+<p>With History switched on, VoiceType keeps the audio, the transcript with its time stamps, speaker labels, translations, summaries and chats about your recordings. By default the audio is deleted after 30 days, or earlier when all audio together takes more than 2 GB; the text stays until you delete it. You can change these limits, delete a recording at any time, or switch History off. Audio files you import are read and stored in the same way; the original file is not changed.</p>
+<h3>Text typed into other programs</h3>
+<p>When you use dictation, the recognized text is typed into the window you are working in. What that program does with the text is up to that program.</p>
+<h3>Speakers and voice prints</h3>
+<p>VoiceType can tell the speakers of a recording apart. The voice library, which recognizes people in later recordings, is <strong>off by default</strong>. When you switch it on and name a person, VoiceType stores numbers that describe the voice (a voice print), not audio. Voice prints are biometric data: they stay on your device, are not part of any export, and are deleted with <em>Forget</em> for one person or with <em>Delete all voices</em>. Ask people before you add their voice.</p>
+<h3>Settings, models and logs</h3>
+<p>Settings, downloaded models and small technical log files are stored in the same folder. The logs help to find faults and are not sent anywhere.</p>
+<h3>Where the data is</h3>
+<p>Windows: <code>%LOCALAPPDATA%\VoiceType</code> (the Microsoft Store version keeps it inside its package folder). Linux: <code>~/.local/share/VoiceType</code>. macOS: <code>~/Library/Application Support/VoiceType</code>. Android and iOS: the private storage of the app. <em>Settings &gt; Storage</em> shows the folders.</p>
 
-<h3>Recognized Text</h3>
-<p>Transcribed text is injected directly into the application you are actively using (via Windows text input APIs). Text is <strong>not stored, logged, or transmitted</strong> by VoiceType.</p>
+<h2>When VoiceType uses the internet</h2>
+<ul>
+<li><strong>Model downloads from Hugging Face (huggingface.co).</strong> Speech models, and small speaker models in the background. The request contains the name of the file and the name of the app, nothing about you. As with any download, the server sees your IP address. See the <a href="https://huggingface.co/privacy">Hugging Face privacy policy</a>.</li>
+<li><strong>Updates from GitHub (github.com).</strong> VoiceType asks for the latest version number and downloads the update when you agree. You can switch the check off in the settings. The Microsoft Store version is updated by the Store. See the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</li>
+<li><strong>A translation server, only if you set one.</strong> Translation normally runs on your device. If you choose an external server in the translation settings, the text to translate is sent to the address you entered.</li>
+</ul>
+<p>There is no advertising, no analytics and no telemetry.</p>
 
-<h3>Model Downloads</h3>
-<p>On first launch, VoiceType downloads speech recognition model files from HuggingFace (huggingface.co). These are anonymous HTTP requests containing <strong>no personal data</strong>. After download, all model inference runs entirely offline on your device.</p>
+<h2>AI assistants (MCP server)</h2>
+<p>The desktop version contains a server for AI assistants. It is <strong>off by default</strong>, accepts connections from your own computer only, and needs a secret token. When you connect an assistant, it can read the transcripts it asks for, start and stop a recording, and rename or delete recordings. If that assistant works in the cloud, the text it reads leaves your computer under the terms of its provider.</p>
 
-<h3>Telemetry (Development Mode Only)</h3>
-<p>In development builds only, anonymous performance logs may be exported to a local OpenTelemetry endpoint. This telemetry is <strong>never enabled in production Store builds</strong>. No telemetry data leaves your local network.</p>
-
-<h2>Third-Party Services</h2>
-<p><strong>HuggingFace (huggingface.co):</strong> Used exclusively for downloading ASR model files. No personal data is shared. See <a href="https://huggingface.co/privacy">HuggingFace Privacy Policy</a>.</p>
-<p><strong>ONNX Runtime:</strong> Runs entirely on-device. No data is sent to Microsoft or any third party.</p>
-
-<h2>Data Storage</h2>
-<p>Application settings are stored locally in <code>%LOCALAPPDATA%\VoiceType\</code>. No data is stored outside your device.</p>
-
-<h2>Your Rights (GDPR / CCPA)</h2>
-<p>Since VoiceType does not collect any personal data, there is no personal data to access, delete, correct, or port.</p>
+<h2>Your rights (GDPR / CCPA)</h2>
+<p>The publisher of VoiceType does not receive your data and therefore cannot access, correct or delete it. You control it on your device: delete recordings, voice prints and chats in the app, or remove the data folder. Uninstalling the Microsoft Store version removes its data.</p>
 
 <h2>Contact</h2>
 <p>Email: dimQ1@ya.ru<br>GitHub: <a href="https://github.com/DimQ1/nemotron-speech-csharp">DimQ1/nemotron-speech-csharp</a></p>
