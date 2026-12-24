@@ -1,0 +1,47 @@
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Meetings/HelperActivity.cs
+  s_28b2fc62be9d0d::t_3560110f9eeb91 1-27
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Meetings/MeetingShell.cs
+  s_28b2fc62be9d0d::t_06ce79b90b6b78 143-164
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Meetings/ProcStat.cs
+  s_28b2fc62be9d0d::t_8bf27e48d05ac8 1-18
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Meetings/SocketInstance.cs
+  s_28b2fc62be9d0d::t_cc4d949d4aa4ae 1-61
+apps/VoiceType.Uno/src/VoiceType.Uno/App.xaml.cs
+  s_28b2fc62be9d0d::t_860d81b974cd80 192-193,324-325,327-329
+apps/VoiceType.Uno/src/VoiceType.Uno/Packaging/macOS/voicetype-audio.swift
+  s_28b2fc62be9d0d::t_c48fa2fd299e98 304-375,400-407,409
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/DebugMeetingSource.cs
+  s_28b2fc62be9d0d::t_b7965a7ba1ce91 8-9
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/LinuxAudioActivitySource.cs
+  s_28b2fc62be9d0d::t_7f9eff747d43d6 1-147
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/LinuxProcesses.cs
+  s_28b2fc62be9d0d::t_afde9732ca79bc 1-25
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/LinuxTray.cs
+  s_28b2fc62be9d0d::t_043cf9cb00cb96 1-307
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/LinuxWindows.cs
+  s_28b2fc62be9d0d::t_0498ac64eeb6f9 1-84
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/MacAudioActivitySource.cs
+  s_28b2fc62be9d0d::t_467f0c576c1e5e 1-55
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Meetings/MeetingHost.cs
+  s_28b2fc62be9d0d::t_14f9f2c2d43182 39,56-64,67-70,93-97,138-148,171-172,186-191
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Platform/TrayIndicator.cs
+  s_28b2fc62be9d0d::t_d14cff609afd13 4
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Meetings/MeetingSystemTests.cs
+  s_28b2fc62be9d0d::t_7b067cfc8d81cf 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5597fe51641b60bd00215d64568b67aff2d506e3",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
