@@ -1,0 +1,81 @@
+name: Store screenshots
+
+# Takes the Microsoft Store pictures of VoiceType on a runner's own screen (tools/store-screenshots/README.md).
+# While the workflow is not on the default branch it starts by a push to feat/store-shots; the commit message selects the job.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/store-shots]
+    paths:
+      - '.github/workflows/store-screenshots.yml'
+      - 'tools/store-screenshots/**'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: contains(github.event.head_commit.message, '[probe]')
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        run: ./tools/store-screenshots/ci/probe.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: build/probe
+          retention-days: 3
+
+  pictures:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots')
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      MODELS: ${{ github.workspace }}/work/models
+      VOICES: ${{ github.workspace }}/work/voices
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup build (.NET 11 SDK, NuGet cache, LiteRtLmSharp feed)
+        uses: ./.github/actions/setup-build
+
+      - name: Build VoiceType.Uno, the Windows head (Debug hooks, optimised)
+        run: >
+          dotnet build apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj
+          -c Debug -f net11.0-windows10.0.26100 -p:RuntimeIdentifier=win-x64
+          -p:Optimize=true -p:WindowsAppSDKSelfContained=true -o build/app
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/models
+            work/voices
+          key: store-shots-models-${{ hashFiles('tools/store-screenshots/ci/fetch_models.py') }}
+
+      - name: Models and synthetic voices
+        shell: pwsh
+        run: |
+          pip install --quiet huggingface_hub piper-tts numpy scipy
+          python tools/store-screenshots/ci/fetch_models.py $env:MODELS $env:VOICES
+          python tools/store-screenshots/ci/make_audio.py $env:VOICES work/audio
+
+      - name: Take the pictures
+        shell: pwsh
+        env:
+          LANGS: en
+        run: >
+          ./tools/store-screenshots/ci/shoot.ps1 -Exe "$PWD/build/app/VoiceType.Uno.exe" -Models $env:MODELS
+          -Audio "$PWD/work/audio" -Work "$PWD/work/run" -Out "$PWD/build/shots" -Langs $env:LANGS
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-screenshots
+          path: |
+            build/shots
+            work/run/logs
+          retention-days: 3

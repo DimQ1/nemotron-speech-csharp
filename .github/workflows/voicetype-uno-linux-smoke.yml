@@ -7,11 +7,18 @@ run-name: VoiceType.Uno Linux · ${{ github.ref_name }} · #${{ github.run_numbe
 # (what a stray or missing onnxruntime would look like). The native libraries installed here are the ones of the
 # .deb Depends line (libx11-6, libxtst6, libvulkan1, ...). The smoke artifact (the whole publish folder) is kept 3 days.
 
-# Started by hand it also takes pictures of one page on the virtual screen (job ui-snapshots, artifact voicetype-uno-snapshots).
+# Started by hand it does something else instead ("run"): pictures of one page on the virtual screen (job ui-snapshots, artifact
+# voicetype-uno-snapshots), or the automatic meeting recording from end to end (job meeting: synthetic calls through virtual
+# sound devices, real models; tools/meeting-e2e/run.py, artifact voicetype-uno-meeting).
 
 on:
   workflow_dispatch:
     inputs:
+      run:
+        description: What to run
+        type: choice
+        options: [pictures, meeting]
+        default: pictures
       page:
         description: Page to take pictures of (VOICETYPE_START_PAGE, for example settings:meetings)
         default: settings:meetings
@@ -45,7 +52,7 @@ on:
       - 'global.json'
 
 concurrency:
-  group: uno-linux-smoke-${{ github.ref }}
+  group: uno-linux-smoke-${{ github.ref }}-${{ inputs.run }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -54,6 +61,7 @@ permissions:
 jobs:
   linux-smoke:
     name: Linux build + startup smoke
+    if: inputs.run != 'meeting'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -133,7 +141,7 @@ jobs:
   # A Debug build, because only that one reads VOICETYPE_START_PAGE and VOICETYPE_DATA_ROOT.
   ui-snapshots:
     name: Pictures of a page
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.run == 'pictures'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -166,4 +174,54 @@ jobs:
         with:
           name: voicetype-uno-snapshots
           path: build/snapshots
+          retention-days: 3
+
+  meeting:
+    name: Automatic meeting recording, end to end
+    if: inputs.run == 'meeting'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup build (.NET 11 SDK, NuGet cache, LiteRtLmSharp feed)
+        uses: ./.github/actions/setup-build
+
+      - name: Install sound server, virtual screen and D-Bus
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2t64 libfontconfig1 libpulse0 libx11-6 libxtst6 libvulkan1 \
+            xvfb pulseaudio pulseaudio-utils xdotool imagemagick dbus python3-dbus python3-gi
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/models
+            work/voices
+          key: meeting-e2e-${{ hashFiles('tools/store-screenshots/ci/fetch_models.py') }}
+
+      - name: Build the app; models and synthetic voices
+        run: |
+          dotnet build apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj -c Debug \
+            -f net11.0-desktop -p:RuntimeIdentifier=linux-x64 -o build/app > build.log 2>&1 & build=$!
+          python3 -m venv work/python
+          work/python/bin/pip install --quiet huggingface_hub piper-tts numpy scipy
+          work/python/bin/python tools/store-screenshots/ci/fetch_models.py work/models work/voices --no-llm
+          work/python/bin/python tools/meeting-e2e/make_call.py work/voices work/calls
+          wait $build || { tail -n 60 build.log; exit 1; }
+
+      - name: Two calls and a false start
+        timeout-minutes: 20
+        run: dbus-run-session -- /usr/bin/python3 tools/meeting-e2e/run.py build/app work/models work/calls build/meeting
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voicetype-uno-meeting
+          path: |
+            build/meeting
+            !build/meeting/bin
+            !build/meeting/data/**/*.opus
           retention-days: 3
