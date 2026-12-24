@@ -33,8 +33,9 @@ public sealed record ReplyVoice(Func<float[], float[]?> Embed, double SamePerson
 /// channel, and there is no way to tell from its output. So:
 /// <list type="number">
 /// <item>The model follows the recording from start to end, as <see cref="OfflineDiarizer"/> does.</item>
-/// <item>As long as it does not need all 8 channels and the voices in a channel are one person's (<see cref="ReplyLinker.Mixed"/>), its
-/// channels are the people, and the voice of every reply is compared with all of them: a reply that clearly belongs to somebody else goes there.</item>
+/// <item>As long as it does not need all 8 channels and nearly every channel is one person's (<see cref="ReplyLinker.Mixed"/>), its channels are the
+/// people. The voices still have the last word (<see cref="ReplyLinker.Check"/>): two voices in one channel are two people, one voice in two channels is
+/// one, and a reply that clearly belongs to somebody else goes there.</item>
 /// <item>Otherwise the recording is diarized again in windows of 30 s that know nothing of each other (nobody has more than 8 speakers in
 /// 30 s), and the replies of all windows are put together by voice (<see cref="ReplyLinker"/>): any number of people.</item>
 /// </list>
@@ -56,6 +57,10 @@ public sealed class VoiceDiarizer
     private const int WindowFrames = (int)(WindowSeconds * 100);
     private const int VoicePieceSamples = 3 * DiarizationConfig.SampleRate;   // the length the voice models are measured with
     private const int EdgeFrames = 10;   // a turn begins and ends with soft frames that belong to it
+
+    /// <summary>Somebody talks where the channels add up to this much, though none of them reaches the threshold: the model cannot tell who it is.</summary>
+    private const float SomebodyTalks = 0.8f;
+    private const int MinUndecidedFrames = 30;
 
     private readonly DiarizationModel _model;
     private readonly ReplyVoice _voice;
@@ -121,7 +126,7 @@ public sealed class VoiceDiarizer
             mixed = ReplyLinker.Mixed(known, _voice.SamePerson);
             if (!mixed.TooMuch)
             {
-                var channel = ReplyLinker.Check(known);
+                var channel = ReplyLinker.Check(known, _voice.SamePerson);
                 int moved = Enumerable.Range(0, channel.Length).Count(i => channel[i] != known[i].Channel);
                 return Result(moved == 0 ? whole : Move(whole, known, channel), windowed: false, known, moved);
             }
@@ -132,6 +137,7 @@ public sealed class VoiceDiarizer
         var replies = Replies((_, piece) =>
         {
             var rows = Alone(piece, ct);
+            Decide(rows, _options.PostProcessing.Threshold);
             windows.Append(rows);
             return rows;
         }, s => Report(start, 1, s));
@@ -156,12 +162,55 @@ public sealed class VoiceDiarizer
             samples += block.Length;
             progress(samples);
         }
-        return Full(stream.Flush(ct)) ? null : stream.Timeline;
+        return Full(stream.Flush(ct)) ? null : Decided(stream.Timeline);
 
         bool Full(DiarizationUpdate update)
         {
             foreach (var t in update.NewTurns) seconds[t.Speaker] += t.Duration;
             return stopWhenFull && seconds.All(s => s >= UsedChannelSeconds);
+        }
+    }
+
+    /// <summary>
+    /// The probabilities without undecided speech. Between voices it finds alike the model sometimes gives everybody a share, 0.46 + 0.27 + 0.25, for a
+    /// whole reply: no channel reaches the threshold and the reply would be lost. It becomes a reply of the strongest channel, and its voice says whose it is.
+    /// </summary>
+    private SpeakerActivityTimeline Decided(SpeakerActivityTimeline whole)
+    {
+        var result = new SpeakerActivityTimeline(whole.Channels);
+        for (long at = 0; at < whole.FrameCount; at += WindowFrames)
+        {
+            var rows = whole.CopyRange(at, at + WindowFrames);
+            Decide(rows, _options.PostProcessing.Threshold);
+            result.Append(rows);
+        }
+        return result;
+    }
+
+    internal static void Decide(float[] rows, float threshold)
+    {
+        int frames = rows.Length / Model;
+        for (int f = 0; f < frames; f++)
+        {
+            int from = f;
+            var share = new double[Model];
+            for (; f < frames && Undecided(f); f++)
+                for (int k = 0; k < Model; k++) share[k] += rows[f * Model + k];
+            if (f - from < MinUndecidedFrames) continue;
+            int strongest = Array.IndexOf(share, share.Max());
+            for (int i = from; i < f; i++)
+                rows[i * Model + strongest] = Math.Min(0.99f, rows.AsSpan(i * Model, Model).ToArray().Sum());
+        }
+
+        bool Undecided(int f)
+        {
+            float sum = 0;
+            foreach (float p in rows.AsSpan(f * Model, Model))
+            {
+                if (p >= threshold) return false;
+                sum += p;
+            }
+            return sum >= SomebodyTalks;
         }
     }
 
@@ -242,26 +291,28 @@ public sealed class VoiceDiarizer
         return (sum, seconds);
     }
 
-    /// <summary>The whole-recording probabilities with the moved replies in the channel of their person.</summary>
+    /// <summary>The whole-recording probabilities with the moved replies in the channel of their person; there can be more of these than the model has.</summary>
     private static SpeakerActivityTimeline Move(SpeakerActivityTimeline whole, List<Reply> replies, int[] channel)
     {
-        var result = new SpeakerActivityTimeline(whole.Channels);
+        int old = whole.Channels, now = Math.Max(old, channel.Max() + 1);
+        var result = new SpeakerActivityTimeline(now);
         for (long at = 0; at < whole.FrameCount; at += WindowFrames)
         {
-            long end = Math.Min(at + WindowFrames, whole.FrameCount);
-            var source = whole.CopyRange(at, end);
-            var rows = (float[])source.Clone();
-            for (int i = 0; i < replies.Count; i++)
-            {
-                int from = replies[i].Channel, to = channel[i];
-                if (from == to) continue;
-                for (long f = Math.Max(at, replies[i].Start - EdgeFrames); f < Math.Min(end, replies[i].End + EdgeFrames); f++)
+            var source = whole.CopyRange(at, at + WindowFrames);
+            int frames = source.Length / old;
+            var rows = new float[frames * now];
+            for (int f = 0; f < frames; f++) source.AsSpan(f * old, old).CopyTo(rows.AsSpan(f * now));
+            for (int pass = 0; pass < 2; pass++)   // first everything leaves, then it arrives: two replies can change places
+                for (int i = 0; i < replies.Count; i++)
                 {
-                    int o = (int)(f - at) * whole.Channels;
-                    rows[o + to] = Math.Max(rows[o + to], source[o + from]);
-                    rows[o + from] = 0;
+                    int from = replies[i].Channel, to = channel[i];
+                    if (from == to) continue;
+                    for (long f = Math.Max(0, replies[i].Start - at - EdgeFrames); f < Math.Min(frames, replies[i].End - at + EdgeFrames); f++)
+                    {
+                        if (pass == 0) rows[f * now + from] = 0;
+                        else rows[f * now + to] = Math.Max(rows[f * now + to], source[f * old + from]);
+                    }
                 }
-            }
             result.Append(rows);
         }
         return result;

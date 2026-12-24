@@ -113,24 +113,87 @@ public class Unit_VoiceDiarizerTests
     {
         var unclear = new float[Size];
         unclear[0] = 1;
-        unclear[1] = 1.1f;
+        unclear[1] = 0.8f;
         var replies = new[]
         {
             Say(0, 0, 0, 10, 0), Say(0, 1, 12, 10, 1),
             Say(0, 0, 24, 2, 1),                                     // the voice of the other one: moves
-            Say(0, 0, 28, 0.6, 1),                                   // too short to overrule the model
             Say(0, 0, 32, 2, 0) with { Voice = unclear },            // between the two: stays
         };
 
-        Assert.Equal<IEnumerable<int>>([0, 1, 1, 0, 0], ReplyLinker.Check(replies));
+        Assert.Equal<IEnumerable<int>>([0, 1, 1, 0], ReplyLinker.Check(replies));
+        // Half a second overrules the model only in a channel that is known to have both of them.
+        Assert.Equal<IEnumerable<int>>([0, 1, 1, 0, 1], ReplyLinker.Check([.. replies, Say(0, 0, 38, 0.6, 1)]));
+        Assert.Equal<IEnumerable<int>>([0, 1, 0], ReplyLinker.Check([replies[0], replies[1], Say(0, 0, 38, 0.6, 1)]));
     }
 
     [Fact]
-    public void Check_ShouldNotMoveAnythingToAChannelThatHardlySpoke()
+    public void Check_ShouldMoveAReplyToSomebodyWhoHasSpokenLittleElsewhere()
     {
+        // Person 1 says two seconds in a channel of their own and two in the channel of person 0.
         var replies = new[] { Say(0, 0, 0, 10, 0), Say(0, 1, 12, 2, 1), Say(0, 0, 24, 2, 1) };
 
+        Assert.Equal<IEnumerable<int>>([0, 1, 1], ReplyLinker.Check(replies));
+    }
+
+    [Fact]
+    public void Check_ShouldTellTheVoicesInOneChannelApart()
+    {
+        // Three people, and the model saw one: the first two sentences of each and an "aha" of person 2.
+        var replies = new[]
+        {
+            Say(0, 0, 0, 7, 0), Say(0, 0, 9, 6, 1), Say(0, 0, 17, 7, 2),
+            Say(1, 0, 31, 7, 0), Say(1, 0, 40, 8, 1), Say(1, 0, 50, 0.5, 2), Say(1, 0, 52, 7, 2), Say(1, 0, 59.5, 0.2, null),
+        };
+
+        var channel = ReplyLinker.Check(replies);
+
+        Assert.Equal<IEnumerable<int>>([channel[0], channel[1], channel[2], channel[0], channel[1], channel[2], channel[2], channel[2]], channel);
+        Assert.Equal([0, 1, 2], channel.Distinct().Order());
+    }
+
+    [Fact]
+    public void Check_ShouldGiveOneVoiceInTwoChannelsToOnePerson()
+    {
+        // Person 0 comes back after a pause and the model takes them for somebody new.
+        var replies = new[] { Say(0, 0, 0, 8, 0), Say(0, 1, 10, 8, 1), Say(3, 2, 90, 5, 0), Say(3, 1, 97, 5, 1) };
+
+        Assert.Equal<IEnumerable<int>>([0, 1, 0, 1], ReplyLinker.Check(replies));
+    }
+
+    [Fact]
+    public void Check_ShouldPutBothBackWhenTwoPeopleChangedChannels()
+    {
+        // After two minutes the channels of the two are the other way round for one reply each.
+        var replies = new[]
+        {
+            Say(0, 0, 0, 9, 0), Say(0, 1, 10, 9, 1), Say(1, 0, 30, 9, 0), Say(1, 1, 40, 9, 1),
+            Say(4, 0, 120, 4, 1), Say(4, 1, 126, 4, 0),
+        };
+
+        Assert.Equal<IEnumerable<int>>([0, 1, 0, 1, 1, 0], ReplyLinker.Check(replies));
+    }
+
+    [Fact]
+    public void Check_ShouldNotInventSomebodyFromOneShortReply()
+    {
+        // Two seconds in a voice nobody has: a cough, a laugh, a bad line.
+        var replies = new[] { Say(0, 0, 0, 10, 0), Say(0, 1, 12, 10, 1), Say(0, 0, 24, 2, 5) };
+
         Assert.Equal<IEnumerable<int>>([0, 1, 0], ReplyLinker.Check(replies));
+
+        // Four seconds are somebody in a talk of a minute, not in one of fifteen.
+        Reply[] Talk(int pieces) => [.. Enumerable.Range(0, pieces).SelectMany(w => new[] { Say(w, 0, w * 30, 14, 0), Say(w, 1, w * 30 + 15, 14, 1) }), Say(pieces, 0, pieces * 30, 4, 5)];
+        Assert.Equal(3, ReplyLinker.Check(Talk(2)).Distinct().Count());
+        Assert.Equal(2, ReplyLinker.Check(Talk(30)).Distinct().Count());
+    }
+
+    [Fact]
+    public void Check_ShouldGoOnCountingWhenTheModelHasNoFreeChannel()
+    {
+        var replies = Enumerable.Range(0, 8).Select(k => Say(0, k, k * 3.5, 3.4, k)).Append(Say(1, 0, 30, 3.1, 9)).ToArray();
+
+        Assert.Equal<IEnumerable<int>>([0, 1, 2, 3, 4, 5, 6, 7, 8], ReplyLinker.Check(replies));
     }
 
     [Fact]
@@ -258,6 +321,39 @@ public class Unit_VoiceDiarizerTests
         Assert.False(result.Voices.Windowed);
         Assert.Equal(1, result.Voices.Moved);
         Assert.Equal(1, result.Turns.Single(t => t.Start is > 15.5 and < 16.5).Speaker);
+    }
+
+    [Fact]
+    public void Diarize_ShouldTellTwoPeopleInOneChannelApartInAShortTalk()
+    {
+        // Persons 0 and 8 share channel 0. Too short a talk to call the channels useless, but the voices are clearly two.
+        int[] talk = [0, 8, 1, 0, 8, 1];
+        var result = Run(Talk(talk, 5));
+
+        Assert.False(result.Voices.Windowed);
+        Assert.Equal(2, result.Voices.Moved);
+        Assert.Equal([0, 2, 1, 0, 2, 1], result.Turns.Where(t => t.Duration > 3).Select(t => t.Speaker));
+    }
+
+    [Fact]
+    public void Decide_ShouldMakeAReplyOfSpeechTheModelCannotAttribute()
+    {
+        const int N = DiarizationConfig.NumSpeakers;
+        var rows = new float[300 * N];
+        void Fill(int from, int to, params float[] p) { for (int f = from; f < to; f++) p.CopyTo(rows, f * N); }
+        Fill(0, 100, 0.46f, 0.27f, 0.25f);      // one second of somebody: 0.98 together, nobody over the threshold
+        Fill(100, 200, 0.2f, 0.1f);             // probably nobody
+        Fill(200, 220, 0.1f, 0.45f, 0.4f);      // too short to matter
+        Fill(220, 300, 0.1f, 0.9f, 0.3f);       // clear
+
+        VoiceDiarizer.Decide(rows, 0.5f);
+
+        Assert.Equal(0.98f, rows[50 * N], 3);
+        Assert.Equal(0.27f, rows[50 * N + 1], 3);
+        Assert.Equal(0.2f, rows[150 * N], 3);
+        Assert.Equal(0.45f, rows[210 * N + 1], 3);
+        Assert.Equal(0.9f, rows[250 * N + 1], 3);
+        Assert.Equal(0.1f, rows[250 * N], 3);
     }
 
     [Fact]
