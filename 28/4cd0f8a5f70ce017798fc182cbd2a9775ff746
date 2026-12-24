@@ -1,0 +1,117 @@
+AGENTS.md
+  s_28b2fc62be9d0d::t_04da69974dcd60 174
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Models.json
+  s_28b2fc62be9d0d::t_006d73f87455b4 227
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Models.json
+  s_28b2fc62be9d0d::t_c030d6de1c870e 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Models.json
+  s_28b2fc62be9d0d::t_6d96e7b9c9a205 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Models.json
+  s_28b2fc62be9d0d::t_ed488a29eea67b 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Models.json
+  s_28b2fc62be9d0d::t_692250ee1d4089 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Models.json
+  s_28b2fc62be9d0d::t_96f9d3bfd58a5d 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Models.json
+  s_28b2fc62be9d0d::t_fa5f7f402d2e3c 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Models.json
+  s_28b2fc62be9d0d::t_a068c373eed0d8 192
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Models.json
+  s_28b2fc62be9d0d::t_933bde85d5e497 192
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Models.json
+  s_28b2fc62be9d0d::t_9d811e6be85a6a 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Models.json
+  s_28b2fc62be9d0d::t_a877c9aa894cad 213
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Models.json
+  s_28b2fc62be9d0d::t_117b3eaf59e703 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Models.json
+  s_28b2fc62be9d0d::t_504d509e25f14e 213
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Models.json
+  s_28b2fc62be9d0d::t_ae40e0d1fffc86 199
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Models.json
+  s_28b2fc62be9d0d::t_811a89dceb16ed 213
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Models.json
+  s_28b2fc62be9d0d::t_3f8d32b94796f9 192
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/DiarizeJobWorker.cs
+  s_28b2fc62be9d0d::t_c6752440f0bbe7 11,32,39-40,46-52,140,213,215-216,218,221,229-236,241-251,253-258,264-266,272,286,289-290,297,348,355,358,376,383,418,420-422,452
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/ISpeakerService.cs
+  s_28b2fc62be9d0d::t_7b1d27b94dff8b 7-12
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakerData.cs
+  s_28b2fc62be9d0d::t_25d3d4c4682268 71-90,106-108
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakerDirectory.cs
+  s_28b2fc62be9d0d::t_2ba6106484dbaa 6,93,104-107,110,115,125,132-134
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakerLayerBuilder.cs
+  s_28b2fc62be9d0d::t_54aa054f5ba254 12,16,20-21,26-27,32,42-43,47-49,55-56,73,75,77-79,82,87,89,106-110
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakerViews.cs
+  s_28b2fc62be9d0d::t_26448cc3d0fa6c 66-69
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakersUi.cs
+  s_28b2fc62be9d0d::t_01b81012597bba 173,175
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpFileTranscriber.cs
+  s_28b2fc62be9d0d::t_cfae1a23a01cc6 7,37,41-42,48,159-160
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceProbeBuilder.cs
+  s_28b2fc62be9d0d::t_7f15a90ba71d37 13-18,36-37
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Voices/VoiceSpeech.cs
+  s_28b2fc62be9d0d::t_06c7e9cb936bc9 43
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/JobsServiceCollectionExtensions.cs
+  s_28b2fc62be9d0d::t_016fc7b2edb9c8 55
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/SpeakerJobExecutors.cs
+  s_28b2fc62be9d0d::t_8be88efadb2292 10-12,18
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Mcp/McpComposition.cs
+  s_28b2fc62be9d0d::t_6829988e034a91 41-42
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/E2E_DiarizationModelDownloadTests.cs
+  s_28b2fc62be9d0d::t_04e3bf77350826 63
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/DiarizeJobWorkerTests.cs
+  s_28b2fc62be9d0d::t_f698b8b0f31495 5-6,59-60,258-319,377-378,393-394,396,398,414,418
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/E2E_SpeakerDiarizationTests.cs
+  s_28b2fc62be9d0d::t_bc5b73d448360f 8,132-136,231-232
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/Live/LiveTurnSplitTests.cs
+  s_28b2fc62be9d0d::t_63e8787f25c95d 142-143
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/SpeakerDataTests.cs
+  s_28b2fc62be9d0d::t_827780fcbdcc8d 134,138
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/SpeakersUiTests.cs
+  s_28b2fc62be9d0d::t_f2c01e8984dcbe 258
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Mcp/McpRecordingAndFileTests.cs
+  s_28b2fc62be9d0d::t_d6271ca2477b15 234-235,237
+docs/design/voicetype-uno-history/README.md
+  s_28b2fc62be9d0d::t_828558b9c64673 982,984-986,994,996
+docs/research/asr/diarization-quality.md
+  s_28b2fc62be9d0d::t_96d050e059b802 1-161
+docs/research/asr/live-diarization-phase1b.md
+  s_28b2fc62be9d0d::t_c4adad9bf417e5 19-21
+docs/voicetype.md
+  s_28b2fc62be9d0d::t_95fdfcf57f1b9f 53
+libraries/SpeechLib/src/SpeechLib.Diarization/Embedding/SpeakerEmbedder.cs
+  s_28b2fc62be9d0d::t_bf50aa23e626c5 336-337,339,341
+libraries/SpeechLib/src/SpeechLib.Diarization/ReplyLinker.cs
+  s_28b2fc62be9d0d::t_5ff1f37a030d57 1-313
+libraries/SpeechLib/src/SpeechLib.Diarization/SpeakerActivityTimeline.cs
+  s_28b2fc62be9d0d::t_428aa0132e66df 4-7,11,13-14,25-35,51-52,54,59,62-63,70,72-74,100-101,107,111-113,122-123,128,140,144
+libraries/SpeechLib/src/SpeechLib.Diarization/SpeakerAssigner.cs
+  s_28b2fc62be9d0d::t_1303d7fe75e6fd 6-8,11,30,44,47-53,57-63,65-68,92-96,104-108,110-113,115-124,126-127,130-134,139-161,164-165,168,170-180,182-196,198-216,232-233,241,271-272,277,280-281,292,298
+libraries/SpeechLib/src/SpeechLib.Diarization/TurnBuilder.cs
+  s_28b2fc62be9d0d::t_e2946ee161c2c7 6-7,23-27,32,53,58-61,64,67-71,80,83,85,87-88,114,121,139,141
+libraries/SpeechLib/src/SpeechLib.Diarization/VoiceDiarizer.cs
+  s_28b2fc62be9d0d::t_1b2d5653bf80d2 1-308
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_SpeakerAssignerTests.cs
+  s_28b2fc62be9d0d::t_6b67a0819170ec 21-28,44-45,47-54,56-57,62-106,142,172,174-179
+libraries/SpeechLib/tests/SpeechLib.Diarization.Tests/Unit_VoiceDiarizerTests.cs
+  s_28b2fc62be9d0d::t_4314afbabd9b7d 1-302
+tools/DiarizationEval/Program.cs
+  s_28b2fc62be9d0d::t_055c50f99fc9d6 8-9,31-32,49-68,82,102-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "284cd0f8a5f70ce017798fc182cbd2a9775ff746",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
