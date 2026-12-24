@@ -12,7 +12,7 @@
 | Квантизация (INT8/INT4) | ✅ `.int8.onnx` (готовые) + `.int4.onnx` (MatMulNBits, верифицированы) |
 | Загрузка на HuggingFace | ✅ `DimQ1/parakeet-tdt-0.6b-v3-onnx` (FP32 + INT8 + INT4) |
 | Интеграция в приложения | ✅ `SpeechLib.ParakeetTdt` (C# + OnnxRuntime) — собран, логика верифицирована |
-| Потоковое распознавание | ✅ buffer-based (окна left/chunk/right) в C#; cache-aware неприменим (модель «regular» attention) |
+| Потоковое распознавание | ✅ окна left/chunk/right в C#; левый контекст из кэша активаций (`cached_encoder.py`, раздел ниже); cache-aware экспорт NeMo неприменим (модель «regular» attention) |
 
 ## Блокеры (важно прочитать до запуска)
 
@@ -111,6 +111,35 @@ parakeet-tdt-0.6b-v3-onnx/
 - `nemo128.onnx` — log-mel препроцессор (waveform → [1,128,T])
 - `vocab.txt` — 8193 строки, blank=`<blk>`=8192
 - `config.json` — `nemo-conformer-tdt`, features 128, subsampling 8
+
+## Потоковый граф с кэшем левого контекста (`cached_encoder.py`)
+
+Обычный граф на каждом шаге заново кодирует всё окно: 5 с левого контекста, новые кадры и правый контекст. `cached_encoder.py` пересобирает
+граф энкодера готовой папки INT4 (Parakeet TDT или гибрид из `tools/converters/Alloy`) так, что левый контекст берётся из кэша: ключи и значения
+внимания и вход depthwise-свёртки каждого слоя для уже подтверждённых кадров. Считаются только новые кадры, поэтому контекст в 20 с стоит
+почти столько же, сколько 5 с. Обучения нет, веса по умолчанию те же.
+
+```powershell
+python cached_encoder.py <папка INT4> <новая папка> [--codes weights.safetensors] [--language lda.npz] [--context 250] [--table 320]
+```
+
+| Что меняется | Зачем |
+|---|---|
+| необязательные входы `cache_*`, `top_cache_*`, `ru_cache_*`, выходы `new_*`, `top_new_*`, `ru_new_*` | кэш активаций; без этих входов граф кодирует окно целиком, как раньше |
+| позиционная проекция внимания: готовая таблица на `--table` кадров, дальше вычисление | точное преобразование, минус около 8 % умножений |
+| нормализация признаков внутри графа, у `nemo128.onnx` третий выход `log_mel` | признаки считаются только для новых кадров |
+| pointwise-свёртки в 4 бита, `accuracy_level` 4 у `decoder_joint` | меньше памяти и времени |
+| `cached_left_frames` в `config.json` | сколько кадров по 80 мс держит распознаватель |
+
+- `--codes`: коды INT4, подобранные калибровкой, вместо простого округления. Готовит `calibrate_int4.py` (PyTorch, CUDA, около 20 минут, градиентного
+  обучения нет): `python calibrate_int4.py weights.safetensors --weights <safetensors или ckpt из .nemo> --audio <папка с wav разных языков> [--block 32]`.
+  У Parakeet блок 32, у гибрида 64, как в исходной папке.
+- `--language` (только гибрид): классификатор, который забирает украинскую и болгарскую речь у русской ветви. Прежний определитель языка остаётся,
+  новый может только отменить русскую ветвь. Готовит `fit_language_veto.py` (замкнутая форма):
+  `python fit_language_veto.py <папка гибрида> <папка с подпапками bg, de, en, …, uk> lda.npz`. Клипы для подгонки не должны входить в оценку.
+- Распознаватель: `ParakeetEncoderCache`, `LogMelStream` и `ParakeetTdtRecognizer.Step` в `SpeechLib.Providers`. Папки без `cached_left_frames` и
+  без входов `cache_*` работают как раньше; новая папка работает и в старом распознавателе (первые два выхода каждого графа прежние), но без кэша.
+- Измерения и отвергнутые варианты: `docs/research/asr/parakeet-hybrid-quality-speed.md`.
 
 ## Референсы
 
