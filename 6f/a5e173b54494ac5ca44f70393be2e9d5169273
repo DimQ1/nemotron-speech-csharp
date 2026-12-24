@@ -1,0 +1,23 @@
+.github/workflows/store-screenshots.yml
+  s_28b2fc62be9d0d::t_580cfebe26eace 75-87
+tools/store-screenshots/ci/app.ps1
+  s_28b2fc62be9d0d::t_cf7a9dab019c88 153-158
+tools/store-screenshots/ci/shoot.ps1
+  s_28b2fc62be9d0d::t_625eeb47b6c5cf 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6fa5e173b54494ac5ca44f70393be2e9d5169273",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
