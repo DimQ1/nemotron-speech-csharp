@@ -183,17 +183,6 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Feeds the current full transcript. Only text after the anchor is translated;
-    /// see <see cref="StartFrom"/> to skip what is already on screen.
-    /// </summary>
-    /// <remarks>
-    /// A sentence is finalized only when (a) a word follows it and (b) it came out
-    /// identically in the previous feed. Streaming recognizers end their revisable
-    /// preview with a period ("…the first time.") and rewrite it a moment later;
-    /// finalizing on the first period made every revision a new sentence and the
-    /// translation repeated itself. The tail stays a revisable draft until it settles.
-    /// </remarks>
-    /// <summary>
     /// The transcript is fed much faster than it was spoken (a recording catching up): no drafts of the unfinished tail are
     /// made, finished sentences are translated in order as always.
     /// </summary>
@@ -219,6 +208,17 @@ public sealed class LiveTranslationSession : IAsyncDisposable
 
     private volatile bool _draftsPaused;
 
+    /// <summary>
+    /// Feeds the current full transcript. Only text after the anchor is translated;
+    /// see <see cref="StartFrom"/> to skip what is already on screen.
+    /// </summary>
+    /// <remarks>
+    /// A sentence is finalized only when (a) a word follows it and (b) it came out
+    /// identically in the previous feed. Streaming recognizers end their revisable
+    /// preview with a period ("…the first time.") and rewrite it a moment later;
+    /// finalizing on the first period made every revision a new sentence and the
+    /// translation repeated itself. The tail stays a revisable draft until it settles.
+    /// </remarks>
     public void Feed(string fullText) => FeedCore(fullText ?? "", "", [], int.MaxValue, []);
 
     /// <summary>

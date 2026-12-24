@@ -49,6 +49,7 @@ App Certification Kit не установлен. «Новое в этой вер
 | `VoiceType.Uno.Core/Services/PackageIdentity.cs`, `AppPaths.DefaultDataRoot` | В пакете корень данных — настоящая папка `Packages\<family>\LocalCache\Local\VoiceType` (как у WinUI), поэтому пути в «Настройках» открываются в Проводнике |
 | `apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Settings/WinUiDataImportTests.cs` | 14 тестов переноса |
 | `docs/store/imports/v2.0.0/` + `make-listing-v2.0.0.py` | Папка для импорта (CSV и `screenshots/`, больше ничего) и генератор CSV с текстами на 16 языках |
+| `docs/store/imports/make-listing-v2.3.0.py`, `v2.3.0/texts.json`, `v2.3.0/screenshots/` | Листинг 2.3: новые тексты и снимки поверх текстов и снимков 2.0. Скрипт берёт свежий экспорт и собирает папку для импорта в `work/store-upload/v2.3.0` (в git не попадает) |
 | `tools/store-screenshots/` | Как сделаны скриншоты (раздел 6) |
 
 ## 2. Сборка
@@ -143,13 +144,16 @@ cd apps\VoiceType.Uno\src\VoiceType.Uno
    > global hotkeys (RegisterHotKey) that start and stop dictation while another app has the focus; typing the recognized
    > text into the focused third-party app (SendInput); capturing the microphone and the system audio (WASAPI loopback) for
    > meeting transcription; and folder pickers for the model, recording and app-data folders the user chooses.
+   > An optional feature, off by default (Settings > Meetings), reads which processes use the microphone (Core Audio sessions) to
+   > offer a recording when a call starts; it can keep the app in the notification area and start it with Windows (StartupTask).
    > All speech recognition, speaker detection and translation run on the device (ONNX Runtime, LiteRT-LM).
    > The internet is used only to download models from Hugging Face.
 6. **Notes for certification:**
    > On first start the app asks for the interface language and the languages to dictate in, then downloads the speech model for
    > them (0.5 to 0.7 GB, from huggingface.co). After that it works offline. To test: press Ctrl+Shift+V (or the microphone button), speak, and the text is typed into the focused
    > window when "Inject text" is on. Optional AI features (translation, Ask Gemma) need the Gemma 4 E2B model (2.6 GB,
-   > Models > Gemma). This version updates the earlier VoiceType: settings and downloaded models are carried over at the
+   > Models > Gemma). Meeting detection is off by default: switch on Settings > Meetings > "Offer to record when a meeting starts", then
+   > start a call in a meeting app; VoiceType offers to record it, nothing is saved unless "Record" is chosen. This version updates the earlier VoiceType: settings and downloaded models are carried over at the
    > first start.
 7. Для крупной смены приложения стоит включить **gradual rollout** (например, 10 %) и смотреть Health > Crashes.
 
