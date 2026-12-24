@@ -234,6 +234,13 @@ public sealed class TranslationService : ITranslationFeed, IDisposable, IAsyncDi
 
     public void Reset() => _session.Reset();
 
+    /// <summary>No drafts of the unfinished sentence (a meeting's kept sound is being caught up with).</summary>
+    public bool DraftsPaused
+    {
+        get => _session.DraftsPaused;
+        set => _session.DraftsPaused = value;
+    }
+
     public Task EnsureConnectedAsync(CancellationToken cancellationToken = default) =>
         _session.EnsureLoadedAsync(cancellationToken);
 

@@ -39,6 +39,15 @@ public sealed class AppSettings
     public bool UseVad { get; set; } = true;
     public double RepetitionPenalty { get; set; } = 1.1;
 
+    /// <summary>Offer to record when a meeting starts (desktop only, see <see cref="Meetings.MeetingSettings"/>).</summary>
+    public VoiceType.Uno.Meetings.MeetingSettings Meetings
+    {
+        get => _meetings;
+        set => _meetings = value ?? new();
+    }
+
+    private VoiceType.Uno.Meetings.MeetingSettings _meetings = new();
+
     public bool IsTextInjectionEnabled { get; set; } = true;
     public bool IsAutoScrollEnabled { get; set; } = true;
     public bool DisableInjectionOnFocusChange { get; set; } = true;

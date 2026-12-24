@@ -301,6 +301,78 @@ final class SystemTap {
     }
 }
 
+// MARK: - Which programs use audio (meeting detection)
+
+/// Lists the processes Core Audio knows with whether they record or play, once a second, as one JSON line per change.
+/// Nothing is captured and no sound is read.
+@available(macOS 14.2, *)
+final class Watcher {
+    private var last = ""
+    private var timer: DispatchSourceTimer?
+
+    func start() {
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+        timer.schedule(deadline: .now(), repeating: 1.0)
+        timer.setEventHandler { [weak self] in self?.report() }
+        timer.resume()
+        self.timer = timer
+    }
+
+    private func report() {
+        var entries: [[String: Any]] = []
+        for object in processObjects() {
+            var pid: pid_t = 0
+            guard read(object, kAudioProcessPropertyPID, &pid), pid != getpid() else { continue }
+            let name = bundleID(object) ?? processName(pid)
+            if name.isEmpty { continue }
+            var input: UInt32 = 0
+            var output: UInt32 = 0
+            _ = read(object, kAudioProcessPropertyIsRunningInput, &input)
+            _ = read(object, kAudioProcessPropertyIsRunningOutput, &output)
+            if input != 0 { entries.append(["pid": Int(pid), "name": name, "capture": true, "active": true]) }
+            if output != 0 { entries.append(["pid": Int(pid), "name": name, "capture": false, "active": true]) }
+        }
+        entries.sort { ($0["pid"] as! Int, ($0["capture"] as! Bool) ? 1 : 0) < ($1["pid"] as! Int, ($1["capture"] as! Bool) ? 1 : 0) }
+        guard let data = try? JSONSerialization.data(withJSONObject: entries, options: [.sortedKeys]),
+              let line = String(data: data, encoding: .utf8), line != last else { return }
+        last = line
+        print(line)
+        fflush(stdout)
+    }
+
+    private func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    }
+
+    private func processObjects() -> [AudioObjectID] {
+        var property = address(kAudioHardwarePropertyProcessObjectList)
+        var size: UInt32 = 0
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &property, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &property, 0, nil, &size, &objects) == noErr else { return [] }
+        return Array(objects.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
+    }
+
+    private func read<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ value: inout T) -> Bool {
+        var property = address(selector)
+        var size = UInt32(MemoryLayout<T>.size)
+        return withUnsafeMutablePointer(to: &value) { AudioObjectGetPropertyData(object, &property, 0, nil, &size, $0) == noErr }
+    }
+
+    private func bundleID(_ object: AudioObjectID) -> String? {
+        var text: Unmanaged<CFString>?
+        guard read(object, kAudioProcessPropertyBundleID, &text), let value = text?.takeRetainedValue() else { return nil }
+        let result = value as String
+        return result.isEmpty ? nil : result
+    }
+
+    private func processName(_ pid: pid_t) -> String {
+        var buffer = [CChar](repeating: 0, count: 256)
+        return proc_name(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
+    }
+}
+
 // MARK: - Main
 
 let mode = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ""
@@ -325,8 +397,16 @@ case "system":
     } else {
         fail("Capturing what the Mac plays needs macOS 14.2 or newer.")
     }
+case "watch":
+    if #available(macOS 14.2, *) {
+        let watcher = Watcher()
+        watcher.start()
+        stopCapture = { _ = watcher }
+    } else {
+        fail("Meeting detection needs macOS 14.2 or newer.")
+    }
 default:
-    fail("usage: voicetype-audio mic|system|check")
+    fail("usage: voicetype-audio mic|system|watch|check")
 }
 
 // The app stops capture by closing stdin (or by ending the process).

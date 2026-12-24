@@ -61,7 +61,7 @@ internal static class DebugChatSeed
     }
 
     /// <summary>
-    /// <c>VOICETYPE_START_PAGE</c>: <c>chats</c>, <c>chat:&lt;title part&gt;</c> or <c>recording:&lt;title part&gt;</c>
+    /// <c>VOICETYPE_START_PAGE</c>: <c>chats</c>, <c>chat:&lt;title part&gt;</c>, <c>recording:&lt;title part&gt;</c> or <c>settings:&lt;section&gt;</c>
     /// opens that screen on top of the main page (layout checks).
     /// </summary>
     public static void NavigateIfRequested(Frame frame, IServiceProvider services)
@@ -76,6 +76,11 @@ internal static class DebugChatSeed
         else if (target == "history-settings")
         {
             frame.Navigate(typeof(VoiceType.Uno.Presentation.History.HistorySettingsPage));
+        }
+        else if (target.StartsWith("settings:", StringComparison.Ordinal)
+            && Enum.TryParse<VoiceType.Uno.Services.SettingsSection>(target[9..], ignoreCase: true, out var section))
+        {
+            frame.Navigate(typeof(VoiceType.Uno.Presentation.SettingsUi.SettingsPage), section);
         }
         else if (target == "models-speakers")
         {

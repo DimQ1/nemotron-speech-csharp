@@ -321,44 +321,69 @@ public class SpeakerDetectUiTests
     }
 }
 
-public class SpeakerExportOptionsTests
+public class SpeakerTurnsTests
 {
-    private static SpeakerLayerView Layer() => new("s1", "r1", "v1", "m", "offline",
-        [new SpeakerPerson("p0", "Anna", 0), new SpeakerPerson("p1", "Mark", 1)],
-        [new SegmentSpeakers(0, "p0", false, false, []), new SegmentSpeakers(1, "p1", false, false, []), new SegmentSpeakers(2, null, false, false, [])], []);
+    private static SpeakerLayerView Layer(params SegmentSpeakers[] segments) => new("s1", "r1", "v1", "m", "offline",
+        [new SpeakerPerson("p0", "Anna", 0), new SpeakerPerson("p1", "Mark", 1)], segments, []);
 
-    private static TranscriptDocument Transcript()
+    private static TranscriptDocument Transcript(params string[] texts)
     {
         var doc = new TranscriptDocument();
-        for (var i = 0; i < 3; i++)
-            doc.Segments.Add(new TranscriptSegment { Index = i, Start = i * 10, End = i * 10 + 9, Text = " line " + i });
+        for (var i = 0; i < texts.Length; i++)
+            doc.Segments.Add(new TranscriptSegment { Index = i, Start = i * 10, End = i * 10 + 9, Text = texts[i] });
         doc.Text = TranscriptDocument.JoinSegments(doc.Segments);
         return doc;
     }
 
     [Fact]
-    public void Apply_ShouldPrefixLabelledSegmentsOnly()
+    public void Split_ShouldCutASegmentWhereTheSpeakerChanges()
     {
-        var result = SpeakerExportOptions.From(Layer(), includeNames: true).Apply(Transcript());
-        Assert.Equal(new[] { "Anna: line 0", "Mark: line 1", "line 2" }, result.Segments.Select(s => s.Text).ToArray());
-        Assert.Equal("Anna: line 0 Mark: line 1 line 2", result.Text);
-        Assert.Equal(10, result.Segments[1].Start);
+        var doc = Transcript("I draw.  I test it. Good", "Yes");
+        doc.Segments[0].Words = [.. Enumerable.Range(0, 6).Select(i => new TranscriptWord("w", i, i + 0.5))];
+        var layer = Layer(
+            new SegmentSpeakers(0, "p1", true, false, [null, "p0", "p1", null, "p1", "p0"]),
+            new SegmentSpeakers(1, "p1", false, false, ["p1"]));
+
+        var (turns, names) = SpeakerTurns.Split(doc, layer);
+
+        Assert.Equal("[00:00:00] Anna: I draw.\n[00:00:02] Mark: I test it.\n[00:00:05] Anna: Good\n[00:00:10] Mark: Yes\n",
+            TranscriptExport.ToText(turns, null, names));
+        Assert.Equal(new double[] { 1.5, 4.5, 9, 19 }, turns.Segments.Select(s => s.End));
+        Assert.Equal(new[] { 2, 3, 1, 0 }, turns.Segments.Select(s => s.Words.Count));
+        Assert.Equal(doc.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries), turns.Segments.SelectMany(s => s.Text.Split(' ')));
+        Assert.Equal(2, doc.Segments.Count); // the original is not touched
     }
 
     [Fact]
-    public void Apply_ShouldReturnTheSameDocumentWhenOff()
+    public void Split_ShouldPutTheTranslationAfterTheWholeSegment()
     {
-        var doc = Transcript();
-        Assert.Same(doc, SpeakerExportOptions.From(Layer(), includeNames: false).Apply(doc));
-        Assert.Same(doc, SpeakerExportOptions.From(null, includeNames: true).Apply(doc));
+        var translation = new TranslationDocument { Segments = [new TranslationSegment { Index = 0, Text = "Ja. Nein." }] };
+        var (turns, names) = SpeakerTurns.Split(Transcript("Yes. No."), Layer(new SegmentSpeakers(0, "p0", true, false, ["p0", "p1"])));
+
+        var lines = TranscriptExport.ToText(turns, translation, names).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(new[] { "[00:00:00] Anna: Yes.", "[00:00:05] Mark: No.", "Ja. Nein." }, lines);
     }
 
     [Fact]
-    public void Apply_ShouldGiveTheExportersThePrefixInTxtAndSrt()
+    public void Split_ShouldKeepSegmentsOfOneSpeakerAndUnlabelledOnes()
     {
-        var doc = SpeakerExportOptions.From(Layer(), includeNames: true).Apply(Transcript());
-        Assert.Contains("Anna: line 0", TranscriptExport.ToText(doc));
-        Assert.Contains("Mark: line 1", TranscriptExport.ToSrt(doc));
+        var doc = Transcript("line one", "line two", "line three");
+        var (turns, names) = SpeakerTurns.Split(doc, Layer(
+            new SegmentSpeakers(0, "p0", false, false, ["p0", null]),
+            new SegmentSpeakers(1, "p1", false, false, ["p1", "p0", "p1"]), // the text was edited: its words have no labels any more
+            new SegmentSpeakers(2, null, false, false, [null, null])));
+
+        Assert.Equal(doc.Segments, turns.Segments);
+        Assert.Equal(new Dictionary<int, string> { [0] = "Anna", [1] = "Mark" }, names);
+    }
+
+    [Fact]
+    public void Split_ShouldReturnTheSameDocumentWithoutALayer()
+    {
+        var doc = Transcript("line");
+        var (turns, names) = SpeakerTurns.Split(doc, null);
+        Assert.Same(doc, turns);
+        Assert.Empty(names);
     }
 }
 

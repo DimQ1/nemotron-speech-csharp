@@ -183,6 +183,32 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     }
 
     /// <summary>
+    /// The transcript is fed much faster than it was spoken (a recording catching up): no drafts of the unfinished tail are
+    /// made, finished sentences are translated in order as always.
+    /// </summary>
+    public bool DraftsPaused
+    {
+        get => _draftsPaused;
+        set
+        {
+            if (_draftsPaused == value)
+                return;
+            _draftsPaused = value;
+            if (value)
+            {
+                _draftCts?.Cancel();
+                _draftSource = "";
+            }
+            else
+            {
+                ScheduleDraft();
+            }
+        }
+    }
+
+    private volatile bool _draftsPaused;
+
+    /// <summary>
     /// Feeds the current full transcript. Only text after the anchor is translated;
     /// see <see cref="StartFrom"/> to skip what is already on screen.
     /// </summary>
@@ -890,6 +916,9 @@ public sealed class LiveTranslationSession : IAsyncDisposable
     /// </summary>
     private void ScheduleDraft()
     {
+        if (_draftsPaused)
+            return;
+
         string tail;
         long tailKey;
         lock (_bufferLock)

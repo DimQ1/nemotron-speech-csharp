@@ -11,7 +11,7 @@
 # The app is started, resized to each size, checked, and closed. Exit code 1 on any issue.
 #
 # Settings scenarios (docs/design/voicetype-uno-settings §5): -Scenario settings-hub | settings-storage | settings-speech |
-#   settings-audio | settings-translation | settings-typing | settings-hotkeys | settings-general. They open the menu, then Settings,
+#   settings-audio | settings-translation | settings-typing | settings-hotkeys | settings-meetings | settings-general. They open the menu, then Settings,
 #   then the section (under 840 px the section replaces the list; from 840 px the list stays on the left). Add -ScrollSweep to
 #   check each screen at scroll 0 / 50 / 100 %, and -ShotDir to save a PrintWindow screenshot per size (the window does not have
 #   to be on top).
@@ -69,7 +69,7 @@ public static class Win {
 
 $sections = @{
     'storage' = 'Storage'; 'speech' = 'Speech recognition'; 'audio' = 'Audio input'; 'translation' = 'Translation and Gemma'
-    'typing' = 'Typing into apps'; 'hotkeys' = 'Keyboard shortcuts'; 'general' = 'General'
+    'typing' = 'Typing into apps'; 'hotkeys' = 'Keyboard shortcuts'; 'meetings' = 'Meetings'; 'general' = 'General'
 }
 if ($Scenario -and $Scenario -ne 'main') {
     if ($Scenario -eq 'settings-hub') { $Steps = @('Open menu', 'Settings') }
@@ -101,7 +101,7 @@ if ($Seed) {
             $extra = ',"ModelStorageNote":"Models were not moved to E:\\Models: it is on another drive and models are not copied automatically. They stay in the model storage folder.","SessionsStorageNote":"Recordings were not moved to E:\\Recordings: it is on another drive and recordings are not copied automatically. They stay in the old folder."'
             Set-Content "$DataRoot\data-location.note.txt" 'App data was not moved to D:\VoiceType: some files were in use. It stays in the current folder.'
         }
-        Set-Content "$DataRoot\settings.json" ('{"SelectedModel":"parakeet-tdt-0.6b-v3-onnx-int4","TranslationEnabled":true,"AudioSource":"Mix"' + $extra + '}')
+        Set-Content "$DataRoot\settings.json" ('{"UiLanguage":"en","SpokenLanguages":["en"],"FirstRunCompleted":true,"SelectedModel":"parakeet-tdt-0.6b-v3-onnx-int4","TranslationEnabled":true,"AudioSource":"Mix"' + $extra + '}')
     }
 }
 $env:VOICETYPE_DATA_ROOT = $DataRoot

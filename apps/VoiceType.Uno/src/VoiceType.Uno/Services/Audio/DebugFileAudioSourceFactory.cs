@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || VOICE_TYPE_TESTS
 using SpeechLib;
 using SpeechLib.Audio;
 using SpeechLib.Models;
@@ -9,21 +9,42 @@ namespace VoiceType.Uno.Services.Audio;
 /// DEBUG test hook: with <c>VOICETYPE_FILE_AUDIO=&lt;16 kHz mono PCM16 wav&gt;</c> every capture mode plays that file into the
 /// recognizer at real time (looped) instead of opening a device: no microphone, no loopback, nothing audible. Lets a live
 /// recording be exercised end to end (recognizer, translation, History) on a machine where capture must not run.
+/// Once the variable is set no device is ever opened: when the file is missing or unreadable, no recording starts and the
+/// error names the path.
 /// </summary>
-internal sealed class DebugFileAudioSourceFactory(IAudioSourceFactory inner, float[] samples) : IAudioSourceFactory
+internal sealed class DebugFileAudioSourceFactory : IAudioSourceFactory
 {
-    public const string EnvVar = "VOICETYPE_FILE_AUDIO";
+    private readonly float[]? _samples;
+    private readonly string _path;
+    private readonly Exception? _problem;
 
-    /// <summary>Wraps <paramref name="inner"/> when the variable names a readable wav; otherwise returns it unchanged.</summary>
-    public static IAudioSourceFactory Wrap(IAudioSourceFactory inner)
+    private DebugFileAudioSourceFactory(string path)
     {
-        var path = Environment.GetEnvironmentVariable(EnvVar);
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return inner;
-        return new DebugFileAudioSourceFactory(inner, ReadWav(path));
+        _path = path;
+        try
+        {
+            _samples = ReadWav(path);
+            if (_samples.Length == 0)
+                _problem = new InvalidDataException("it holds no sound");
+        }
+        catch (Exception ex)
+        {
+            _problem = ex;
+        }
     }
 
-    public IAudioSource Create(CaptureMode mode, int sampleRate) => new FileSource(samples);
+    public const string EnvVar = "VOICETYPE_FILE_AUDIO";
+
+    /// <summary>Returns <paramref name="inner"/> only when the variable is not set.</summary>
+    public static IAudioSourceFactory Wrap(IAudioSourceFactory inner) => Wrap(inner, Environment.GetEnvironmentVariable(EnvVar));
+
+    internal static IAudioSourceFactory Wrap(IAudioSourceFactory inner, string? path) =>
+        string.IsNullOrEmpty(path) ? inner : new DebugFileAudioSourceFactory(path);
+
+    public IAudioSource Create(CaptureMode mode, int sampleRate) =>
+        _problem is null
+            ? new FileSource(_samples!)
+            : throw new InvalidOperationException($"{EnvVar}: the test audio \"{_path}\" cannot be used: {_problem.Message}", _problem);
 
     private static float[] ReadWav(string path)
     {

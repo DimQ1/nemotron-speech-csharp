@@ -259,17 +259,17 @@ public sealed class SpeakerService : ISpeakerService
 /// <summary>Speaker names of one transcript version as the exports, search and chat context use them.</summary>
 public static class SpeakerLabels
 {
-    /// <summary>Segment index → name of the segment's main speaker; null when the version has no speaker layer.</summary>
-    public static IReadOnlyDictionary<int, string>? ForVersion(RecordingStore store, string recordingId, string versionId)
+    /// <summary>The version's current speaker layer; null when it has none or it cannot be read.</summary>
+    public static SpeakerLayerView? ViewOf(RecordingStore store, string recordingId, string versionId)
     {
         ArgumentNullException.ThrowIfNull(store);
         try
         {
             var manifest = store.Get(recordingId)?.Manifest;
             var info = manifest?.CurrentSpeakerLayer(versionId);
-            if (manifest is null || info is null)
-                return null;
-            return ForLayer(manifest, info, store.LoadSpeakerLayer(recordingId, info.Id));
+            return manifest is null || info is null
+                ? null
+                : SpeakerViews.Build(manifest, info, store.LoadSpeakerLayer(recordingId, info.Id), run: null);
         }
         catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or UnauthorizedAccessException)
         {
@@ -277,9 +277,11 @@ public static class SpeakerLabels
         }
     }
 
-    public static IReadOnlyDictionary<int, string> ForLayer(RecordingManifest manifest, SpeakerLayerInfo info, SpeakerLayerDocument layer)
+    /// <summary>Segment index → name of the segment's main speaker; null when the version has no speaker layer.</summary>
+    public static IReadOnlyDictionary<int, string>? ForVersion(RecordingStore store, string recordingId, string versionId)
     {
-        var view = SpeakerViews.Build(manifest, info, layer, run: null);
+        if (ViewOf(store, recordingId, versionId) is not { } view)
+            return null;
         var names = view.People.ToDictionary(p => p.Id, p => p.Name, StringComparer.Ordinal);
         var result = new Dictionary<int, string>();
         foreach (var segment in view.Segments)
@@ -290,7 +292,7 @@ public static class SpeakerLabels
         return result;
     }
 
-    /// <summary>Changes whenever what <see cref="ForVersion"/> returns can change (layer, names, merges, overrides); "" without a layer.</summary>
+    /// <summary>Changes whenever what <see cref="ViewOf"/> returns can change (layer, names, merges, overrides); "" without a layer.</summary>
     public static string Signature(RecordingManifest? manifest, string versionId)
     {
         var layer = manifest?.CurrentSpeakerLayer(versionId);

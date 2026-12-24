@@ -191,6 +191,7 @@ public sealed partial class SettingsPage : Page
         SettingsSection.Translation => Microsoft.UI.Xaml.Controls.Symbol.Globe,
         SettingsSection.Typing => Microsoft.UI.Xaml.Controls.Symbol.Keyboard,
         SettingsSection.Hotkeys => Microsoft.UI.Xaml.Controls.Symbol.SwitchApps,
+        SettingsSection.Meetings => Microsoft.UI.Xaml.Controls.Symbol.Phone,
         SettingsSection.Mcp => Microsoft.UI.Xaml.Controls.Symbol.Link,
         _ => Microsoft.UI.Xaml.Controls.Symbol.Setting,
     };

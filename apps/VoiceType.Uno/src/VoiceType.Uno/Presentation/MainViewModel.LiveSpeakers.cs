@@ -26,7 +26,7 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private LiveSpeakerSnapshot _liveSnapshot = LiveSpeakerSnapshot.Empty;
 
-    private bool IsInjectingText => IsTextInjectionEnabled && IsTextInjectionAvailable;
+    private bool IsInjectingText => !MeetingActive && IsTextInjectionEnabled && IsTextInjectionAvailable;
 
     // Live translation by speaker turns (phase 1b). The router decides what the translation follows: the turns of the labels while the
     // transcript card shows them, the plain transcript text in every other case (labels off, manual input, text injection).

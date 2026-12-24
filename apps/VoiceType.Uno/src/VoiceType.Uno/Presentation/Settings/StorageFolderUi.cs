@@ -46,6 +46,9 @@ internal static class AppRestart
                 info.ArgumentList.Add(argument);
             info.Environment[RestartCommand.ParentPidVariable] = Environment.ProcessId.ToString();
             Process.Start(info);
+#if VOICE_TYPE_MEETINGS
+            VoiceType.Uno.Services.Meetings.MeetingHost.PrepareExit();
+#endif
             Application.Current.Exit();
         }
         catch (Exception ex)

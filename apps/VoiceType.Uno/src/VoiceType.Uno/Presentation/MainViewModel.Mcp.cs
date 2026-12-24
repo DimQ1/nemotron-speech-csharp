@@ -10,7 +10,7 @@ namespace VoiceType.Uno.Presentation;
 public sealed partial class MainViewModel
 {
     /// <summary>How long the current recording has run (zero when idle).</summary>
-    public TimeSpan SessionElapsed => _sessionClock.Elapsed;
+    public TimeSpan SessionElapsed => _sessionOffset + _sessionClock.Elapsed;
 
     /// <summary>Id of the History recording the running session writes, or null (idle, or History is off for this session).</summary>
     public string? ActiveRecordingId => Volatile.Read(ref _historySession)?.RecordingId;

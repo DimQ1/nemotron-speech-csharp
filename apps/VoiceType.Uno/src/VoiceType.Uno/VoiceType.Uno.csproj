@@ -21,6 +21,10 @@
 
     <!-- Display name -->
     <ApplicationTitle>VoiceType</ApplicationTitle>
+    <!-- What Windows shows for the program: notifications, Task Manager, "is using your microphone" -->
+    <AssemblyTitle>VoiceType</AssemblyTitle>
+    <Product>VoiceType</Product>
+    <Company>VoiceType</Company>
     <!-- App Identifier -->
     <ApplicationId>com.companyname.voicetype-uno</ApplicationId>
     <!-- Versions -->
@@ -73,7 +77,7 @@
        Android and iOS never get: for them the MCP sources are removed from the compilation, VOICE_TYPE_MCP is not defined (so the few call
        sites in shared files compile out too), and the framework and package references are not there at all. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-windows10.0.26100' or '$(TargetFramework)' == 'net11.0-desktop'">
-    <DefineConstants>$(DefineConstants);VOICE_TYPE_MCP</DefineConstants>
+    <DefineConstants>$(DefineConstants);VOICE_TYPE_MCP;VOICE_TYPE_MEETINGS</DefineConstants>
   </PropertyGroup>
   <PropertyGroup>
     <!-- With the ASP.NET Core shared framework on the desktop heads, Microsoft.Extensions.Logging.Console is part of the framework, but the Uno SDK
@@ -87,6 +91,10 @@
   <ItemGroup Condition="'$(TargetFramework)' != 'net11.0-windows10.0.26100' and '$(TargetFramework)' != 'net11.0-desktop'">
     <Compile Remove="Services\Mcp\**" />
     <Compile Remove="Presentation\Settings\McpSection.cs" />
+    <!-- Meeting recording: desktop heads only, like the MCP server. -->
+    <Compile Remove="Services\Meetings\**" />
+    <Compile Remove="Presentation\MainViewModel.Meetings.cs" />
+    <Compile Remove="Presentation\Settings\MeetingsSection.cs" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
