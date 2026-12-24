@@ -114,6 +114,18 @@ public sealed class LiveDiarizationStage : IDisposable
     /// </summary>
     public IReadOnlyList<int> ArrivalOrder => Volatile.Read(ref _arrival);
 
+    /// <summary>
+    /// The audio comes faster than real time (a meeting recording catching up): <see cref="TryEnqueue"/> then waits for room
+    /// instead of pausing the stage for good.
+    /// </summary>
+    public bool Backpressure
+    {
+        get => _backpressure;
+        set => _backpressure = value;
+    }
+
+    private volatile bool _backpressure;
+
     /// <summary>Audio waiting for the diarizer, in seconds.</summary>
     public double LagSeconds => Interlocked.Read(ref _queuedSamples) / (double)_options.SampleRate;
 
@@ -156,6 +168,9 @@ public sealed class LiveDiarizationStage : IDisposable
         if (batch.Length == 0)
             return true;
 
+        if (_backpressure)
+            WaitForRoom(batch.Length);
+
         var copy = new float[batch.Length];
         Array.Copy(batch, copy, batch.Length);
         var queued = Interlocked.Add(ref _queuedSamples, copy.Length);
@@ -177,6 +192,22 @@ public sealed class LiveDiarizationStage : IDisposable
             return false;
         }
         return true;
+    }
+
+    /// <summary>Blocks until the queue is half empty, the stage stopped, or a minute passed (a stuck diarizer: the lag rule then applies).</summary>
+    private void WaitForRoom(int samples)
+    {
+        var waiting = Stopwatch.StartNew();
+        while (waiting.Elapsed < TimeSpan.FromMinutes(1))
+        {
+            var state = State;
+            if (state is not (LiveStageState.Loading or LiveStageState.Running))
+                return;
+            var limit = state == LiveStageState.Loading ? _options.LoadGraceSeconds : _options.MaxLagSeconds;
+            if (Interlocked.Read(ref _queuedSamples) + samples <= limit * _options.SampleRate / 2)
+                return;
+            Thread.Sleep(10);
+        }
     }
 
     /// <summary>

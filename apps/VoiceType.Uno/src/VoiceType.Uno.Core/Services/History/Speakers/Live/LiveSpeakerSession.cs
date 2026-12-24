@@ -99,6 +99,12 @@ public sealed class LiveSpeakerSession : IDisposable
 
     public LiveStageState StageState => _stage.State;
 
+    /// <summary>The audio comes faster than real time: the diarizer is waited for, not given up (<see cref="LiveDiarizationStage.Backpressure"/>).</summary>
+    public bool CatchingUp
+    {
+        set => _stage.Backpressure = value;
+    }
+
     /// <summary>Measurements of the embedding probe; null when it is off (always, for users).</summary>
     public LiveEmbeddingProbeStats? ProbeStats => _probe?.Stats;
 
