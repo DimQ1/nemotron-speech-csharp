@@ -37,8 +37,8 @@ public sealed class LiveVoiceSession
                 return null;
             if (factory.CreateLive() is not { } embedder)
                 return null;
-            var probe = new LiveChannelEmbeddingProbe(embedder);
             var namer = new LiveVoiceNamer(service.Library.People, profile, language);
+            var probe = new LiveChannelEmbeddingProbe(embedder) { FreshSecondsNeeded = namer.FreshSecondsNeeded };
             probe.Embedded += (channel, embedding, fresh) => namer.OnWindow(channel, embedding.Vector, fresh);
             LiveSpeakerNames.Current = namer;
             return new LiveVoiceSession(probe, namer, service);

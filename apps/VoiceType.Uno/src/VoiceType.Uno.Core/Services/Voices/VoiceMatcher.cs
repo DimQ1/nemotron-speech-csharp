@@ -28,6 +28,48 @@ public enum VoiceMatchState
 public sealed record VoiceMatch(string Key, VoiceMatchState State, string? PersonId, double Score);
 
 /// <summary>
+/// How many people a voice is compared with: the "L" of the threshold rule. In a library of many voices the few <see cref="Familiar"/> ones (they have a name, or
+/// were heard in more than one recording) are who speaks most of the time, so half of the allowed mistakes (1 % of strangers get a name) is theirs: they are
+/// compared as in a library twice their number, the others as in one twice THEIR number, and the sum of the mistakes stays the same. Measured with 1,000 people,
+/// 100 of them familiar: familiar people named 96 instead of 92 % (clean), 88 instead of 77 % (noise), the others 3 to 5 points less, strangers 0.8 to 1.4 %
+/// both ways (docs/research/asr/redimnet2-voices.md). A library with few other voices is not divided.
+/// </summary>
+public readonly record struct VoiceCrowd(int Familiar, int Others)
+{
+    private const int Smallest = 20; // the threshold rule does not fall below this many people
+
+    public int All => Familiar + Others;
+
+    public static VoiceCrowd Of(IEnumerable<VoicePerson> people, string space)
+    {
+        var (familiar, others) = (0, 0);
+        foreach (var person in people)
+        {
+            if (!person.Vectors.Exists(v => v.Space == space))
+                continue;
+            if (IsFamiliar(person, space))
+                familiar++;
+            else
+                others++;
+        }
+        return new VoiceCrowd(familiar, others);
+    }
+
+    public static bool IsFamiliar(VoicePerson person, string space) => person.IsNamed || person.Vectors.Count(v => v.Space == space) > 1;
+
+    /// <summary>The number of people for the threshold of this person.</summary>
+    public int For(VoicePerson person, string space) => For(IsFamiliar(person, space));
+
+    public int For(bool familiar)
+    {
+        var share = Math.Max(Smallest, 2 * Familiar);
+        if (Familiar == 0 || All <= share)
+            return All;
+        return familiar ? share : (int)Math.Ceiling(Others / (1 - (double)Familiar / share));
+    }
+}
+
+/// <summary>
 /// Scores speaker clusters against the library with the model's <see cref="SpeakerThresholdRule"/> (spike section 11.5) and assigns names
 /// UNIQUELY inside one recording: the Hungarian method over the clusters x people score matrix, so two speakers of one recording never get
 /// the same name, and the best total wins instead of whoever is asked first.
@@ -45,60 +87,70 @@ public static class VoiceMatcher
     /// <param name="library">The people; only those with vectors in the profile's space take part, and L is their number.</param>
     /// <param name="profile">The model that made the probes (its space and thresholds).</param>
     /// <param name="takenNames">Names already used by other speakers of the recording (typed by the user): those people are not offered again.</param>
+    /// <param name="takenIds">Library people already recognised as other speakers of the recording: a number has no name to be taken by.</param>
     /// <param name="language">The speech language (ru, en-US, auto, null): picks the model's accept line of that language; null, auto and unknown languages use the default strict line.</param>
     /// <returns>One result per probe, in the order given.</returns>
     public static IReadOnlyList<VoiceMatch> Identify(
         IReadOnlyList<VoiceProbe> probes, IReadOnlyList<VoicePerson> library, SpeakerModelProfile profile, IReadOnlyCollection<string>? takenNames = null,
-        string? language = null)
+        string? language = null, IReadOnlyCollection<string>? takenIds = null)
     {
         ArgumentNullException.ThrowIfNull(probes);
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(profile);
         var rule = profile.Thresholds;
-        var taken = new HashSet<string>(takenNames?.Select(VoiceMath.NormalizeName) ?? []);
-        var people = library
-            .Select(p => (Person: p, Centroid: VoiceLibrary.CentroidOf(p, profile.Space)))
-            .Where(x => x.Centroid is not null && !taken.Contains(VoiceMath.NormalizeName(x.Person.Name)))
-            .ToList();
-        // A person enrolled with more speech needs a higher score (SpeakerThresholdRule.EnrolmentBonus): thresholds are per person.
-        var enrolled = people.Select(x => VoiceLibrary.SecondsOf(x.Person, profile.Space)).ToList();
-        var libraryCount = library.Count(p => p.Vectors.Any(v => v.Space == profile.Space));
+        var taken = new HashSet<string>(takenNames?.Select(VoiceMath.NormalizeName).Where(n => n.Length > 0) ?? []);
+        var crowd = VoiceCrowd.Of(library, profile.Space);
 
-        var results = new VoiceMatch[probes.Count];
-        var score = new double[probes.Count, Math.Max(1, people.Count)];
-        var weight = new double[probes.Count, Math.Max(1, people.Count)];
-        for (var i = 0; i < probes.Count; i++)
+        // The library may hold thousands of people: one pass over them keeps only those who are close enough to a probe.
+        var best = new double[probes.Count];
+        var lowest = probes.Select(p => p.Seconds >= rule.MinSuggestSeconds ? rule.Suggest(Math.Min(crowd.For(true), crowd.For(false)), p.Seconds, language) : double.PositiveInfinity).ToArray();
+        var close = probes.Select(_ => new List<Candidate>()).ToArray();
+        foreach (var person in library)
         {
-            var probe = probes[i];
-            var best = -1.0;
-            for (var j = 0; j < people.Count; j++)
+            if (VoiceLibrary.CentroidOf(person, profile.Space) is not { } centroid || takenIds?.Contains(person.Id) == true
+                || (taken.Count > 0 && person.IsNamed && taken.Contains(VoiceMath.NormalizeName(person.Name))))
+                continue;
+            for (var i = 0; i < probes.Count; i++)
             {
-                var s = VoiceMath.Cosine(probe.Centroid, people[j].Centroid!);
-                score[i, j] = s;
-                best = Math.Max(best, s);
-                // Eligible only with enough speech for a suggestion; the weight is the margin over the suggest threshold, always > 0.
-                var suggest = rule.Suggest(libraryCount, probe.Seconds, language, enrolled[j]);
-                if (probe.Seconds >= rule.MinSuggestSeconds && s >= suggest)
-                    weight[i, j] = s - suggest + 1e-3;
+                double s = VoiceMath.Cosine(probes[i].Centroid, centroid);
+                best[i] = Math.Max(best[i], s);
+                if (s < lowest[i])
+                    continue;
+                // Thresholds are per person: one enrolled with more speech needs a higher score (SpeakerThresholdRule.EnrolmentBonus), a familiar one a lower one.
+                var enrolled = VoiceLibrary.SecondsOf(person, profile.Space);
+                var suggest = rule.Suggest(crowd.For(person, profile.Space), probes[i].Seconds, language, enrolled);
+                if (s >= suggest)
+                    close[i].Add(new Candidate(person, s, s - suggest + 1e-3, enrolled)); // the weight is the margin over the suggest threshold, always > 0
             }
-            results[i] = new VoiceMatch(probe.Key, VoiceMatchState.Unknown, null, Math.Max(best, 0));
         }
 
+        var results = probes.Select((p, i) => new VoiceMatch(p.Key, VoiceMatchState.Unknown, null, best[i])).ToArray();
+        // With n probes nobody needs more than their n best people: the others can take n - 1 of them at most.
+        for (var i = 0; i < close.Length; i++)
+            close[i] = close[i].OrderByDescending(c => c.Weight).Take(probes.Count).ToList();
+        var people = close.SelectMany(c => c).Select(c => c.Person.Id).Distinct(StringComparer.Ordinal).ToList();
         if (people.Count == 0)
             return results;
+        var column = people.Select((id, j) => (id, j)).ToDictionary(x => x.id, x => x.j, StringComparer.Ordinal);
+        var weight = new double[probes.Count, people.Count];
+        for (var i = 0; i < close.Length; i++)
+        {
+            foreach (var c in close[i])
+                weight[i, column[c.Person.Id]] = c.Weight;
+        }
         var assignment = HungarianAssignment.Maximize(weight);
         for (var i = 0; i < probes.Count; i++)
         {
-            var j = assignment[i];
-            if (j < 0 || j >= people.Count || weight[i, j] <= 0)
+            if (assignment[i] < 0 || close[i].Find(c => column[c.Person.Id] == assignment[i]) is not { } match)
                 continue;
-            var probe = probes[i];
-            var accept = rule.Accept(libraryCount, probe.Seconds, language, enrolled[j]);
-            var state = probe.Seconds >= rule.MinAcceptSeconds && score[i, j] >= accept ? VoiceMatchState.Named : VoiceMatchState.Suggested;
-            results[i] = new VoiceMatch(probe.Key, state, people[j].Person.Id, score[i, j]);
+            var accept = rule.Accept(crowd.For(match.Person, profile.Space), probes[i].Seconds, language, match.Enrolled);
+            var state = probes[i].Seconds >= rule.MinAcceptSeconds && match.Score >= accept ? VoiceMatchState.Named : VoiceMatchState.Suggested;
+            results[i] = new VoiceMatch(probes[i].Key, state, match.Person.Id, match.Score);
         }
         return results;
     }
+
+    private sealed record Candidate(VoicePerson Person, double Score, double Weight, double Enrolled);
 }
 
 /// <summary>Why enrolling a voice needs a question (the maintainer's duplicate checks a and b).</summary>
@@ -120,7 +172,8 @@ public static class VoiceDuplicates
     /// <summary>
     /// Compares a new voice (its centroid) given the name the user chose. (a) is checked against every OTHER person with vectors in
     /// the space (except pairs the user already called different); (b) against the person who already has this name, when they have
-    /// vectors in the space. Both may apply. Nothing is merged or refused here: the caller asks the user.
+    /// vectors in the space. Both may apply. Nothing is merged or refused here: the caller asks the user. People without a name are left out: a number
+    /// that is the same voice joins the named person without a question (<see cref="VoiceService"/>).
     /// </summary>
     /// <param name="seconds">Speech the new centroid was made from: from <see cref="SpeakerThresholdRule.LongEnrolmentSeconds"/> on the long-enrolment thresholds
     /// apply (the app enrols from at least 10 s), a shorter one gets the lower one-clip thresholds; the library person's own speech counts too (the shorter of the two).</param>
@@ -130,18 +183,16 @@ public static class VoiceDuplicates
         var rule = profile.Thresholds;
         var issues = new List<VoiceIssue>();
         var named = library.FindByName(name);
+        var others = library.People.Where(p => p.IsNamed && p.Id != named?.Id).ToList();
 
         VoiceIssue? duplicate = null;
-        foreach (var person in library.People)
+        foreach (var person in others)
         {
-            if (named is not null && person.Id == named.Id)
-                continue;
-            if (named is not null && library.IsNotSame(named.Id, person.Id))
-                continue;
             if (VoiceLibrary.CentroidOf(person, profile.Space) is not { } c)
                 continue;
             var s = VoiceMath.Cosine(centroid, c);
-            if (s >= rule.Duplicate(Math.Min(seconds, VoiceLibrary.SecondsOf(person, profile.Space))) && (duplicate is null || s > duplicate.Score))
+            if (s > (duplicate?.Score ?? 0) && s >= Alike(rule, others.Count, seconds, VoiceLibrary.SecondsOf(person, profile.Space))
+                && (named is null || !library.IsNotSame(named.Id, person.Id)))
                 duplicate = new VoiceIssue(VoiceIssueKind.SameVoiceOtherName, person, s);
         }
         if (duplicate is not null)
@@ -156,20 +207,29 @@ public static class VoiceDuplicates
         return issues;
     }
 
-    /// <summary>Pairs of people whose centroids reach the duplicate threshold ("Find duplicates"), best first.</summary>
+    /// <summary>
+    /// The duplicate threshold was measured per pair; among hundreds of people somebody passes it by chance, so from there on it grows like the threshold of a suggestion.
+    /// </summary>
+    private static double Alike(SpeakerThresholdRule rule, int people, double secondsA, double secondsB) =>
+        Math.Max(rule.Duplicate(Math.Min(secondsA, secondsB)), rule.Suggest(people, Math.Min(secondsA, secondsB), null, Math.Max(secondsA, secondsB)));
+
+    /// <summary>
+    /// Pairs of people whose centroids reach the duplicate threshold ("Find duplicates"), best first. Compares everybody with everybody: call it off the UI thread
+    /// (10,000 people: a few seconds).
+    /// </summary>
     public static IReadOnlyList<(VoicePerson A, VoicePerson B, double Score)> FindPairs(VoiceLibrary library, SpeakerModelProfile profile)
     {
         var people = library.People
-            .Select(p => (Person: p, Centroid: VoiceLibrary.CentroidOf(p, profile.Space)))
+            .Select(p => (Person: p, Centroid: VoiceLibrary.CentroidOf(p, profile.Space), Seconds: VoiceLibrary.SecondsOf(p, profile.Space)))
             .Where(x => x.Centroid is not null).ToList();
+        var least = Alike(profile.Thresholds, people.Count, 0, 0);
         var pairs = new List<(VoicePerson, VoicePerson, double)>();
         for (var a = 0; a < people.Count; a++)
         {
             for (var b = a + 1; b < people.Count; b++)
             {
-                var s = VoiceMath.Cosine(people[a].Centroid!, people[b].Centroid!);
-                var seconds = Math.Min(VoiceLibrary.SecondsOf(people[a].Person, profile.Space), VoiceLibrary.SecondsOf(people[b].Person, profile.Space));
-                if (s >= profile.Thresholds.Duplicate(seconds) && !library.IsNotSame(people[a].Person.Id, people[b].Person.Id))
+                double s = VoiceMath.Cosine(people[a].Centroid!, people[b].Centroid!);
+                if (s >= least && s >= Alike(profile.Thresholds, people.Count, people[a].Seconds, people[b].Seconds) && !library.IsNotSame(people[a].Person.Id, people[b].Person.Id))
                     pairs.Add((people[a].Person, people[b].Person, s));
             }
         }

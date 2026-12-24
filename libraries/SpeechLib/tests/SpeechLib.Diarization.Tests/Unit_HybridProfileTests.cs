@@ -26,6 +26,7 @@ public sealed class Unit_HybridProfileTests : IDisposable
         [nameof(SpeakerThresholdRule.TitaNetSmall), 0.47, 0.066, 0.055, 0.58, 0.51, 0.521, 0.388],
         [nameof(SpeakerThresholdRule.TitaNetLarge), 0.45, 0.065, 0.055, 0.56, 0.48, 0.498, 0.293],
         [nameof(SpeakerThresholdRule.Hybrid), 0.455, 0.062, 0.05, 0.57, 0.50, 0.575, 0.379],
+        [nameof(SpeakerThresholdRule.ReDimNet2B3), 0.482, 0.080, 0.052, 0.61, 0.53, 0.640, 0.446],
     ];
 
     private static SpeakerThresholdRule RuleOf(string name) => name switch
@@ -33,6 +34,7 @@ public sealed class Unit_HybridProfileTests : IDisposable
         nameof(SpeakerThresholdRule.CamPlus) => SpeakerThresholdRule.CamPlus,
         nameof(SpeakerThresholdRule.TitaNetSmall) => SpeakerThresholdRule.TitaNetSmall,
         nameof(SpeakerThresholdRule.TitaNetLarge) => SpeakerThresholdRule.TitaNetLarge,
+        nameof(SpeakerThresholdRule.ReDimNet2B3) => SpeakerThresholdRule.ReDimNet2B3,
         _ => SpeakerThresholdRule.Hybrid,
     };
 
@@ -68,6 +70,19 @@ public sealed class Unit_HybridProfileTests : IDisposable
     [InlineData(nameof(SpeakerThresholdRule.Hybrid), 300, 0.609)]
     public void Accept_ShouldReproduceTheTableOfSection12_8(string name, int people, double expected) =>
         Assert.Equal(expected, RuleOf(name).Accept(people, 3), 3);
+
+    [Fact]
+    public void ReDimNet2_ShouldCarryItsLinesAndBonuses()
+    {
+        var r = SpeakerThresholdRule.ReDimNet2B3;
+        Assert.Equal(0.482 + 0.080 * 2, r.Accept(100, 3, "ru"), 6);
+        Assert.Equal(0.482 + 0.080 * 2, r.Accept(100, 3, "auto"), 6);
+        Assert.Equal(0.447 + 0.066 * 2, r.Accept(100, 3, "en-US"), 6);
+        Assert.Equal(r.Accept(100, 3) + 0.015, r.Accept(100, 5), 6);
+        Assert.Equal(r.Accept(100, 3) + 0.028, r.Accept(100, 60), 6);
+        Assert.Equal(r.Accept(100, 3) + 0.03, r.Accept(100, 3, null, 60), 6);
+        Assert.Equal(0.66, r.MergeThreshold, 6);   // two numbers become one without a question
+    }
 
     // ---- accuracy study ru / en (spike section 14): one accept line per language, a two-step probe-length bonus ---------------------------
 
@@ -188,8 +203,7 @@ public sealed class Unit_HybridProfileTests : IDisposable
         Assert.Equal("cpu", h.RecommendedProvider);          // 700 ms on WebGPU against 65 to 76 ms on the CPU
         Assert.Equal("campp-titanet-s-hybrid-onnx", h.FolderName);
         Assert.False(h.IsDefault);
-        Assert.True(SpeakerModelProfiles.CamPlus.IsDefault);
-        Assert.Same(SpeakerModelProfiles.CamPlus, SpeakerModelProfiles.Default);
+        Assert.True(SpeakerModelProfiles.ReDimNet2B3.IsDefault);
         Assert.Equal(SpeakerModelProfiles.All.Count, SpeakerModelProfiles.All.Select(p => p.Space).Distinct().Count());
         Assert.NotEqual(SpeakerModelProfiles.CamPlus.Space, h.Space);
     }

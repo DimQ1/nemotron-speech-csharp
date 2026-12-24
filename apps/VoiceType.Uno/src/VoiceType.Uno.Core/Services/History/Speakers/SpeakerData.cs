@@ -165,6 +165,11 @@ public sealed class MergedPersonInfo
     public int Index { get; set; }
     public List<SpeakerChannelRef> Channels { get; set; } = [];
 
+    /// <summary>The voice link of the person at the time (<see cref="SpeakerPersonInfo.VoiceId"/>); gone when their voices were put together in the library.</summary>
+    public string? VoiceId { get; set; }
+    public int? VoiceNumber { get; set; }
+    public bool? VoiceAuto { get; set; }
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }
@@ -192,7 +197,13 @@ public sealed class SpeakerPersonInfo
     /// </summary>
     public string? VoiceId { get; set; }
 
-    /// <summary>The name came from recognising the voice (live or after Stop), not from the user; a name the user types clears it.</summary>
+    /// <summary>
+    /// The number of an unfamiliar person of the voice library: shown as "Voice 12" instead of "Speaker 3" while there is no <see cref="Name"/>, the same in
+    /// every recording. Kept here so the label stays when the voice is forgotten.
+    /// </summary>
+    public int? VoiceNumber { get; set; }
+
+    /// <summary>The name or number came from recognising the voice (live or after Stop), not from the user; a name the user types clears it.</summary>
     public bool? VoiceAuto { get; set; }
 
     [JsonExtensionData]

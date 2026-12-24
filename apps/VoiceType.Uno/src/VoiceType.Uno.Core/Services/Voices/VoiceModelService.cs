@@ -91,7 +91,7 @@ public sealed class VoiceModelService : IVoiceModelService, IDisposable
         _layout = layout ?? (() => ModelStorageLayout.Current);
         _selectedId = selectedId ?? (() => null);
         _saveSelectedId = saveSelectedId ?? (_ => Task.CompletedTask);
-        _catalog = (catalog ?? VoiceModelCatalog.All).Where(m => !isPhone || m.PhoneSupported).ToList();
+        _catalog = VoiceModelCatalog.ForDevice(isPhone, catalog);
         _choices = choices ?? NoSpeakerModelChoices.Instance;
 
         _downloads.JobAdded += OnJob;

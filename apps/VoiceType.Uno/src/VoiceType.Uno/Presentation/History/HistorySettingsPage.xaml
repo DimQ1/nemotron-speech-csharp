@@ -352,6 +352,21 @@
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE8EC;" FontSize="18" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{l:Tr Key=Voices.Settings.Unknown}" TextWrapping="Wrap" />
+                  <TextBlock Text="{l:Tr Key=Voices.Settings.UnknownDetail}" Style="{StaticResource HistorySecondaryStyle}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="VoicesUnknownSwitch" Grid.Column="2" Style="{StaticResource HistorySwitchStyle}"
+                              AutomationProperties.Name="{l:Tr Key=Voices.Settings.Unknown}" Toggled="VoicesUnknown_Toggled" />
+              </Grid>
+              <Border Style="{StaticResource RowDividerStyle}" />
+              <Grid Style="{StaticResource RowGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <FontIcon Glyph="&#xE9D9;" FontSize="18" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{l:Tr Key=Voices.Settings.Live}" TextWrapping="Wrap" />
@@ -405,7 +420,7 @@
                 <FontIcon Glyph="&#xE716;" FontSize="18" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock x:Name="VoicesStatus" TextWrapping="Wrap" />
-                  <TextBlock x:Name="VoicesNote" Style="{StaticResource HistorySecondaryStyle}" />
+                  <TextBlock x:Name="VoicesNote" Style="{StaticResource HistorySecondaryStyle}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
                 <Button x:Name="VoicesManageButton" Grid.Column="2" MinHeight="44" Click="VoicesManage_Click"
                         Content="{l:Tr Key=Voices.Settings.Manage}" AutomationProperties.Name="{l:Tr Key=Voices.Settings.Manage}" />

@@ -102,6 +102,7 @@
   "Speakers.Job.CountingTalkTime": "Підрахунок часу мовлення…",
   "Speakers.Job.SummarySkipped": "Короткий зміст пропущено: модель Gemma не встановлено",
   "Speakers.Directory.DefaultName": "Мовець {0}",
+  "Speakers.Directory.VoiceName": "Голос {0}",
   "Speakers.Directory.Unknown": "Мовець",
   "Speakers.Model.NotInstalled": "Модель не встановлено",
   "Speakers.Model.Status": "{0} · {1} МБ",

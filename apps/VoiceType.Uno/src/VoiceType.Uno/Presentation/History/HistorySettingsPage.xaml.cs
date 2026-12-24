@@ -200,6 +200,8 @@ public sealed partial class HistorySettingsPage : Page
             return;
         var voices = h.Speakers.Voices;
         VoicesSwitch.IsOn = voices.Enabled;
+        VoicesUnknownSwitch.IsOn = voices.RememberUnknown;
+        VoicesUnknownSwitch.IsEnabled = voices.Enabled;
         VoicesLiveSwitch.IsOn = voices.LiveNames;
         VoicesLiveSwitch.IsEnabled = voices.Enabled && SpeakerSettings.LiveLabelsAvailable(OperatingSystem.IsAndroid());
 
@@ -219,12 +221,51 @@ public sealed partial class HistorySettingsPage : Page
         VoicesModelDetail.Visibility = VoicesModelDetail.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateVoiceDownloadRow();
 
-        var status = service.Status;
-        VoicesStatus.Text = VoiceUi.StatusLine(status);
-        VoicesNote.Text = status.NeedReenrol > 0 ? Loc.T("Voices.Settings.NeedReenrolHint") : "";
-        VoicesNote.Visibility = VoicesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        VoicesManageButton.IsEnabled = voices.Enabled && !status.ModelMissing;
+        VoicesManageButton.IsEnabled = voices.Enabled && installed.Count > 0;
+        _ = LoadVoiceStatusAsync(service);
     }
+
+    private int _voiceStatusLoads;
+    private VoiceStatus? _voiceStatus;
+    private bool _voicesWaiting;
+
+    /// <summary>How many people the library knows, and the note under it. The library may be large or busy with a write: counted off the UI thread.</summary>
+    private async Task LoadVoiceStatusAsync(VoiceService service)
+    {
+        var load = ++_voiceStatusLoads;
+        try
+        {
+            var (status, waiting) = await Task.Run(() => (service.Status, service.NeedsRecompute));
+            if (load != _voiceStatusLoads)
+                return;
+            (_voiceStatus, _voicesWaiting) = (status, waiting);
+            VoicesStatus.Text = VoiceUi.StatusLine(status);
+            ShowVoiceNote(service);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[VoiceType.Uno] The voices could not be counted: {ex.Message}");
+        }
+    }
+
+    private void ShowVoiceNote(VoiceService service)
+    {
+        if (_voiceStatus is not { } status)
+            return;
+        VoicesNote.Text = VoiceUi.StatusNote(status, service.Recompute, _voicesWaiting);
+        VoicesNote.Visibility = VoicesNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The voices are computed for a new model in the background: the note counts, and at the end the status line is read again.</summary>
+    private void OnVoiceRecomputeChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (VoiceServices.Current is not { } service)
+            return;
+        if (service.Recompute is null)
+            _ = LoadVoiceStatusAsync(service);
+        else
+            ShowVoiceNote(service);
+    });
 
     private VoiceChoice? SelectedVoiceChoice =>
         VoicesModelCombo.SelectedIndex >= 0 && VoicesModelCombo.SelectedIndex < _voiceChoices.Count ? _voiceChoices[VoicesModelCombo.SelectedIndex] : null;
@@ -261,12 +302,16 @@ public sealed partial class HistorySettingsPage : Page
     {
         if (App.Services.GetService<IVoiceModelService>() is { } models)
             models.Changed += OnVoiceModelsChanged;
+        if (VoiceServices.Current is { } service)
+            service.RecomputeChanged += OnVoiceRecomputeChanged;
     }
 
     private void UnsubscribeVoiceModels()
     {
         if (App.Services.GetService<IVoiceModelService>() is { } models)
             models.Changed -= OnVoiceModelsChanged;
+        if (VoiceServices.Current is { } service)
+            service.RecomputeChanged -= OnVoiceRecomputeChanged;
     }
 
     private void OnVoiceModelsChanged() => DispatcherQueue.TryEnqueue(() =>
@@ -285,6 +330,14 @@ public sealed partial class HistorySettingsPage : Page
         var on = VoicesSwitch.IsOn;
         HistoryServices.UpdateHistorySettings(h => h.Speakers.Voices.Enabled = on);
         LoadVoicesLater();
+    }
+
+    private void VoicesUnknown_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        var on = VoicesUnknownSwitch.IsOn;
+        HistoryServices.UpdateHistorySettings(h => h.Speakers.Voices.RememberUnknown = on);
     }
 
     private void VoicesLive_Toggled(object sender, RoutedEventArgs e)

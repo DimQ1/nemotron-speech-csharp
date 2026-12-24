@@ -133,9 +133,9 @@ public class SpeakerModelAutoDownloaderTests
     // ── the real services behind the items ────────────────────────────────────
 
     [Theory]
-    [InlineData(false, 3)]
-    [InlineData(true, 2)]
-    public void Items_ShouldCoverTheDiarizerAndTheVoiceModels_AndLeaveTheHybridOffPhones(bool phone, int count)
+    [InlineData(false, 4, "redimnet2-b3")]
+    [InlineData(true, 2, "campplus-zh-en-advanced")]
+    public void Items_ShouldCoverTheDiarizerAndTheVoiceModels_AndFetchOnlyTheVoiceModelInUse(bool phone, int count, string fetched)
     {
         using var temp = new TempDirectory();
         var layout = new ModelStorageLayout(Path.Combine(temp.Path, "models"));
@@ -151,10 +151,11 @@ public class SpeakerModelAutoDownloaderTests
         Assert.Contains(items, i => i.Id == VoiceModelCatalog.CamPlus.Id);
         Assert.Equal(!phone, items.Any(i => i.Id == VoiceModelCatalog.Hybrid.Id));
         Assert.All(items, i => Assert.False(i.IsAvailable()));
+        Assert.Equal([DiarizationModelService.DeclinedKey, fetched], items.Where(i => i.IsMissing).Select(i => i.Id));
     }
 
     [Fact]
-    public async Task EndToEnd_AFreshStartDownloadsAllThreeIntoTheModelsRoot_AndADeletedOneStaysDeleted()
+    public async Task EndToEnd_AFreshStartDownloadsTheModelInUse_AChoiceBringsTheOtherOne_AndADeletedOneStaysDeleted()
     {
         using var temp = new TempDirectory();
         var root = Path.Combine(temp.Path, "models");
@@ -172,7 +173,8 @@ public class SpeakerModelAutoDownloaderTests
         transport.AddRepo(DiarizationModelCatalog.RepoId, diarizerFiles);
         using var downloads = new ModelDownloadManager(new HuggingFaceClient(transport), progressInterval: TimeSpan.FromMilliseconds(10));
         var choices = new VoiceModelServiceTests.RecordingChoices();
-        var factory = new VoiceEmbedderFactory(() => layout.DiarizationScanRoots, () => new VoiceLibrarySettings());
+        string? chosen = null;
+        var factory = new VoiceEmbedderFactory(() => layout.DiarizationScanRoots, () => new VoiceLibrarySettings { ModelId = chosen });
         var catalog = new[]
         {
             VoiceModelCatalog.CamPlus with { SizeBytes = cam.Length, Sha256 = Convert.ToHexStringLower(SHA256.HashData(cam)), RequiredFiles = ["NOTICE.md", "LICENSE"] },
@@ -182,7 +184,7 @@ public class SpeakerModelAutoDownloaderTests
                 RequiredFiles = ["NOTICE.md", "speaker_model.json", "licenses/LICENSE-3D-Speaker-Apache-2.0.txt", "licenses/LICENSE-NeMo-Apache-2.0.txt"],
             },
         };
-        using var voices = new VoiceModelService(downloads, factory, () => layout, catalog: catalog, choices: choices);
+        using var voices = new VoiceModelService(downloads, factory, () => layout, () => chosen, catalog: catalog, choices: choices);
         using var diarizer = new DiarizationModelService(downloads, () => layout, choices: choices);
         using var auto = SpeakerModelAutoDownloader.ForServices(diarizer, voices, choices, isPhone: false,
             startDelay: TimeSpan.FromMilliseconds(5), retryDelays: [TimeSpan.FromMilliseconds(20)]);
@@ -190,7 +192,12 @@ public class SpeakerModelAutoDownloaderTests
 
         // The diarizer files here are stand-ins, so its validation fails; the voice models are what this checks.
         auto.Start();
-        await WaitUntil(() => voices.StateOf(catalog[0]) == VoiceModelState.Active && voices.StateOf(catalog[1]) is VoiceModelState.Installed or VoiceModelState.Active);
+        await WaitUntil(() => voices.StateOf(catalog[0]) == VoiceModelState.Active);
+        await Task.Delay(100); // several rounds
+        Assert.Equal(VoiceModelState.NotInstalled, voices.StateOf(catalog[1])); // nobody chose it
+
+        chosen = catalog[1].Id;
+        await WaitUntil(() => voices.StateOf(catalog[1]) == VoiceModelState.Active);
 
         Assert.True(File.Exists(Path.Combine(root, "diarization", "campplus-zh-en-advanced-onnx", "model.onnx")));
         Assert.True(File.Exists(Path.Combine(root, "diarization", "campp-titanet-s-hybrid-onnx", "licenses", "LICENSE-NeMo-Apache-2.0.txt")));

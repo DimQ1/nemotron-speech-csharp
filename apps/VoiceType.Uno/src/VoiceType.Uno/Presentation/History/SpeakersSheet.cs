@@ -26,6 +26,11 @@ internal sealed partial class SpeakersSheet : ContentDialog
     private string? _mergeFrom;
     private bool _rebuilding;
 
+    // The voice line of every speaker on the screen, filled in when the library has answered (off the UI thread: it may be busy with a write).
+    private readonly Dictionary<string, (SpeakerPerson Person, Border Slot, VoiceRowState Shown)> _voiceRows = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, VoiceRowState> _voiceStates = new Dictionary<string, VoiceRowState>();
+    private int _voiceLoads;
+
     private SpeakersSheet(ISpeakerService service, string recordingId, string versionId)
     {
         _service = service;
@@ -163,6 +168,7 @@ internal sealed partial class SpeakersSheet : ContentDialog
     private void RebuildCore()
     {
         _list.Children.Clear();
+        _voiceRows.Clear();
         var layer = Layer;
         if (layer is null)
         {
@@ -181,6 +187,8 @@ internal sealed partial class SpeakersSheet : ContentDialog
 
         foreach (var person in SpeakersUi.ByTalkTime(layer))
             _list.Children.Add(Row(layer, person, merging));
+        if (!merging)
+            _ = LoadVoiceRowsAsync();
     }
 
     private UIElement Row(SpeakerLayerView layer, SpeakerPerson person, bool merging)
@@ -239,8 +247,12 @@ internal sealed partial class SpeakersSheet : ContentDialog
             text.Children.Add(box);
         }
         text.Children.Add(new TextBlock { Text = SpeakersUi.StatLine(stat), FontSize = 12, Opacity = 0.75 });
-        if (!merging && VoiceRow(person) is { } voiceRow)
-            text.Children.Add(voiceRow);
+        if (!merging)
+        {
+            var slot = new Border();
+            text.Children.Add(slot);
+            ShowVoiceRow(person, slot, _voiceStates.GetValueOrDefault(person.Id) ?? VoiceRowState.Hidden);
+        }
         if (!merging && SpeakersUi.MergeHint(layer, person) is { } hint)
         {
             text.Children.Add(new TextBlock { Text = hint, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"] });
@@ -319,16 +331,54 @@ internal sealed partial class SpeakersSheet : ContentDialog
         return Task.CompletedTask;
     }
 
-    /// <summary>The voice library line of a speaker (opt-in; hidden while voices are off): Remember / remembered / "Maybe Anna?" Yes No.</summary>
-    private UIElement? VoiceRow(SpeakerPerson person)
+    /// <summary>
+    /// Asks the voice library about every speaker and changes the lines that say something else now. Runs after every rebuild, so also when a name typed here has
+    /// reached the library: that work ends with a change of the recording.
+    /// </summary>
+    private async Task LoadVoiceRowsAsync()
     {
-        var service = VoiceServices.Current;
-        var state = VoiceUi.Describe(service, HistoryServices.Recordings.Get(_recordingId)?.Manifest, person.Id);
-        if (service is null || state.Kind == VoiceRowKind.Hidden)
+        if (VoiceServices.Current is not { } service)
+            return;
+        var load = ++_voiceLoads;
+        var recordingId = _recordingId;
+        try
+        {
+            var states = await Task.Run(() => VoiceUi.DescribeAll(service, HistoryServices.Recordings.Get(recordingId)?.Manifest));
+            if (load != _voiceLoads)
+                return;
+            _voiceStates = states;
+            foreach (var (id, (person, slot, shown)) in _voiceRows.ToArray())
+            {
+                var state = states.GetValueOrDefault(id) ?? VoiceRowState.Hidden;
+                if (state != shown)
+                    ShowVoiceRow(person, slot, state);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[VoiceType.Uno] The voices of the speakers could not be read: {ex.Message}");
+        }
+    }
+
+    private void ShowVoiceRow(SpeakerPerson person, Border slot, VoiceRowState state)
+    {
+        _voiceRows[person.Id] = (person, slot, state);
+        slot.Child = VoiceRow(person, state);
+        slot.Visibility = slot.Child is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// The voice library line of a speaker (opt-in; hidden while voices are off): Remember / remembered / "this number stays the same" / "Maybe Anna?" Yes No.
+    /// </summary>
+    private UIElement? VoiceRow(SpeakerPerson person, VoiceRowState state)
+    {
+        if (VoiceServices.Current is not { } service || state.Kind == VoiceRowKind.Hidden)
             return null;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         switch (state.Kind)
         {
+            case VoiceRowKind.Numbered:
+                return new TextBlock { Text = Loc.T("Voices.Row.Number"), FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap };
             case VoiceRowKind.CanRemember:
                 var remember = new Button { Content = Loc.T("Voices.Row.Remember"), MinHeight = 44 };
                 AutomationProperties.SetName(remember, Loc.F("Voices.Row.RememberName", person.Name));
@@ -370,9 +420,10 @@ internal sealed partial class SpeakersSheet : ContentDialog
                 };
                 var no = new Button { Content = Loc.T("Voices.Row.No"), MinHeight = 44 };
                 AutomationProperties.SetName(no, Loc.F("Voices.Row.NoName", state.Name ?? ""));
-                no.Click += (_, _) =>
+                no.Click += async (_, _) =>
                 {
-                    service.RejectSuggestion(_recordingId, person.Id);
+                    yes.IsEnabled = no.IsEnabled = false;
+                    await Task.Run(() => service.RejectSuggestion(_recordingId, person.Id));
                     Rebuild();
                 };
                 row.Children.Add(yes);

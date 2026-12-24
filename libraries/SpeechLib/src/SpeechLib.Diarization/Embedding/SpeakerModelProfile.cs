@@ -85,6 +85,15 @@ public sealed record SpeakerThresholdRule
     public double DuplicateThresholdOneClip { get; init; } = 0.54;
 
     /// <summary>
+    /// Added to <see cref="DuplicateThreshold"/> when two remembered voices are put together WITHOUT asking the user (numbers of unknown people that turn out to be one
+    /// person): at the duplicate threshold itself 0 to 15 % of such merges joined two different people among 300 strangers, with this margin at most 1.3 %.
+    /// </summary>
+    public const double MergeMargin = 0.05;
+
+    /// <summary>Two voices made from at least <see cref="LongEnrolmentSeconds"/> each are one person without a question from this cosine on.</summary>
+    public double MergeThreshold => DuplicateThreshold + MergeMargin;
+
+    /// <summary>
     /// The first percentile of same-person scores for an enrolment of at least <see cref="LongEnrolmentSeconds"/>: a correct assignment falls below it in
     /// about 1 to 2 % of the cases (section 12.8). Measured on same-session data; <see cref="SameNameMargin"/> is taken off for real use.
     /// </summary>
@@ -203,6 +212,23 @@ public sealed record SpeakerThresholdRule
         },
     };
 
+    /// <summary>
+    /// ReDimNet2 b3: accept 0.482 + 0.080 log10 L (Russian, "auto" and every other language), English 0.447 + 0.066 log10 L; suggest T - 0.052, duplicate 0.61 / 0.53,
+    /// same name 0.640 / 0.446; +0.015 for 5 s of speech, +0.028 from 8 s, +0.03 against a person enrolled with 12 s or more. Fitted by <c>tools/SpeakerIdBench/accuracy/fit_profile.py</c>
+    /// on the DEV people of Common Voice, checked on the TEST people: docs/research/asr/redimnet2-voices.md.
+    /// </summary>
+    public static SpeakerThresholdRule ReDimNet2B3 { get; } = new()
+    {
+        Intercept = 0.482, Slope = 0.080, SuggestOffset = 0.052,
+        DuplicateThreshold = 0.61, DuplicateThresholdOneClip = 0.53, SameNameThreshold = 0.640, SameNameThresholdOneClip = 0.446,
+        LongProbeBonus = 0.015, LongerProbeSeconds = 8, LongerProbeBonus = 0.028, EnrolmentBonus = 0.03,
+        Languages = new Dictionary<string, LanguageThreshold>
+        {
+            ["ru"] = new(0.482, 0.080),
+            ["en"] = new(0.447, 0.066),
+        },
+    };
+
     /// <summary>A model nobody measured (an unknown folder): the CAM++ values, marked unmeasured.</summary>
     public static SpeakerThresholdRule Unmeasured { get; } = CamPlus with { IsMeasured = false };
 }
@@ -234,13 +260,24 @@ public sealed record SpeakerModelProfile(
     /// <summary>Other ids a model folder declares in <c>speaker_model.json</c> (the hybrid's <c>campplus-zh-en-adv+titanet-small-hybrid-v1</c>).</summary>
     public IReadOnlyList<string> DeclaredIds { get; init; } = [];
 
-    /// <summary>The model is the default of the app; CAM++ only (the maintainer decides when another model becomes the default).</summary>
+    /// <summary>The model is the default of the app (<see cref="SpeakerModelProfiles.Default"/>).</summary>
     public bool IsDefault => string.Equals(Id, SpeakerModelProfiles.Default.Id, StringComparison.Ordinal);
 }
 
-/// <summary>The models the app knows. CAM++ is the default; TitaNet is an alternative found only when its folder exists.</summary>
+/// <summary>
+/// The models the app knows, the preferred one first: ReDimNet2 b3 is the default, CAM++ takes its place where b3 is not installed (a phone, or until the download
+/// is there); TitaNet is an alternative found only when its folder exists.
+/// </summary>
 public static class SpeakerModelProfiles
 {
+    /// <summary>
+    /// ReDimNet2 b3 (Palabra.ai, MIT), 19 MB, 192 dimensions, raw waveform in, batch 1. Names 82 to 91 % of the people from another recording that the hybrid names
+    /// 57 to 75 % of; 120 to 160 ms of CPU per 3 s window (CAM++ 30, the hybrid 56).
+    /// </summary>
+    public static SpeakerModelProfile ReDimNet2B3 { get; } = new(
+        "redimnet2-b3", 1, SpeakerEmbeddingModelLocator.ReDimNet2B3FolderName, "ReDimNet2 b3", 192,
+        SpeakerFeatureKind.Waveform, SpeakerThresholdRule.ReDimNet2B3);
+
     /// <summary>3D-Speaker CAM++ zh-en advanced, 28 MB, 192 dimensions, Kaldi fbank.</summary>
     public static SpeakerModelProfile CamPlus { get; } = new(
         "campplus-zh-en-advanced", 1, SpeakerEmbeddingModelLocator.CamPlusFolderName, "3D-Speaker CAM++ (zh-en)", 192,
@@ -265,11 +302,14 @@ public static class SpeakerModelProfiles
         "campp-titanet-s-hybrid", 1, SpeakerEmbeddingModelLocator.HybridFolderName, "CAM++ + TitaNet-small", 384,
         SpeakerFeatureKind.Waveform, SpeakerThresholdRule.Hybrid) { DeclaredIds = ["campplus-zh-en-adv+titanet-small-hybrid-v1"] };
 
-    /// <summary>All known profiles; the first is the default.</summary>
-    public static IReadOnlyList<SpeakerModelProfile> All { get; } = [CamPlus, Hybrid, TitaNetLarge, TitaNetSmall];
+    /// <summary>
+    /// All known profiles in the order of preference: the first installed one is used when the user chose none. The hybrid stands after CAM++ although it is more
+    /// accurate: it was never the default, and every change of the model means computing the remembered voices again.
+    /// </summary>
+    public static IReadOnlyList<SpeakerModelProfile> All { get; } = [ReDimNet2B3, CamPlus, Hybrid, TitaNetLarge, TitaNetSmall];
 
-    /// <summary>The default model (CAM++).</summary>
-    public static SpeakerModelProfile Default => CamPlus;
+    /// <summary>The default model (ReDimNet2 b3).</summary>
+    public static SpeakerModelProfile Default => ReDimNet2B3;
 
     /// <summary>The profile of an id (<see cref="SpeakerModelProfile.Id"/> or its <see cref="SpeakerModelProfile.Space"/>), or null.</summary>
     public static SpeakerModelProfile? ById(string? id) =>

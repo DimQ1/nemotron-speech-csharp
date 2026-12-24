@@ -96,6 +96,7 @@
   "Speakers.Job.CountingTalkTime": "Spreektijd berekenen…",
   "Speakers.Job.SummarySkipped": "Samenvatting overgeslagen: het Gemma-model is niet geïnstalleerd",
   "Speakers.Directory.DefaultName": "Spreker {0}",
+  "Speakers.Directory.VoiceName": "Stem {0}",
   "Speakers.Directory.Unknown": "Spreker",
   "Speakers.Model.NotInstalled": "Model niet geïnstalleerd",
   "Speakers.Model.Status": "{0} · {1} MB",

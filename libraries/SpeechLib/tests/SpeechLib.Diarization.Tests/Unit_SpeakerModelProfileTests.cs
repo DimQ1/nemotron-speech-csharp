@@ -46,9 +46,12 @@ public sealed class Unit_SpeakerModelProfileTests : IDisposable
         Assert.Equal(SpeakerThresholdRule.CamPlus.Accept(100, 3) + bonus, SpeakerThresholdRule.CamPlus.Accept(100, seconds), 9);
 
     [Fact]
-    public void Profiles_ShouldHaveUniqueSpacesAndCamPlusAsDefault()
+    public void Profiles_ShouldHaveUniqueSpacesAndReDimNet2AsDefault()
     {
-        Assert.Same(SpeakerModelProfiles.CamPlus, SpeakerModelProfiles.Default);
+        Assert.Same(SpeakerModelProfiles.ReDimNet2B3, SpeakerModelProfiles.Default);
+        Assert.Equal("redimnet2-b3@1", SpeakerModelProfiles.Default.Space);
+        Assert.Equal(192, SpeakerModelProfiles.Default.Dimension);
+        Assert.Equal(SpeakerFeatureKind.Waveform, SpeakerModelProfiles.Default.FrontEnd);
         Assert.Equal(SpeakerModelProfiles.All.Count, SpeakerModelProfiles.All.Select(p => p.Space).Distinct().Count());
         Assert.True(SpeakerModelProfiles.CamPlus.Thresholds.IsMeasured);
         Assert.True(SpeakerModelProfiles.TitaNetLarge.Thresholds.IsMeasured);
@@ -84,14 +87,16 @@ public sealed class Unit_SpeakerModelProfileTests : IDisposable
     }
 
     [Fact]
-    public void FindAll_ShouldListInstalledModelsWithCamPlusFirst()
+    public void FindAll_ShouldListInstalledModelsInTheOrderOfPreference()
     {
         Install(SpeakerEmbeddingModelLocator.TitaNetSmallFolderName);
         Install(SpeakerEmbeddingModelLocator.CamPlusFolderName);
+        Install(SpeakerEmbeddingModelLocator.ReDimNet2B3FolderName);
         var found = SpeakerEmbeddingModelLocator.FindAll([_root]);
-        Assert.Equal(["campplus-zh-en-advanced@1", "titanet-small@1"], found.Select(d => d.Space));
-        Assert.Equal(SpeakerFeatureKind.NemoMel, found[1].Features);
-        Assert.Equal(192, found[1].Dimension);
+        Assert.Equal(["redimnet2-b3@1", "campplus-zh-en-advanced@1", "titanet-small@1"], found.Select(d => d.Space));
+        Assert.Equal(SpeakerFeatureKind.Waveform, found[0].Features);
+        Assert.Equal(SpeakerFeatureKind.NemoMel, found[2].Features);
+        Assert.Equal(192, found[2].Dimension);
     }
 
     [Fact]

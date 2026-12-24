@@ -142,4 +142,52 @@ public sealed class LiveVoiceNamerTests
         }
         Assert.Equal("Speaker 2", LiveSpeakerNames.Display(1, 2, n => "Speaker " + n));
     }
+
+    /// <summary>Speaks <paramref name="seconds"/> into a channel the way the live probe does: a window whenever the namer wants one. Returns the times of the windows.</summary>
+    private static List<double> Speak(LiveVoiceNamer namer, int channel, float[] voice, double seconds)
+    {
+        var windows = new List<double>();
+        var fresh = 0.0;
+        for (var t = 0.1; t <= seconds + 1e-6; t += 0.1)
+        {
+            fresh += 0.1;
+            if (fresh + 1e-6 < namer.FreshSecondsNeeded(channel))
+                continue;
+            namer.OnWindow(channel, voice, fresh);
+            windows.Add(Math.Round(t, 1));
+            fresh = 0;
+        }
+        return windows;
+    }
+
+    [Fact]
+    public void ASettledName_ShouldCostAWindowOnlyNowAndThen()
+    {
+        var namer = new LiveVoiceNamer(People(("Anna", VoiceFakes.Vector(0))), Profile);
+        Speak(namer, 0, VoiceFakes.AtCosine(0, 0.9), 4.0);
+        Assert.Equal(new LiveSpeakerLabel("Anna", false), namer.NameOf(0));     // as early as with a window every second
+        Assert.InRange(Speak(namer, 0, VoiceFakes.AtCosine(0, 0.9), 120).Count, 12, 20);
+        Assert.Equal("Anna", namer.NameOf(0)!.Name);
+    }
+
+    [Fact]
+    public void AnUnknownVoice_ShouldBeAskedLessOften_ButNamedSoonAfterItFits()
+    {
+        var namer = new LiveVoiceNamer(People(("Anna", VoiceFakes.Vector(0))), Profile);
+        Assert.InRange(Speak(namer, 0, VoiceFakes.Vector(5), 120).Count, 20, 32);
+        Assert.Null(namer.NameOf(0));
+        Speak(namer, 0, VoiceFakes.AtCosine(0, 0.97), 20);                      // another person on the channel
+        Assert.Equal("Anna", namer.NameOf(0)?.Name);
+    }
+
+    [Fact]
+    public void ANameThatStopsFitting_ShouldBeCheckedCloselyAndDropped()
+    {
+        var namer = new LiveVoiceNamer(People(("Anna", VoiceFakes.Vector(0)), ("Mark", VoiceFakes.Vector(1))), Profile);
+        Speak(namer, 0, VoiceFakes.AtCosine(0, 0.95), 60);
+        Assert.Equal("Anna", namer.NameOf(0)!.Name);
+        var windows = Speak(namer, 0, VoiceFakes.AtCosine(1, 0.95), 25);
+        Assert.Equal(new LiveSpeakerLabel("Mark", false), namer.NameOf(0));
+        Assert.True(windows.Zip(windows.Skip(1), (a, b) => b - a).Min() < 2, "no close rounds");
+    }
 }

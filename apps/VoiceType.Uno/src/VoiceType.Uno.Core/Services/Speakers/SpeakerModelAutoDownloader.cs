@@ -47,11 +47,16 @@ public sealed class SettingsSpeakerModelChoices(SettingsStore settings) : ISpeak
 
 /// <summary>One model the app fetches on its own.</summary>
 /// <param name="Id">The key of <see cref="ISpeakerModelChoices"/> (<c>diarization</c> or a voice model id).</param>
-public sealed record AutoModelItem(string Id, Func<bool> IsAvailable, Func<bool> IsDownloading, Action StartAutomatic);
+/// <param name="IsWanted">False while the app has no use for the model (a voice model that is neither the default nor chosen); null = always wanted.</param>
+public sealed record AutoModelItem(string Id, Func<bool> IsAvailable, Func<bool> IsDownloading, Action StartAutomatic, Func<bool>? IsWanted = null)
+{
+    /// <summary>One round would start it, unless the user declined it.</summary>
+    public bool IsMissing => IsWanted?.Invoke() != false && !IsAvailable() && !IsDownloading();
+}
 
 /// <summary>
-/// Downloads the small speaker models in the background, without a question: the diarizer (INT8), the CAM++ voice model and the hybrid voice model
-/// (desktop only). A short while after start, and again later after a failure, whatever is missing, not downloading and not declined by the user
+/// Downloads the small speaker models in the background, without a question: the diarizer (INT8) and the voice model the app uses (the default of the
+/// device: ReDimNet2 b3, on a phone CAM++; or the one chosen in Settings). A short while after start, and again later after a failure, whatever is missing, not downloading and not declined by the user
 /// goes into the shared downloader (resume, size and SHA-256 check, atomic install). It never shows a dialog; progress is the quiet status of the
 /// model lists. The app works without any of them, so a failure is only retried.
 /// </summary>
@@ -82,7 +87,8 @@ public sealed class SpeakerModelAutoDownloader : IDisposable
 
     /// <summary>
     /// The models of this platform. A phone gets the diarizer and CAM++ (the History speaker detection and "Remember voices" run on a phone offline,
-    /// with these two); the hybrid needs about twice the processor time of CAM++ and is not offered there.
+    /// with these two); the larger voice models are not offered there. Of the voice models only the one in use is fetched: a model that is on the disk
+    /// already stays, one that nobody chose is not downloaded.
     /// </summary>
     public static SpeakerModelAutoDownloader ForServices(
         IDiarizationModelService diarization, IVoiceModelService voices, ISpeakerModelChoices choices, bool isPhone,
@@ -106,14 +112,15 @@ public sealed class SpeakerModelAutoDownloader : IDisposable
             items.Add(new AutoModelItem(captured.Id,
                 () => voices.StateOf(captured) is VoiceModelState.Installed or VoiceModelState.Active,
                 () => voices.StateOf(captured) == VoiceModelState.Downloading,
-                () => voices.StartAutomaticDownload(captured)));
+                () => voices.StartAutomaticDownload(captured),
+                () => voices.Selected.Id == captured.Id));
         }
         return items;
     }
 
     /// <summary>The models that one round would start now.</summary>
     public IReadOnlyList<string> Missing() =>
-        _items.Where(i => !i.IsAvailable() && !i.IsDownloading() && !_choices.IsDeclined(i.Id)).Select(i => i.Id).ToList();
+        _items.Where(i => i.IsMissing && !_choices.IsDeclined(i.Id)).Select(i => i.Id).ToList();
 
     /// <summary>One round: starts every missing model that the user did not decline. Returns the ids started.</summary>
     public IReadOnlyList<string> RunOnce()
@@ -121,7 +128,7 @@ public sealed class SpeakerModelAutoDownloader : IDisposable
         var started = new List<string>();
         foreach (var item in _items)
         {
-            if (item.IsAvailable() || item.IsDownloading() || _choices.IsDeclined(item.Id))
+            if (!item.IsMissing || _choices.IsDeclined(item.Id))
                 continue;
             try
             {

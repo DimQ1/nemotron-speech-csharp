@@ -96,6 +96,7 @@
   "Speakers.Job.CountingTalkTime": "Konuşma süresi hesaplanıyor…",
   "Speakers.Job.SummarySkipped": "Özet atlandı: Gemma modeli yüklü değil",
   "Speakers.Directory.DefaultName": "Konuşmacı {0}",
+  "Speakers.Directory.VoiceName": "Ses {0}",
   "Speakers.Directory.Unknown": "Konuşmacı",
   "Speakers.Model.NotInstalled": "Model yüklü değil",
   "Speakers.Model.Status": "{0} · {1} MB",

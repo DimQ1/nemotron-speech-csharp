@@ -93,6 +93,7 @@
   "Speakers.Job.CountingTalkTime": "발언 시간을 계산하는 중…",
   "Speakers.Job.SummarySkipped": "요약 건너뜀: Gemma 모델이 설치되어 있지 않음",
   "Speakers.Directory.DefaultName": "화자 {0}",
+  "Speakers.Directory.VoiceName": "음성 {0}",
   "Speakers.Directory.Unknown": "화자",
   "Speakers.Model.NotInstalled": "모델이 설치되지 않음",
   "Speakers.Model.Status": "{0} · {1} MB",

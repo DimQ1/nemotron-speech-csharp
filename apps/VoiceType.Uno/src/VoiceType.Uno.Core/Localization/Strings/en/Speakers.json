@@ -96,6 +96,7 @@
   "Speakers.Job.CountingTalkTime": "Counting talk time…",
   "Speakers.Job.SummarySkipped": "Summary skipped: the Gemma model is not installed",
   "Speakers.Directory.DefaultName": "Speaker {0}",
+  "Speakers.Directory.VoiceName": "Voice {0}",
   "Speakers.Directory.Unknown": "Speaker",
   "Speakers.Model.NotInstalled": "Model not installed",
   "Speakers.Model.Status": "{0} · {1} MB",

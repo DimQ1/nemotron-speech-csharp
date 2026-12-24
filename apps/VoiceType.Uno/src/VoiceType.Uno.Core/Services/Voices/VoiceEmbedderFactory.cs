@@ -5,9 +5,9 @@ using VoiceType.Uno.Services;
 namespace VoiceType.Uno.Voices;
 
 /// <summary>
-/// Finds the speaker-embedding models under <c>&lt;models root&gt;/diarization</c> (<see cref="SpeakerEmbeddingModelLocator"/>: CAM++, and TitaNet
-/// when its folder is there) and loads the one the settings select. CAM++ is the default; an unknown or missing choice falls back to it,
-/// then to any installed model.
+/// Finds the speaker-embedding models under <c>&lt;models root&gt;/diarization</c> (<see cref="SpeakerEmbeddingModelLocator"/>) and loads the one the
+/// settings select. Without a choice, or while the chosen one is not installed, it is the first installed one in the order of
+/// <see cref="SpeakerModelProfiles.All"/>: ReDimNet2 b3, CAM++, the hybrid, a TitaNet folder.
 /// </summary>
 public sealed class VoiceEmbedderFactory(
     Func<IReadOnlyList<string>> modelRoots, Func<VoiceLibrarySettings> settings, Func<string>? compute = null) : IVoiceEmbedderFactory
@@ -41,14 +41,17 @@ public sealed class VoiceEmbedderFactory(
         if (found.Count == 0)
             return null;
         var wanted = SpeakerModelProfiles.ById(settings().ModelId);
-        return found.FirstOrDefault(d => wanted is not null && d.Profile.Id == wanted.Id)
-            ?? found.FirstOrDefault(d => d.Profile.Id == SpeakerModelProfiles.Default.Id)
-            ?? found[0];
+        return found.FirstOrDefault(d => wanted is not null && d.Profile.Id == wanted.Id) ?? found[0];
     }
 
-    public IVoiceEmbedder? Create()
+    public IVoiceEmbedder? Create() => Create(Descriptor());
+
+    public IVoiceEmbedder? Create(string space) =>
+        Create(SpeakerEmbeddingModelLocator.FindAll(modelRoots()).FirstOrDefault(d => d.Space == space));
+
+    private IVoiceEmbedder? Create(SpeakerEmbeddingModelDescriptor? descriptor)
     {
-        if (Descriptor() is not { } descriptor)
+        if (descriptor is null)
             return null;
         var provider = ProviderFor();
         var embedder = SpeakerEmbedder.Load(new SpeakerEmbedderOptions

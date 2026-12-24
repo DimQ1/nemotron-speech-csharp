@@ -1,9 +1,10 @@
 using SpeechLib.Diarization;
+using VoiceType.Uno.History;
 
 namespace VoiceType.Uno.Voices;
 
 /// <summary>What the live screen shows for a speaker channel instead of "Speaker N".</summary>
-/// <param name="Name">The library name.</param>
+/// <param name="Name">The library name, or "Voice 12" for an unfamiliar person who is remembered under a number.</param>
 /// <param name="IsSuggestion">Shown as a question ("Anna?"): the match is not firm yet.</param>
 public sealed record LiveSpeakerLabel(string Name, bool IsSuggestion);
 
@@ -60,6 +61,15 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
     /// <summary>Speech the probe length is capped at (longer speech is not measured: spike 11.6).</summary>
     public const double MaxProbeSeconds = 8;
 
+    /// <summary>A channel whose name is settled is checked again after so much new speech; the one of somebody unknown after <see cref="UnknownCheckSeconds"/>.</summary>
+    public const double SettledCheckSeconds = 8;
+    public const double UnknownCheckSeconds = 5;
+
+    // Close rounds: at the start of a channel, when a new name has to be confirmed, and when the voice stops fitting the name.
+    private const int StartRounds = 7;
+    private const int ConfirmingRounds = 2;
+    private const int DoubtRounds = 4;
+
     private const int ConfirmRounds = 2;
     private const int DropRounds = 3;
 
@@ -75,7 +85,7 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
     /// <param name="language">The recognition language of the recording (ru, en, auto, null): picks the rule's accept line of that language.</param>
     public LiveVoiceNamer(IReadOnlyList<VoicePerson> library, SpeakerModelProfile profile, string? language = null)
     {
-        _library = library;
+        _library = library.Where(p => p.Vectors.Exists(v => v.Space == profile.Space)).ToList();
         _profile = profile;
         _language = language;
     }
@@ -91,6 +101,7 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
     {
         public readonly List<float[]> Windows = [];
         public double Seconds;
+        public int CloseRounds = StartRounds;
         public string? Named;          // sticky named library person
         public double NamedScore;
         public string? Candidate;      // what the last evaluations pointed at
@@ -114,7 +125,10 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
             state.Windows.Add(vector);
             if (state.Windows.Count > MaxWindows)
                 state.Windows.RemoveAt(0);
-            state.Seconds = Math.Min(MaxProbeSeconds, state.Seconds + Math.Max(0, freshSeconds));
+            // Of speech that passed between two checks only one window was looked at.
+            state.Seconds = Math.Min(MaxProbeSeconds, state.Seconds + Math.Clamp(freshSeconds, 0, LiveChannelEmbeddingProbe.WindowSeconds));
+            if (state.CloseRounds > 0)
+                state.CloseRounds--;
             changed = Evaluate();
             if (changed)
                 _version++;
@@ -123,11 +137,26 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
             Changed?.Invoke();
     }
 
+    /// <summary>
+    /// New speech of a channel after which another window is worth its cost: every second at the start (a name appears after about 4 s of speech), then only a check
+    /// from time to time; back to close rounds as soon as something does not fit. Measured: 3 windows without overlap name as well as 6 overlapping ones
+    /// (docs/research/asr/redimnet2-voices.md).
+    /// </summary>
+    public double FreshSecondsNeeded(int channel)
+    {
+        lock (_gate)
+        {
+            if (!_channels.TryGetValue(channel, out var state))
+                return _profile.Thresholds.MinSuggestSeconds; // less speech cannot even be suggested
+            if (state.CloseRounds > 0)
+                return state.Seconds < _profile.Thresholds.MinAcceptSeconds + 1 ? 1 : 1.5;
+            return state.Named is null ? UnknownCheckSeconds : SettledCheckSeconds;
+        }
+    }
+
     private bool Evaluate()
     {
         var rule = _profile.Thresholds;
-        var space = _profile.Space;
-        var libraryCount = _library.Count(p => p.Vectors.Any(v => v.Space == space));
         var before = Snapshot();
 
         // Held names first: sticky unless three rounds below the same-name threshold.
@@ -137,8 +166,13 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
                 continue;
             var held = _library.FirstOrDefault(p => p.Id == state.Named);
             var own = held is null ? null : VoiceMatcher.Score(probe, held, _profile);
+            // The mean of the last windows follows a change of the person slowly; the newest window alone is enough to look closer.
+            if (state.BelowRounds == 0 && state.CloseRounds == 0 && held is not null
+                && VoiceMatcher.Score(probe with { Centroid = state.Windows[^1] }, held, _profile) < rule.SameName(0))
+                state.CloseRounds = DoubtRounds;
             if (own is null || own < rule.SameName(SpeakerThresholdRule.LongEnrolmentSeconds))
             {
+                state.CloseRounds = Math.Max(state.CloseRounds, DoubtRounds);
                 if (++state.BelowRounds >= DropRounds)
                 {
                     state.Named = null;
@@ -153,14 +187,13 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
         }
 
         var takenIds = _channels.Values.Where(s => s.Named is not null).Select(s => s.Named!).ToHashSet();
-        var takenNames = _library.Where(p => takenIds.Contains(p.Id)).Select(p => p.Name).ToList();
 
         // Everything else is matched together so two channels never get the same person.
         var open = _channels.Where(kv => kv.Value.Named is null || ReplaceCandidate(kv.Value)).ToList();
         var probes = open.Select(kv => (kv, Probe: Probe(kv.Value))).Where(x => x.Probe is not null).ToList();
-        if (probes.Count > 0 && libraryCount > 0)
+        if (probes.Count > 0 && _library.Count > 0)
         {
-            var matches = VoiceMatcher.Identify(probes.Select(x => x.Probe!).ToList(), _library, _profile, takenNames, _language);
+            var matches = VoiceMatcher.Identify(probes.Select(x => x.Probe!).ToList(), _library, _profile, null, _language, takenIds);
             for (var i = 0; i < probes.Count; i++)
                 Apply(probes[i].kv.Value, matches[i]);
         }
@@ -188,6 +221,7 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
             }
             else if (s.Named is null)
             {
+                s.CloseRounds = Math.Max(s.CloseRounds, ConfirmingRounds);
                 s.Suggested = id;   // shown as a question until the second round agrees
                 s.SuggestedScore = m.Score;
             }
@@ -225,11 +259,16 @@ public sealed class LiveVoiceNamer : ILiveSpeakerNames
                 return null;
             var id = state.Named ?? state.Suggested;
             var person = id is null ? null : _library.FirstOrDefault(p => p.Id == id);
-            return person is null ? null : new LiveSpeakerLabel(person.Name, state.Named is null);
+            if (person is null)
+                return null;
+            // "Voice 12?" says nothing to anybody: a number is shown when it is sure.
+            return person.IsNamed ? new LiveSpeakerLabel(person.Name, state.Named is null)
+                : state.Named is not null && person.Number is { } number ? new LiveSpeakerLabel(VoiceType.Uno.History.SpeakerDirectory.VoiceName(number), false)
+                : null;
         }
     }
 
-    /// <summary>The outcome per channel for the saved run (named and suggested ones only).</summary>
+    /// <summary>The outcome per channel for the saved run (named, numbered and suggested ones only).</summary>
     public IReadOnlyList<LiveVoiceResult> Results()
     {
         lock (_gate)

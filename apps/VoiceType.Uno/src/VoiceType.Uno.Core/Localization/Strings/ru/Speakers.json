@@ -102,6 +102,7 @@
   "Speakers.Job.CountingTalkTime": "Подсчёт времени речи…",
   "Speakers.Job.SummarySkipped": "Краткое содержание пропущено: модель Gemma не установлена",
   "Speakers.Directory.DefaultName": "Диктор {0}",
+  "Speakers.Directory.VoiceName": "Голос {0}",
   "Speakers.Directory.Unknown": "Диктор",
   "Speakers.Model.NotInstalled": "Модель не установлена",
   "Speakers.Model.Status": "{0} · {1} МБ",

@@ -45,7 +45,17 @@ public static class ThirdPartyNotices
 
     public static IReadOnlyList<ThirdPartyNotice> All { get; } =
     [
-        // ── Voice models (the two the app downloads, and what they are made of) ──
+        // ── Voice models (the ones the app downloads, and what they are made of) ──
+        new("redimnet2-b3", NoticeKind.VoiceModel,
+            "ReDimNet2 b3",
+            "Palabra.ai",
+            "MIT", "https://github.com/PalabraAI/redimnet2/blob/main/LICENSE",
+            "https://github.com/PalabraAI/redimnet2 ; downloaded from https://huggingface.co/" + VoiceModelRepos.ReDimNet2B3,
+            "ReDimNet2 b3 speaker model, Copyright (c) 2026 Palabra.ai, MIT licence. Yakovlev and Okhotnikov, \"ReDimNet2: Scaling Speaker Verification via "
+            + "Time-Pooled Dimension Reshaping\" (Interspeech 2026). The converted file is not published or endorsed by Palabra.ai.",
+            Changes: "Converted to ONNX with the audio front end inside the graph; weights under 1e-15 set to zero. The weights were not retrained.",
+            VoiceModelId: "redimnet2-b3"),
+
         new("campplus-zh-en-advanced", NoticeKind.VoiceModel,
             "3D-Speaker CAM++ (zh-en, \"common advanced\")",
             "The 3D-Speaker team (Alibaba)",
