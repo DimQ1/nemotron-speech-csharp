@@ -1,0 +1,21 @@
+docs/store/imports/fix-screenshot-order.py
+  s_28b2fc62be9d0d::t_b7b81635adbf77 1-43
+docs/store/imports/make-listing-v2.3.0.py
+  s_28b2fc62be9d0d::t_54f5691039ac41 10,27,39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aed8f862d22c328f5039635b2750274d1c69874f",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
