@@ -150,8 +150,12 @@ function Import-Meeting([string]$root, [string]$key, [datetime]$ended) {
     Write-Host $speakers
     $order = @($recording.turns | ForEach-Object { $_[0] } | Select-Object -Unique)
     $people = @(($speakers | ConvertFrom-Json).speakers | Sort-Object id)
-    if ($people.Count -ne $order.Count) { throw "$key : $($people.Count) speakers found, $($order.Count) speak" }
-    for ($i = 0; $i -lt $people.Count; $i++) {
+    if ($people.Count -ne $order.Count) {
+        # Do not guess which person is which: the recording stays as the app made it.
+        Write-Warning "$key : $($people.Count) speakers found, $($order.Count) speak"
+        $order = @()
+    }
+    for ($i = 0; $i -lt $order.Count; $i++) {
         if (-not $people[$i].hasOwnName) { Write-Host (Invoke-Mcp $root 'rename_speaker' @{ recordingId = $id; speaker = $people[$i].id; newName = $order[$i] }) }
         elseif ($people[$i].name -ne $order[$i]) { Write-Warning "$key : $($people[$i].id) is $($people[$i].name), the script says $($order[$i])" }
     }

@@ -72,6 +72,19 @@ jobs:
           ./tools/store-screenshots/ci/shoot.ps1 -Exe "$PWD/build/app/VoiceType.Uno.exe" -Models $env:MODELS
           -Audio "$PWD/work/audio" -Work "$PWD/work/run" -Out "$PWD/build/shots" -Langs $env:LANGS
 
+      - name: Collect the app's logs, settings and recordings
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($from in Get-ChildItem work/run -Directory -ErrorAction SilentlyContinue | Where-Object Name -match '^(seed|run-)') {
+            $to = "work/run/logs/$($from.Name)"; New-Item -ItemType Directory -Force $to | Out-Null
+            Get-ChildItem $from -File | Where-Object Name -ne 'mcp-token.txt' | Copy-Item -Destination $to
+            if (Test-Path "$from/sessions") {
+              Copy-Item "$from/sessions" $to -Recurse
+              Get-ChildItem "$to/sessions" -Recurse -Filter *.ogg | Remove-Item
+            }
+          }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

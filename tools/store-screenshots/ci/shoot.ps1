@@ -37,7 +37,7 @@ function Shoot-Language([string]$lang) {
 
     # 01 and 02: the meeting, live.
     Start-App $root @{ VOICETYPE_MEETING_FAKE = '1200' }
-    Set-Window 40 30 1330 990
+    Set-Window 30 30 1300 990
     $banner = $null
     for ($i = 0; $i -lt 240 -and -not $banner; $i++) { Start-Sleep -Milliseconds 500; $banner = Find-ById 'MeetingBannerRecord' }
     if (-not $banner) { throw 'no meeting offer' }
