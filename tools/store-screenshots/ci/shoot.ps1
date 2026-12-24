@@ -262,6 +262,7 @@ Set-ItemProperty $theme SystemUsesLightTheme 0 -Type DWord
 Set-ScreenSize 1920 1080
 Set-ScreenScale 150
 Start-Sleep 3
+$script:probeDir = "$Work\logs\"
 Disable-DoNotDisturb
 Show-Background
 

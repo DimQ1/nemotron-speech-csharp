@@ -59,6 +59,9 @@ using System.Runtime.InteropServices;
 public static class CiKeys {
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     public static void Chord(byte a, byte b) { keybd_event(a,0,0,UIntPtr.Zero); keybd_event(b,0,0,UIntPtr.Zero); keybd_event(b,0,2,UIntPtr.Zero); keybd_event(a,0,2,UIntPtr.Zero); }
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
+    public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
     public static void Key(byte a) { keybd_event(a,0,0,UIntPtr.Zero); keybd_event(a,0,2,UIntPtr.Zero); }
     [StructLayout(LayoutKind.Sequential)] public struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage, uEdge; public int l, t, r, b; public IntPtr lParam; }
     [DllImport("shell32.dll")] public static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
@@ -83,19 +86,24 @@ function Disable-DoNotDisturb {
     Set-ItemProperty $key NOC_GLOBAL_SETTING_TOASTS_ENABLED 1 -Type DWord
     $clock = Get-Buttons | Where-Object { $_.Current.Name -like 'Notifications*Do not disturb on*' } | Select-Object -First 1
     if (-not $clock) { 'do not disturb is not on'; return }
-    $clock.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep 3
+    $r = $clock.Current.BoundingRectangle
+    [CiKeys]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+    Start-Sleep 4
+    Save-Screen "$($script:probeDir)centre.png"
     $toggle = Get-Buttons | Where-Object { $_.Current.Name -match 'Do not disturb' -and $_.Current.Name -notlike 'Notifications*' } | Select-Object -First 1
     if ($toggle) {
         "toggle: $($toggle.Current.Name)"
         $p = $null
         if ($toggle.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle() }
         else { $toggle.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+        Start-Sleep 2
     }
     else { 'no toggle; buttons:'; Get-Buttons | ForEach-Object { "  $($_.Current.Name)" } | Select-Object -First 60 }
     Start-Sleep 2
     [CiKeys]::Key(0x1B)
     Start-Sleep 1
+    Get-Buttons | Where-Object { $_.Current.Name -like 'Notifications*' } | ForEach-Object { "now: $($_.Current.Name)" }
+    [void][CiKeys]::SetCursorPos(0, 500)
 }
 
 # A borderless window in one colour over the whole screen, in its own process (the app windows go above it).

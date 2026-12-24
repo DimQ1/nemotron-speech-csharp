@@ -12,6 +12,7 @@ Set-ScreenSize 1920 1080
 Set-ScreenScale 150
 Start-Sleep 3
 "after scale: $(Get-ScreenInfo)"
+$script:probeDir = "$Out/"
 Disable-DoNotDisturb
 Save-Screen "$Out/after-dnd.png"
 Show-Background
