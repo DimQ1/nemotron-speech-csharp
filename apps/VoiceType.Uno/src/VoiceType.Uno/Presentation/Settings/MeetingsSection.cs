@@ -54,20 +54,11 @@ internal sealed class MeetingsSection : SettingsSectionView
 
     private UIElement ProgramRow(MeetingProgram program)
     {
-        // A program that is off unless chosen has no "As above".
-        MeetingMode?[] choices = program.DefaultOff
-            ? [MeetingMode.Off, MeetingMode.Offer, MeetingMode.Auto]
-            : [null, MeetingMode.Off, MeetingMode.Offer, MeetingMode.Auto];
-        var own = Ctx.Live.Meetings.Override(program.Key) ?? (program.DefaultOff ? MeetingMode.Off : null);
+        var choices = MeetingSettings.ChoicesFor(program).ToList();
         var combo = Choice(
-            choices.Select(Title).ToArray(), Array.IndexOf(choices, own), program.Name, Array.IndexOf(choices, MeetingMode.Auto),
-            index => Change(s =>
-            {
-                if (choices[index] is not { } chosen || (program.DefaultOff && chosen == MeetingMode.Off))
-                    s.Programs.Remove(program.Key);
-                else
-                    s.Programs[program.Key] = chosen.ToString();
-            }));
+            choices.Select(Title).ToArray(), choices.IndexOf(Ctx.Live.Meetings.ChoiceFor(program)), program.Name,
+            choices.IndexOf(MeetingMode.Auto),
+            index => Change(s => s.Choose(program, choices[index])));
         return SettingsRows.Row(SettingsRows.Icon(Symbol.Contact), program.Name, null, combo);
     }
 

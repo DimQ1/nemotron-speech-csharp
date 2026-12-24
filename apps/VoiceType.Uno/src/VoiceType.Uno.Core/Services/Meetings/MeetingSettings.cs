@@ -44,6 +44,25 @@ public sealed class MeetingSettings
     public MeetingMode? Override(string programKey) =>
         Programs.TryGetValue(programKey, out var value) && Enum.TryParse<MeetingMode>(value, ignoreCase: true, out var mode) ? mode : null;
 
+    /// <summary>
+    /// What a program's row in Settings offers; null is "as above". A program that is off unless chosen has no "as above".
+    /// </summary>
+    public static IReadOnlyList<MeetingMode?> ChoicesFor(MeetingProgram program) => program.DefaultOff
+        ? [MeetingMode.Off, MeetingMode.Offer, MeetingMode.Auto]
+        : [null, MeetingMode.Off, MeetingMode.Offer, MeetingMode.Auto];
+
+    /// <summary>The choice the program's row shows.</summary>
+    public MeetingMode? ChoiceFor(MeetingProgram program) => Override(program.Key) ?? (program.DefaultOff ? MeetingMode.Off : null);
+
+    /// <summary>Stores a row's choice; what a program does anyway is not stored.</summary>
+    public void Choose(MeetingProgram program, MeetingMode? choice)
+    {
+        if (choice is not { } mode || (program.DefaultOff && mode == MeetingMode.Off))
+            Programs.Remove(program.Key);
+        else
+            Programs[program.Key] = mode.ToString();
+    }
+
     /// <summary>What applies to <paramref name="program"/> now (Off when the feature is off).</summary>
     public MeetingMode ModeFor(MeetingProgram program)
     {
