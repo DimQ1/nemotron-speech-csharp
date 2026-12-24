@@ -1,6 +1,6 @@
 # ReDimNet2 and ReDimNet2+ for remembered voices
 
-Status 2026-12-24, branch `feat/stable-voices`. What the app uses to recognise a voice, why, how the network was made about twice as fast without training, and what the
+Status 2026-12-24, in master for the next release after 2.2.0. What the app uses to recognise a voice, why, how the network was made about twice as fast without training, and what the
 library does with any number of people. Earlier documents: `speaker-identification-spike.md` (methods, conditions), `voice-library-phase2.md` (the library),
 `diarization-quality.md` (one speaker per reply).
 
@@ -144,10 +144,13 @@ replies are one person:
 | hybrid, 0.50 (as released in 2.2.0) | 10.6 | 11.5 | 10.3 | 10.7 | 12.8 | 11.6 | 10.9 | 3.8 | 10.3 |
 | **hybrid, 0.60** | 10.6 | 11.7 | 10.4 | 11.2 | 11.2 | 11.8 | 8.5 | 3.8 | **9.9** |
 
-So 0.55 for ReDimNet2+ and 0.60 for the others. ReDimNet2+ would be as good with 0.50, but then it misses the one meeting of four in which the diarization had really mixed two people up (IS1009a: 6.5 % of the speech lies outside the
-main person of its channel from 0.55 on, nothing at 0.50; diarized again in windows it had 11.7 % instead of 16.5 % wrong words, measured with CAM++). b3 and the hybrid miss it with either line. Within one recording the three models are equally good; the larger network pays for itself in noise, on the telephone and between recordings. The lines were chosen on the same
-recordings the table shows. Meetings of four stay alone with the new lines: the speech outside the main person of its channel is, IS1009a aside, at most 0.7 % with ReDimNet2+ and 0.6 % with b3 (near microphones) and 2.8 % with the hybrid (near and far); the job
-acts from 5 %.
+So 0.55 for ReDimNet2+ and 0.60 for the others (0.50 would do for ReDimNet2+ too, but see the last paragraph). Within one recording the three models are equally good; the larger network pays for itself in noise, on the telephone and
+between recordings. The lines were chosen on the same recordings the table shows.
+
+Meetings of four people that the diarization follows well stay alone: the speech outside the main person of its channel is at most 2.6 % with ReDimNet2+ (near and far microphones), 0.6 % with b3 (near) and 2.8 % with the hybrid (near and
+far); the job acts from 5 %. IS1009a (near) is the one meeting in which the diarization had really mixed two people up. The app's code (`tools/DiarizationEval --preset offline --post default --voices`) sees it with both ReDimNet2 models
+(6.4 %), reads the recording again in windows, and the diarization error falls from 15.1 to 8.2 %. The research script that made the table splits the speech a little differently: there ReDimNet2+ sees the mix only from 0.55 on,
+which is why 0.55 was taken.
 
 ## 6. When a live call looks at a voice
 
