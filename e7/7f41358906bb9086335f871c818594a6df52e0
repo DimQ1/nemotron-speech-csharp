@@ -1,0 +1,19 @@
+apps/VoiceType.Uno/src/VoiceType.Uno/App.xaml.cs
+  s_28b2fc62be9d0d::t_4127c6aa595555 438
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e77f41358906bb9086335f871c818594a6df52e0",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
