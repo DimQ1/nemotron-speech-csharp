@@ -1,9 +1,9 @@
 {
   "voices": {
     "Anna": "en_US-amy-medium",
-    "Marco": "en_US-ryan-medium",
-    "Priya": "en_GB-alba-medium",
-    "Tom": "en_GB-alan-medium"
+    "Marco": "en_US-joe-medium",
+    "Priya": "en_GB-jenny_dioco-medium",
+    "Tom": "en_GB-northern_english_male-medium"
   },
   "recordings": {
     "kickoff": {
