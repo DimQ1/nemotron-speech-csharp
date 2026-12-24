@@ -41,17 +41,6 @@
         ["Anna", "Great. Then we can send the test version to the hotels on Friday."],
         ["Tom", "I will prepare the release notes and share them with you tomorrow morning."]
       ]
-    },
-    "weeklyB": {
-      "title": "Weekly sync",
-      "turns": [
-        ["Anna", "Hi everyone, let us do a quick round. Where are we this week?"],
-        ["Marco", "The confirmation messages work now. They arrive in less than a minute, in all three languages."],
-        ["Tom", "I tested it on several phones. There is one problem on the smallest screen, where the price is cut off."],
-        ["Marco", "I can fix that today. I will put the price on a second line."],
-        ["Anna", "Great. Then we can send the test version to the hotels on Friday."],
-        ["Tom", "I will prepare the release notes and share them with you tomorrow morning."]
-      ]
     }
   }
 }

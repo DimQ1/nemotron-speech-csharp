@@ -30,8 +30,6 @@ def main():
     voices = {who: PiperVoice.load(voices_dir / f"{name}.onnx") for who, name in data["voices"].items()}
     noise = np.random.default_rng(1)
     for key, recording in data["recordings"].items():
-        if key == "weeklyB":
-            continue
         parts = [np.zeros(RATE)]
         for who, text in recording["turns"]:
             parts.append(speak(voices[who], text))
