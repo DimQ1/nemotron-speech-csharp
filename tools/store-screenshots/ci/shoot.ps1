@@ -47,7 +47,13 @@ function Shoot-Language([string]$lang) {
     # 06: the answer comes 12 s after the offer (the notification is gone by then); the transcript starts with what was said before it.
     while (((Get-Date) - $offered).TotalSeconds -lt 12) { Start-Sleep -Milliseconds 250 }
     $banner.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep 5
+    Start-Sleep 4
+    # The keyboard focus moves to "Clear transcript" when the banner goes: a click on an empty part of the header takes it off.
+    [CiKeys]::Click(900, 117)
+    [void][CiKeys]::SetCursorPos(1919, 500)
+    # A few seconds more until the first reply has its name (not more: the catching up line has to be there).
+    for ($i = 0; $i -lt 6 -and (Get-Text) -notmatch '(?m)^Anna\b'; $i++) { Start-Sleep -Milliseconds 500 }
+    Start-Sleep -Milliseconds 700
     Save-Screen "$dir\06-meeting-recording.png"
     Get-Text | Set-Content "$Work\logs\$lang-recording.txt" -Encoding utf8
     Set-Borderless
