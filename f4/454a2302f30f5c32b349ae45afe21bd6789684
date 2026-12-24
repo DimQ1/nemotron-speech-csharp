@@ -1,0 +1,23 @@
+LICENSE
+  s_28b2fc62be9d0d::t_4515e1b39423d2 1-21
+README.md
+  s_28b2fc62be9d0d::t_b8856e1ed63da3 268
+docs/privacy.html
+  s_28b2fc62be9d0d::t_ecf4f84c34f110 16,19-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f4454a2302f30f5c32b349ae45afe21bd6789684",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
