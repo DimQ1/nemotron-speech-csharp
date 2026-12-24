@@ -89,7 +89,7 @@ internal static class TranscriptCopyMenu
         IReadOnlyDictionary<int, string> names = new Dictionary<int, string>();
         try
         {
-            names = SpeakerExportOptions.From(SpeakerServices.Current?.GetLayer(recordingId, version), includeNames: true).NameBySegment;
+            (transcript, names) = SpeakerTurns.Split(transcript, SpeakerServices.Current?.GetLayer(recordingId, version));
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or KeyNotFoundException)
         {

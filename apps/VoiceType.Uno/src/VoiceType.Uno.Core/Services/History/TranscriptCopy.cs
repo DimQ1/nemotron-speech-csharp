@@ -36,7 +36,7 @@ public static class TranscriptCopy
         return list;
     }
 
-    /// <param name="speakers">Speaker name per segment index (<see cref="SpeakerExportOptions.NameBySegment"/>); null or empty = no names.</param>
+    /// <param name="speakers">Speaker name per segment index (<see cref="SpeakerTurns.Split"/>); null or empty = no names.</param>
     public static string Format(
         TranscriptDocument transcript, TranscriptCopyFormat format,
         IReadOnlyDictionary<int, string>? speakers = null, TranslationDocument? translation = null)

@@ -100,7 +100,7 @@ public sealed class McpHistoryTools
         var transcript = LoadTranscript(manifest.Id, version.Id);
 
         var layer = includeSpeakers ? _speakers?.GetLayer(manifest.Id, version.Id) : null;
-        var speakerNames = SpeakerExportOptions.From(layer, includeNames: true);
+        (transcript, var names) = SpeakerTurns.Split(transcript, layer);
 
         TranslationDocument? translation = null;
         TranslationInfo? translationInfo = null;
@@ -117,7 +117,6 @@ public sealed class McpHistoryTools
         }
 
         var window = Window(transcript, fromSeconds, toSeconds);
-        var names = speakerNames.IncludeNames ? speakerNames.NameBySegment : null;
 
         var body = includeTimestamps
             ? TranscriptExport.ToText(window, translation, names)
@@ -132,7 +131,7 @@ public sealed class McpHistoryTools
         if (HistoryUiFormat.ShortModel(version.Model) is { Length: > 0 } model)
             header.Append(" · ").Append(model);
         header.Append('\n');
-        if (layer is not null && speakerNames.IncludeNames)
+        if (layer is not null)
             header.Append("Speakers: ").Append(string.Join(", ", layer.People.Select(p => p.Name))).Append('\n');
         if (translationInfo is not null)
             header.Append("Translation: ").Append(translationInfo.TargetLanguage).Append('\n');
