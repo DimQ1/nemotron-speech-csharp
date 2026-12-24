@@ -256,9 +256,16 @@ public sealed partial class MainViewModel : ObservableObject
         _historyMaintenance.Problem += message => _scheduler.Post(() => SetStatus(() => message));
         _ = RunInBackgroundAsync(RefreshHistorySummaryAfterStartupAsync(), "Main.Status.HistoryError");
 
-        IsModelLoading = true;
-        SetModelStatus(() => Loc.T("Main.Model.Checking"));
-        _modelInitializationTask = InitializeModelAsync();
+        if (StartInBackground)
+        {
+            SetModelStatus(() => Loc.T("Main.Model.NoneLoaded"));
+        }
+        else
+        {
+            IsModelLoading = true;
+            SetModelStatus(() => Loc.T("Main.Model.Checking"));
+            _modelInitializationTask = InitializeModelAsync();
+        }
 
         // Raised on the UI thread; the pages are rebuilt, this singleton re-computes its texts.
         Loc.LanguageChanged += OnUiLanguageChanged;
@@ -1127,6 +1134,8 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task<LiveRecordingSession?> BeginHistorySessionAsync(DateTimeOffset? meetingStart = null)
     {
         var settings = _settingsStore.Snapshot();
+        if (meetingStart is not null)
+            settings.AudioSource = nameof(CaptureMode.Mix); // the snapshot only: what the meeting capture records
         var plan = LiveRecordingPlan.Decide(
             settings.History,
             injectText: IsInjectingText,
@@ -1478,6 +1487,7 @@ public sealed partial class MainViewModel : ObservableObject
                 _ = ReregisterHotkeysAsync();
             // The MCP server (desktop heads) follows its switch and port at once; a no-op while they are unchanged.
             ApplyMcpSettings(newSettings);
+            MeetingSettingsApplied?.Invoke(newSettings);
 
             var previousModelPath = _recognition.LoadedModelPath;
             var newModelPath = ModelPathResolver.FindExistingModelPath(newSettings) ?? newSettings.ModelPath;
@@ -1526,7 +1536,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 RefreshModelFlags();
                 SetModelStatus(() => Loc.T("Main.Model.Ready"));
-                if (Settings.AutoStartRecognition)
+                if (Settings.AutoStartRecognition && !StartInBackground && !IsRecording && !MeetingStarting)
                     _ = ToggleAsync();
             });
         }

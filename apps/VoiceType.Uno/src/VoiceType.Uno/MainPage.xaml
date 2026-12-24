@@ -480,6 +480,27 @@
                    Style="{StaticResource SecondaryLineStyle}"
                    TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
 
+        <!-- A meeting program uses the microphone (desktop heads, Settings > Meetings). -->
+        <Border Style="{StaticResource BannerStyle}"
+                Visibility="{x:Bind ViewModel.IsMeetingOfferVisible, Mode=OneWay}">
+          <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="{x:Bind ViewModel.MeetingOfferText, Mode=OneWay}"
+                       FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <Button Grid.Column="1" Content="{l:Tr Key=Meetings.Banner.Record}" MinHeight="44"
+                    AutomationProperties.AutomationId="MeetingBannerRecord"
+                    Command="{x:Bind ViewModel.RecordMeetingCommand}" />
+            <Button Grid.Column="2" Content="{l:Tr Key=Meetings.Banner.NotNow}" MinHeight="44"
+                    AutomationProperties.AutomationId="MeetingBannerDismiss"
+                    Command="{x:Bind ViewModel.DismissMeetingCommand}" />
+          </Grid>
+        </Border>
+
         <!-- A newer release on GitHub (UpdateService; never in the Store package). -->
         <Border Style="{StaticResource BannerStyle}"
                 Visibility="{x:Bind ViewModel.IsUpdateBannerVisible, Mode=OneWay}">

@@ -20,6 +20,7 @@ public sealed partial class MainViewModel : IMeetingRecorder
     private bool _meetingStopRequested;
     private bool _meetingCatchingUp;
     private long _meetingHeardAt;
+    private Task? _lastSaving;
 
     private Action? _meetingRecordingChanged;
     private Action? _meetingUserTookOver;
@@ -50,6 +51,20 @@ public sealed partial class MainViewModel : IMeetingRecorder
     /// app's startup.
     /// </summary>
     public bool UnloadModelAfterMeeting { get; set; }
+
+    public void ReportMeetingWatchError(Exception error) => SetStatus(() => Loc.F("Meetings.Status.Watch", error.Message));
+
+    /// <summary>Before quitting from the tray: ends a recording and waits until History has it.</summary>
+    public async Task FinishForExitAsync()
+    {
+        if (IsRecording || MeetingStarting)
+            ((IMeetingRecorder)this).Stop();
+        var deadline = Task.Delay(TimeSpan.FromMinutes(2));
+        while ((IsRecording || MeetingStarting) && !deadline.IsCompleted)
+            await Task.Delay(100);
+        if (_lastSaving is { } saving)
+            await Task.WhenAny(saving, deadline);
+    }
 
     void IMeetingRecorder.Stop()
     {
@@ -227,6 +242,7 @@ public sealed partial class MainViewModel : IMeetingRecorder
     /// <summary>Recording stopped (UI thread): the overrides end, and missing text is left to History.</summary>
     partial void OnMeetingSessionStopped(Task<LiveRecordingOutcome?> saving)
     {
+        _lastSaving = saving;
         if (!MeetingActive)
             return;
         var incomplete = _recognition.IsMeetingTextIncomplete;

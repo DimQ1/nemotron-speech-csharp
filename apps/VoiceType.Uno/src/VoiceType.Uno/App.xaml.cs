@@ -13,6 +13,10 @@ using VoiceType.Uno.Services.Jobs;
 using VoiceType.Uno.Services.Playback;
 using VoiceType.Uno.Services.Platform;
 using VoiceType.Uno.Services.Platform.Linux;
+#if VOICE_TYPE_MEETINGS
+using VoiceType.Uno.Meetings;
+using VoiceType.Uno.Services.Meetings;
+#endif
 
 namespace VoiceType.Uno;
 
@@ -153,6 +157,29 @@ public partial class App : Application
         }
     }
 
+#if VOICE_TYPE_MEETINGS
+    private static bool StartedInBackground()
+    {
+        if (LaunchOptions.IsBackground(Environment.GetCommandLineArgs()))
+            return true;
+#if VOICE_TYPE_WINDOWS
+        // A packaged app started by its StartupTask gets no arguments.
+        try
+        {
+            return PackageIdentity.FamilyName is not null
+                && Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs().Kind
+                    == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.StartupTask;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+#else
+        return false;
+#endif
+    }
+#endif
+
     [SuppressMessage("Trimming", "IL2026:Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code", Justification = "Uno.Extensions APIs are used in a way that is safe for trimming in this template context.")]
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -160,6 +187,11 @@ public partial class App : Application
         // versions into asr/, llm/ and diarization/ (instant renames, never deletes, never overwrites).
         // After "Restart now" the previous process may still be closing: wait, so no folder to move is locked.
         VoiceType.Uno.Presentation.SettingsUi.AppRestart.WaitForPreviousInstance();
+#if VOICE_TYPE_MEETINGS
+        // A second start while an instance waits for meetings only shows that instance's window.
+        if (OperatingSystem.IsWindows() && new SingleInstance(AppPaths.DataRoot).SignalRunning())
+            Environment.Exit(0);
+#endif
         PrepareDataLocation();
         ImportWinUiData();
         PrepareModelStorage();
@@ -286,8 +318,12 @@ public partial class App : Application
                         : new NullTextInjector());
                     // Tray recording indicator: StatusNotifierItem on Linux
                     // (GNOME AppIndicator / KDE Plasma); Null elsewhere.
-                    services.AddSingleton<ITrayIndicator>(_ =>
-                        OperatingSystem.IsLinux() ? new LinuxTrayIndicator() : new NullTrayIndicator());
+                    services.AddSingleton<ITrayIndicator>(sp =>
+                        OperatingSystem.IsLinux() ? new LinuxTrayIndicator()
+#if VOICE_TYPE_MEETINGS
+                        : OperatingSystem.IsWindows() ? new WindowsTray(action => sp.GetRequiredService<IUiScheduler>().Post(action))
+#endif
+                        : new NullTrayIndicator());
                     // Background recording: Android silences the mic for background apps, so a
                     // "microphone" foreground service + wake lock runs while recording
                     // (Platforms/Android/RecordingService.cs). Desktop heads need nothing.
@@ -412,6 +448,14 @@ public partial class App : Application
         Presentation.Chat.DebugChatSeed.RunIfRequested(Host.Services);
 #endif
 
+        var background = false;
+#if VOICE_TYPE_MEETINGS
+        // Without a window only when there is a tray icon to reach the app by.
+        var meetings = settingsStore.Current.Meetings;
+        background = MeetingHost.IsSupported && (meetings.Enabled || meetings.StayInTray) && StartedInBackground();
+        MainViewModel.StartInBackground = background;
+#endif
+
         // Finalize recordings a crash left behind and apply audio retention before the
         // first recording starts (the view model waits for recovery); never on the UI thread.
         Host.Services.GetRequiredService<HistoryMaintenance>().Start();
@@ -469,15 +513,21 @@ public partial class App : Application
         Presentation.Chat.DebugChatSeed.NavigateIfRequested(rootFrame, Host.Services);
 #endif
         // First start: which interface language?
-        Presentation.Localization.LanguagePrompt.ShowOnFirstRun(rootFrame, settingsStore);
+        if (!background)
+            Presentation.Localization.LanguagePrompt.ShowOnFirstRun(rootFrame, settingsStore);
 #if DEBUG
         Presentation.Localization.LanguagePrompt.RunDebugSwitches(rootFrame.DispatcherQueue, settingsStore);
 #endif
         // Ensure the current window is active
-        MainWindow.Activate();
+        if (!background)
+            MainWindow.Activate();
         // Apply the app icon now that the native window handle exists.
         MainWindow.SetWindowIcon();
         // The Skia desktop head otherwise shows the template's "Uno Platform" caption.
         MainWindow.Title = "VoiceType";
+#if VOICE_TYPE_MEETINGS
+        if (MeetingHost.IsSupported)
+            MeetingHost.Start(Host.Services, MainWindow, background);
+#endif
     }
 }
