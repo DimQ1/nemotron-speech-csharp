@@ -435,7 +435,8 @@ public partial class App : Application
             );
         MainWindow = builder.Window;
 
-        #if DEBUG
+        // Uno Studio exists only on the Skia heads; a Debug build of the WinAppSDK head has no UseStudio.
+#if DEBUG && !VOICE_TYPE_WINDOWS
         MainWindow.UseStudio();
 #endif
 
