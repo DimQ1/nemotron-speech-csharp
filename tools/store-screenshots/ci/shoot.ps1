@@ -41,10 +41,15 @@ function Shoot-Language([string]$lang) {
     $banner = $null
     for ($i = 0; $i -lt 240 -and -not $banner; $i++) { Start-Sleep -Milliseconds 500; $banner = Find-ById 'MeetingBannerRecord' }
     if (-not $banner) { throw 'no meeting offer' }
+    $offered = Get-Date
     Start-Sleep -Milliseconds 1200
     Save-Screen "$dir\01-meeting-offer.png"
+    # 06: the answer comes 12 s after the offer (the notification is gone by then); the transcript starts with what was said before it.
+    while (((Get-Date) - $offered).TotalSeconds -lt 12) { Start-Sleep -Milliseconds 250 }
     $banner.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep 2
+    Start-Sleep 5
+    Save-Screen "$dir\06-meeting-recording.png"
+    Get-Text | Set-Content "$Work\logs\$lang-recording.txt" -Encoding utf8
     Set-Borderless
     Wait-Still '(?i)tomorrow' 40 600
     Save-Window "$dir\02-live-speakers.png"
