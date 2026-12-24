@@ -90,16 +90,10 @@ function Disable-DoNotDisturb {
     [CiKeys]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
     Start-Sleep 4
     Save-Screen "$($script:probeDir)centre.png"
-    $toggle = Get-Buttons | Where-Object { $_.Current.Name -match 'Do not disturb' -and $_.Current.Name -notlike 'Notifications*' } | Select-Object -First 1
-    if ($toggle) {
-        "toggle: $($toggle.Current.Name)"
-        $p = $null
-        if ($toggle.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle() }
-        else { $toggle.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
-        Start-Sleep 2
-    }
-    else { 'no toggle; buttons:'; Get-Buttons | ForEach-Object { "  $($_.Current.Name)" } | Select-Object -First 60 }
-    Start-Sleep 2
+    # The panel's "Do not disturb" button is not in the automation tree of this image: it sits at a fixed place (1920x1080, 150 %).
+    [CiKeys]::Click(1857, 509)
+    Start-Sleep 3
+    Save-Screen "$($script:probeDir)centre-after.png"
     [CiKeys]::Key(0x1B)
     Start-Sleep 1
     Get-Buttons | Where-Object { $_.Current.Name -like 'Notifications*' } | ForEach-Object { "now: $($_.Current.Name)" }
