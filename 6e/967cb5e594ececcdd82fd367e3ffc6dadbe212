@@ -1,0 +1,21 @@
+docs/store/imports/make-listing-v2.3.0.py
+  s_28b2fc62be9d0d::t_1d1b359d298577 26,29,75
+docs/store/imports/v2.3.0/texts.json
+  s_28b2fc62be9d0d::t_aabe2ac914a76f 8,17,26,35,44,53,62,71,80,89,98,107,116,125,134,143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6e967cb5e594ececcdd82fd367e3ffc6dadbe212",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
