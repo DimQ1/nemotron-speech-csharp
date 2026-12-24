@@ -128,6 +128,8 @@ cd apps\VoiceType.Uno\src\VoiceType.Uno
 
 ## 5. Отправка в Partner Center
 
+0. **Проверка пакета на чистой Windows:** workflow `store-package-smoke.yml` (`gh workflow run store-package-smoke.yml`) собирает такой же пакет,
+   подписывает его временным сертификатом, ставит и запускает дважды: новым пользователем и со встречами и треем.
 1. **WACK** на машине с Windows SDK, с правами администратора:
    `appcert.exe test -appxpackagepath <msix> -reportoutputpath report.xml`.
 2. **Apps and games → VoiceType → Start update.**
@@ -165,6 +167,8 @@ cd apps\VoiceType.Uno\src\VoiceType.Uno
 
 - Вкладка остаётся в фоне. Обычный `click` в ней не срабатывает, нажимать через
   `evaluate_script "(el) => { el.click(); return 1 }" --args <uid>`; `uid` даёт `take_snapshot`.
+- **Пакет:** `upload_file` на ссылку «browse your files» страницы Packages. Файл уходит на `upload.xboxlive.com`: этот адрес должен
+  быть в списке разрешённых, иначе у пакета сразу появляется «Error». Новое подключение владелец каждый раз подтверждает в Chrome.
 - **Тексты:** «Экспортировать описания» → `python docs/store/imports/make-listing-v2.3.0.py --texts-only <export.csv> <папка>` →
   `upload_file` на кнопку импорта CSV. 30 языков сохраняются около 5 минут, вкладку в это время не трогать. Затем экспортировать
   ещё раз и сравнить с загруженным файлом: импорт сам о пропусках не говорит.
