@@ -118,7 +118,7 @@ public static class LiveRecordingMetadata
         if (SpeechLib.ModelFormats.VibeVoiceModelDetector.IsVibeVoiceAsrModel(modelPath)) return "VibeVoice";
         if (SpeechLib.ModelFormats.Qwen3ModelDetector.IsQwen3AsrStreamingModel(modelPath)) return "Qwen3Streaming";
         if (SpeechLib.ModelFormats.Qwen3ModelDetector.IsQwen3AsrModel(modelPath)) return "Qwen3";
-        if (SpeechLib.ModelFormats.GigaAmModelDetector.IsGigaAmModel(modelPath)) return "GigaAm";
+        if (SpeechLib.ModelFormats.GigaAmModelDetector.IsGigaAmModel(modelPath) || SpeechLib.ModelFormats.ParakeetModelDetector.IsGigaAmModel(modelPath)) return "GigaAm";
         if (SpeechLib.ModelFormats.ParakeetModelDetector.IsParakeetTdtModel(modelPath)) return "ParakeetTdt";
         return "Nemotron";
     }

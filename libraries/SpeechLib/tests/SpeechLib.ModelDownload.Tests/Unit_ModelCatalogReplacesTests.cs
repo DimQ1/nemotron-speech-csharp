@@ -43,7 +43,7 @@ public sealed class Unit_ModelCatalogReplacesTests
 
         Assert.Equal([25, 25, 25, 25, 25], Counts("parakeet"));
         Assert.Equal([24], Counts("alloy")); // some Ukrainian still goes to its Russian branch
-        Assert.Equal([21, 21], Counts("gigaam"));
+        Assert.Equal([21], Counts("gigaam"));
         Assert.Equal([28, 28, 28, 28, 28, 28], Counts("nemotron"));
         Assert.Equal(44, ModelCatalog.Languages.Count);
     }
@@ -66,7 +66,7 @@ public sealed class Unit_ModelCatalogReplacesTests
     {
         var detailed = ModelCatalog.Models.Where(m => m.Research.ErrorsByLanguage is not null).ToList();
 
-        Assert.Equal(5, detailed.Count);
+        Assert.Equal(4, detailed.Count);
         Assert.All(detailed, m =>
         {
             Assert.Equal(9, m.Research.MeasuredErrors.Count);

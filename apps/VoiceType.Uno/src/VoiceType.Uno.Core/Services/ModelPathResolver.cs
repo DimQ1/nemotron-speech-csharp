@@ -213,7 +213,7 @@ public static class ModelPathResolver
                 : ModelIntegrity.Broken;
 
         if (ParakeetModelDetector.IsParakeetTdtModel(path))
-            return HasNonEmptyFiles(path, "encoder-model.onnx", "decoder_joint-model.onnx", "nemo128.onnx", "vocab.txt")
+            return ParakeetModelDetector.IsCompleteParakeetTdtModel(path)
                 ? ModelIntegrity.Complete
                 : ModelIntegrity.Broken;
 
@@ -248,17 +248,6 @@ public static class ModelPathResolver
             // Unparseable/corrupt config counts as broken.
             return ModelIntegrity.Broken;
         }
-    }
-
-    private static bool HasNonEmptyFiles(string directory, params string[] names)
-    {
-        foreach (var name in names)
-        {
-            var file = Path.Combine(directory, name);
-            if (!File.Exists(file) || new FileInfo(file).Length == 0)
-                return false;
-        }
-        return true;
     }
 
     /// <summary>Recursively collects every <c>filename</c> value from the model config.</summary>

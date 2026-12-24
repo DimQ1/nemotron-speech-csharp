@@ -66,7 +66,7 @@ public static class RecognizerFactory
             : isParakeet
             ? new ParakeetTdtRecognizer(
                 options.ModelPath,
-                chunkSeconds: options.StreamingChunkSeconds ?? ParakeetTdtRecognizer.DefaultChunkSeconds,
+                chunkSeconds: options.StreamingChunkSeconds,
                 leftContextSeconds: options.StreamingLeftContextSeconds ?? ParakeetTdtRecognizer.DefaultLeftContextSeconds,
                 rightContextSeconds: options.StreamingRightContextSeconds,
                 executionProvider: executionProvider,
@@ -74,6 +74,8 @@ public static class RecognizerFactory
                 silenceContextSeconds: options.StreamingSilenceContextSeconds ?? ParakeetTdtRecognizer.DefaultSilenceContextSeconds)
             : CreateNemotron(options, langId, executionProvider);
 
+        if (recognizer is ParakeetTdtRecognizer)
+            TrySetLanguage(recognizer, options.Language, options.ExpectedLanguages);   // GigaAM in the Parakeet format and the Alloy hybrid take one
         if (recognizer is ITranslationConfigurable translationConfigurable)
             translationConfigurable.TrySetTranslation(options.TranslationEnabled, options.TranslationLanguage ?? "auto");
 
@@ -88,6 +90,23 @@ public static class RecognizerFactory
             recognizer = WrapWithVad(recognizer, options.UseVad, options.SileroVadPath);
 
         return recognizer;
+    }
+
+    /// <summary>
+    /// Tells a recognizer the language, or, on automatic detection, the languages to expect if its model takes such a hint.
+    /// </summary>
+    /// <param name="recognizer">A recognizer of <see cref="Create"/>.</param>
+    /// <param name="language">Language code or numeric id; empty or <c>auto</c> = the model finds it.</param>
+    /// <param name="expected">The languages the user speaks.</param>
+    /// <returns>False when the recognizer took nothing.</returns>
+    public static bool TrySetLanguage(IStreamingSpeechRecognizer recognizer, string? language, IReadOnlyList<string>? expected)
+    {
+        if (recognizer is not ILanguageConfigurable configurable)
+            return false;
+        bool automatic = string.IsNullOrWhiteSpace(language) || language.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase);
+        if (automatic && expected is { Count: > 0 } && recognizer is ParakeetTdtRecognizer && configurable.TrySetLanguage(string.Join(',', expected)))
+            return true;
+        return configurable.TrySetLanguage(automatic ? "auto" : language!);
     }
 
     /// <summary>The right context the app asks for (the Fast/Quality notion of the Parakeet recognizer) as a GigaAM future context; null = the model's default.</summary>
@@ -148,6 +167,12 @@ public sealed record RecognizerFactoryOptions
 
     /// <summary>BCP-47 language code or numeric lang_id; null = auto-detect.</summary>
     public string? Language { get; init; }
+
+    /// <summary>
+    /// The languages the user speaks (ISO 639-1), for a model that detects the language but makes fewer errors when it knows which ones to
+    /// expect (GigaAM-Multilingual in the Parakeet format). Used only when <see cref="Language"/> is automatic.
+    /// </summary>
+    public IReadOnlyList<string>? ExpectedLanguages { get; init; }
 
     /// <summary>Enable prompt-based translation when the selected recognizer supports it.</summary>
     public bool TranslationEnabled { get; init; }

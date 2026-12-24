@@ -5,7 +5,9 @@ unit tests of the recognizer: 2 feature channels (not 128), a 3-wide encoder out
   nemo128.onnx       waveforms [1,N] -> features [1,2,N/160] = (mean |x| per 160 samples, twice that)
   encoder-model.onnx features -> outputs [1,3,T/4] (average pool 4 = 640 samples; channel 0 = loudness)
   decoder_joint      token 'a'/'b' alternate on every frame whose loudness is above 0.15, blank otherwise; the duration is always 1 frame
-usage: make_toy_geometry_model.py <out_dir>"""
+With --language only an encoder is written that has the optional input language_vector [1,4] of GigaAM-Multilingual: the loudness is
+multiplied by 1 - (weight of slot 2), so the model is deaf when it is told the second language and half deaf when it is one of two.
+usage: make_toy_geometry_model.py <out_dir> [--language]"""
 import json, os, sys
 import numpy as np
 import onnx
@@ -55,6 +57,20 @@ save(nodes,
 
 # --- encoder
 w = np.zeros((3, 2, 1), np.float32); w[0, 0, 0] = 1.0; w[1, 1, 0] = 1.0
+if "--language" in sys.argv:
+    nodes = [
+        h.make_node("AveragePool", ["audio_signal"], ["pooled"], kernel_shape=[4], strides=[4]),
+        h.make_node("Conv", ["pooled", "w"], ["plain"], kernel_shape=[1]),
+        h.make_node("Gather", ["language_vector", "two_i"], ["share"], axis=1),              # [1]
+        h.make_node("Sub", ["one", "share"], ["gain"]),
+        h.make_node("Mul", ["plain", "gain"], ["outputs"]),
+        h.make_node("Div", ["length", "four"], ["encoded_lengths"]),
+    ]
+    save(nodes, [init("w", w), init("four", np.array(4, np.int64)), init("two_i", np.array(2, np.int64)), init("one", np.array(1.0, np.float32)),
+                 init("language_vector", np.array([[1, 0, 0, 0]], np.float32))],
+         [h.make_tensor_value_info("audio_signal", F, [1, 2, "T"]), h.make_tensor_value_info("length", I, [1]), h.make_tensor_value_info("language_vector", F, [1, 4])],
+         [h.make_tensor_value_info("outputs", F, [1, 3, "Tf"]), h.make_tensor_value_info("encoded_lengths", I, [1])], "encoder-model")
+    sys.exit()
 nodes = [
     h.make_node("AveragePool", ["audio_signal"], ["pooled"], kernel_shape=[4], strides=[4]),
     h.make_node("Conv", ["pooled", "w"], ["outputs"], kernel_shape=[1]),

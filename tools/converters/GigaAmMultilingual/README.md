@@ -1,9 +1,10 @@
 # GigaAM-Multilingual-v2 streaming ONNX export
 
 Turns [`ai-sage/GigaAM-Multilingual-v2`](https://huggingface.co/ai-sage/GigaAM-Multilingual-v2) (MIT, 21 languages, 776M parameters,
-zapformer encoder, two RNN-T heads) into a cache-aware streaming ONNX model folder that
-`libraries/SpeechLib/src/SpeechLib.Providers/GigaAm` runs on plain ONNX Runtime (CPU). Published as
-`DimQ1/gigaam-multilingual-v2-onnx` (sub-folders `int4/`, `int8/`).
+zapformer encoder, two RNN-T heads) into ONNX model folders for streaming on plain ONNX Runtime (CPU). There are two exports:
+`export_window.py` (full context over a window, 2026-12, fewer errors, runs in `ParakeetTdtRecognizer`) and the older
+`export_streaming.py` (chunks, runs in `libraries/SpeechLib/src/SpeechLib.Providers/GigaAm`, published as
+`DimQ1/gigaam-multilingual-v2-onnx`, sub-folders `int4/`, `int8/`).
 
 ## What the model is (and what is exported)
 
@@ -31,6 +32,36 @@ zapformer encoder, two RNN-T heads) into a cache-aware streaming ONNX model fold
 recomputes the keys and values of the 32 cached frames at every step. Here the graph caches the (un-rotated) keys and the gated values,
 so a step projects only the new frames (RoPE positions are relative and recomputed from the window start). Numerically the encoder agrees
 with the upstream streaming encoder to 5e-6 .. 5e-5 (max abs difference, `verify/test_step_torch.py`), and the decoded text is identical.
+
+## The second export: full context over a cached window (`export_window.py`)
+
+The chunked mode above sees at most 640 ms of future audio, 320 ms on average. The model was trained without chunks too, and there a frame
+attends to everything there is. `export_window.py` exports that mode for a **window** that ends at the newest audio: the frames after the
+committed boundary are encoded again on every step with all the audio there is, the frames before it (62 rows of 80 ms = 5 s) come from a
+cache of keys, gated values and convolution inputs, and the boundary moves only past tokens that are final. This is how the app runs
+Parakeet, so the folder has the Parakeet format (`model_type: "nemo-conformer-tdt"`) and runs in `ParakeetTdtRecognizer`; no Silero file
+is needed.
+
+* `nemo128.onnx`: samples to log-mel, frames centred on `160 k` (the recognizer counts them that way).
+* `encoder-model.onnx` + `.data`: `audio_signal [1, 64, M]`, `length`, optional `language_vector [1, 32]` (weights of the language slots,
+  sum 1; several languages share it: "one of these"), optional `cache_kNN / vNN / cNN`; outputs `outputs [1, 320, T]`, `new_kNN / vNN / cNN`.
+  Rotary positions and RMS norms are operators of ONNX Runtime (`com.microsoft.RotaryEmbedding`, `SimplifiedLayerNormalization`), the
+  constants of the activation functions are folded into the weights.
+* `decoder_joint-model.onnx`: the RNN-T head in the shape of a TDT one (duration 0 for a token, 1 for a blank), many frames per run.
+* `config.json`: `encoder_frame_samples` 640 (40 ms), `window_align_samples` 1280, `cached_left_frames` 62, `streaming_defaults` (look-ahead
+  1.28 s, step 0.64 s, no warm-up), `language`, `execution_provider: "cpu"` (never run on another one), `word_timing` (`token_delay_seconds` 0.18: the model
+  emits a word that much after it starts; the recognizer moves the starts back) and `fresh_context_after_pause`:
+  the model learned from single utterances, so after a finished sentence and a pause it says nothing more; the recognizer starts the window
+  anew in every pause.
+* The vocabulary has the word mark `▁` as a token of its own. The recognizer reports the piece after it as the start of a word; alone it is
+  no text (the model likes to add one after a sentence).
+
+```powershell
+venv\Scripts\python -I export_window.py --dl <download folder> --out out\window-fp32
+venv\Scripts\python -I quantize_encoder.py out\window-fp32 out\int4-v2 --bits 4 --block 32
+```
+
+Measurements: `docs/research/asr/gigaam-window.md`.
 
 ## Remote code: what was reviewed before it was run
 

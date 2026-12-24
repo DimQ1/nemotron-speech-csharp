@@ -67,10 +67,10 @@ streaming mode: lower is better.
 
 | Model | Download | Languages | Errors, Russian | Errors, English | Good for |
 |---|---|---|---|---|---|
-| Parakeet Ultra 0.6B | 731 MB (compact 477 MB) | 25 European | 5.5 % | 10.9 % | the default choice |
-| Alloy Multilingual | 727 MB | the same 25 | 5.5 % (3.2 % when "ё" and "е" count as one letter) | 11.1 % | Russian, and Russian mixed with other languages |
+| Parakeet Ultra 0.6B | 474 MB | 25 European | 6.4 % | 10.8 % | the default choice, long recordings |
+| Alloy Multilingual | 724 MB | the same 25 | 5.6 % (3.2 % when "ё" and "е" count as one letter) | 10.8 % | Russian, and Russian mixed with other languages |
 | Parakeet TDT 0.6B v3 | 731 MB (compact 477 MB) | 25 European | 6.7 % | 11.2 % | the original NVIDIA model |
-| GigaAM Multilingual v2 | 521 MB | 21 | 6.1 % | 13.2 % | slower computers, little memory |
+| GigaAM Multilingual v2 | 503 MB | 21 | 5.5 % (3.3 % when "ё" and "е" count as one letter) | 11.5 % | slower computers, little memory, quiet rooms (it also writes down people talking in the background) |
 | Nemotron 3.5 ASR | 794 MB (compact 496 MB) | more than 30 | 14.8 % | 21.0 % | languages the others do not have |
 | Qwen3-ASR 1.7B | 4.1 GB | multilingual | not measured here | not measured here | strong computers |
 

@@ -154,7 +154,8 @@ public sealed class ModelUpgradesTests
     private const string Ultra = "parakeet-ultra-onnx-int4-v2";
     private const string OldAlloy = "alloy-asr-multilingual-onnx-int4-int8-v2";
     private const string OldUltra = "parakeet-ultra-onnx-int4";
-    private const string GigaAm = "gigaam-multilingual-v2-onnx-int4";
+    private const string GigaAm = "gigaam-multilingual-v2-onnx-int4-v2";
+    private const string OldGigaAm = "gigaam-multilingual-v2-onnx-int4";
 
     [Theory]
     // The former first-run model: the model that a first start installs today.
@@ -182,11 +183,15 @@ public sealed class ModelUpgradesTests
     [InlineData(Ultra, "ru", true, Alloy)]
     [InlineData(Ultra, "ru", false, GigaAm)]
     [InlineData(Ultra, "pt", true, GigaAm)]
-    [InlineData(GigaAm, "pl", true, Ultra)]
+    [InlineData(OldGigaAm, "ru", true, GigaAm)]
+    [InlineData(OldGigaAm, "kk", false, GigaAm)]
+    [InlineData(OldGigaAm, "pl", false, GigaAm)]
+    [InlineData(OldGigaAm, "pl", true, Ultra)]
     // Good enough: no offer for a small difference.
     [InlineData(Ultra, "en", true, null)]
     [InlineData(Alloy, "fr", true, null)]
     [InlineData(GigaAm, "ru", true, null)]
+    [InlineData(GigaAm, "pl", true, null)]
     [InlineData("qwen3-asr-1.7b-onnx", "en", true, null)] // not measured: no claim
     [InlineData("my-own-model", "en", true, null)]
     public void Find_ShouldOfferWhatTheCatalogMeasured(string folder, string language, bool strong, string? offered)
@@ -243,7 +248,7 @@ public sealed class ModelUpgradesTests
         var facts = ModelUpgradeText.Facts(ModelUpgrades.Find(Ultra, settings, Context("ru kk tt"), Now)!);
 
         Assert.Equal("Also recognizes: Қазақша, Татарча", facts[0]);
-        Assert.Equal("Wrong words in our test: 3.8% (now 6.2%)", facts[1]);
+        Assert.Equal("Wrong words in our test: 3.3% (now 6.2%)", facts[1]);
     }
 
     [Fact]

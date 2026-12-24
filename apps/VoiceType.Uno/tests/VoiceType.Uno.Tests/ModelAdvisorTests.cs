@@ -9,7 +9,7 @@ public sealed class ModelAdvisorTests
 {
     private const string Alloy = "alloy-asr-multilingual-onnx-int4-int8-v3";
     private const string Ultra = "parakeet-ultra-onnx-int4-v2";
-    private const string GigaAm = "gigaam-multilingual-v2-onnx-int4";
+    private const string GigaAm = "gigaam-multilingual-v2-onnx-int4-v2";
     private const string Nemotron = "nemotron-3.5-asr-streaming-0.6b-onnx-int4-c112-compact-cpu";
 
     private static readonly DeviceProfile Strong = new(false, 16, 32L << 30);
@@ -57,6 +57,21 @@ public sealed class ModelAdvisorTests
     {
         Assert.Equal(onStrong, ModelAdvisor.Best(languages.Split(' '), Strong).SubfolderName);
         Assert.Equal(onPhone, ModelAdvisor.Best(languages.Split(' '), Phone).SubfolderName);
+    }
+
+    [Theory]
+    [InlineData(20.0, 30.0, "a")]
+    [InlineData(30.0, 20.0, "b")]
+    [InlineData(null, 30.0, "b")] // not measured: never preferred on a guess
+    [InlineData(null, null, "b")] // then the faster one
+    public void Best_ShouldAskForBackgroundVoices_WhenTheErrorsAreEqual(double? a, double? b, string best)
+    {
+        static ModelDescriptor Model(string folder, double wer, double rtf, double? background) =>
+            new(folder, "r/" + folder, "", "", 1, ModelPrecision.Int4, null, ModelLatencyProfile.Streaming, ModelUseCase.Multilingual,
+                new ModelResearch(new WerMetrics(wer, wer, wer), new SpeedMetrics(rtf), BackgroundVoicesPercent: background));
+
+        Assert.Equal("r/" + best, ModelAdvisor.Best(["ru"], Strong, [Model("a", 3.3, 0.3, a), Model("b", 3.2, 0.2, b)]).RepoId);
+        Assert.Equal("r/b", ModelAdvisor.Best(["ru"], Strong, [Model("a", 5, 0.3, 10), Model("b", 3.2, 0.2, b)]).RepoId);
     }
 
     [Fact]

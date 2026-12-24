@@ -10,7 +10,8 @@ using Xunit.Abstractions;
 namespace VoiceType.Uno.Tests;
 
 /// <summary>
-/// GigaAM-Multilingual of the apps (what <see cref="RecognizerFactory"/> builds: the model behind its pause gate) on sentences that
+/// GigaAM-Multilingual of the apps (what <see cref="RecognizerFactory"/> builds: the model over a cached window, or the chunked export
+/// behind its pause gate; GIGAAM_MODEL_DIR chooses the folder) on sentences that
 /// follow each other after pauses, through the live pipeline and the typing into another app. The model starts every utterance from a
 /// fresh state and writes no leading blank, so the sentences were glued (<c>"house.The municipality"</c>) while the plain concatenation
 /// of the gate's text was used. Skipped without a GigaAM-Multilingual folder or the Common Voice test clips.
