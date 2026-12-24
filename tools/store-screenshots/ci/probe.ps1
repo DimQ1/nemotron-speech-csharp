@@ -12,6 +12,9 @@ Set-ScreenSize 1920 1080
 Set-ScreenScale 150
 Start-Sleep 3
 "after scale: $(Get-ScreenInfo)"
+Disable-DoNotDisturb
+Save-Screen "$Out/after-dnd.png"
+Show-Background
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $n = New-Object System.Windows.Forms.NotifyIcon
 $n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true
