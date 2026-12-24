@@ -93,6 +93,8 @@
   "Settings.Speech.Language.Title": "言語",
   "Settings.Speech.Language.Detail": "自動判別ではモデルが言語を決めます",
   "Settings.Speech.Language.DetailFixed": "このモデルは言語を自動判別します",
+  "Settings.Speech.Languages.Title": "音声入力に使う言語",
+  "Settings.Speech.Languages.None": "未選択",
   "Settings.Speech.ReloadCaption": "モデルや処理装置を変更すると、モデルが再読み込みされます。録音中の変更は、停止するまで保留されます。",
   "Settings.Speech.WaitingForStopCaption": "録音の停止を待っています。停止するとモデルが再読み込みされます。",
   "Settings.Speech.ModelHeader": "モデル",

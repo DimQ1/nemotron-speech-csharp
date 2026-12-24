@@ -18,12 +18,33 @@ public sealed record SpeedMetrics(double RealTimeFactor)
 /// Structured evaluation results for a model. A null metric means "not measured"
 /// and must be rendered as "no tests" rather than an invented number.
 /// </summary>
+/// <param name="ErrorsByLanguage">
+/// WER in percent per language code, for the choice between models: the same clips for every model that has it, Russian with "ё" counted as "е"
+/// (a model that writes "ё" and one that does not are equally right). Null = only what <see cref="Wer"/> says.
+/// </param>
 public sealed record ModelResearch(
     WerMetrics? Wer = null,
     SpeedMetrics? Speed = null,
     string? Dataset = null,
-    string? Source = null)
+    string? Source = null,
+    IReadOnlyDictionary<string, double>? ErrorsByLanguage = null)
 {
+    /// <summary>The errors in percent per measured language: <see cref="ErrorsByLanguage"/>, else the Russian and English ones of <see cref="Wer"/>.</summary>
+    public IReadOnlyDictionary<string, double> MeasuredErrors
+    {
+        get
+        {
+            if (ErrorsByLanguage is { Count: > 0 })
+                return ErrorsByLanguage;
+            var measured = new Dictionary<string, double>();
+            if (Wer?.RuPercent is { } ru)
+                measured["ru"] = ru;
+            if (Wer?.EnPercent is { } en)
+                measured["en"] = en;
+            return measured;
+        }
+    }
+
     public bool HasWer => Wer is not null;
 
     public bool HasSpeed => Speed is not null;

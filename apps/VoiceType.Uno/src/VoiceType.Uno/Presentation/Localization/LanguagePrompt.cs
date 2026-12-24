@@ -5,11 +5,19 @@ using VoiceType.Uno.Services;
 namespace VoiceType.Uno.Presentation.Localization;
 
 /// <summary>
-/// The first-run question "Which interface language?" and the one place that changes the language:
+/// The first-run questions "Which interface language?" and "Which languages will you dictate in?", and the one place that changes the former:
 /// <see cref="Apply"/> stores the choice and switches the running app (<see cref="LanguageSwitcher"/> rebuilds the pages).
 /// </summary>
 public static class LanguagePrompt
 {
+    private static readonly TaskCompletionSource FirstRun = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Completes when the first-run questions are answered or could not be shown, at once when nothing is asked. The download of the first speech
+    /// model waits for it: the languages decide which model is the best.
+    /// </summary>
+    public static Task Answered => FirstRun.Task;
+
     /// <summary>Stores <paramref name="code"/> as the interface language and switches to it at once.</summary>
     public static void Apply(SettingsStore store, string code)
     {
@@ -54,23 +62,53 @@ public static class LanguagePrompt
 
     /// <summary>
     /// Asks once, when <c>UiLanguage</c> was never set: the list of languages (each in its own name), the system language
-    /// preselected; the dialog texts follow the selection. Closing the dialog keeps the preselected language.
+    /// preselected; the dialog texts follow the selection. Closing the dialog keeps the preselected language. Then the languages to dictate in
+    /// (<see cref="SpokenLanguagesDialog"/>), as long as the app has no speech model yet.
     /// </summary>
     public static void ShowOnFirstRun(Frame frame, SettingsStore store)
     {
-        if (!string.IsNullOrEmpty(store.Current.UiLanguage))
+        if (!string.IsNullOrEmpty(store.Current.UiLanguage) && !AsksSpokenLanguages(store))
+        {
+            FirstRun.TrySetResult();
             return;
+        }
 
         void OnLoaded(object sender, RoutedEventArgs e)
         {
             frame.Loaded -= OnLoaded;
-            _ = ShowAsync(frame.XamlRoot, store);
+            _ = AskAsync(frame.XamlRoot, store);
         }
 
         if (frame.IsLoaded && frame.XamlRoot is not null)
-            _ = ShowAsync(frame.XamlRoot, store);
+            _ = AskAsync(frame.XamlRoot, store);
         else
             frame.Loaded += OnLoaded;
+    }
+
+    /// <summary>Before the first model only: later the question comes with an offer or from Settings.</summary>
+    private static bool AsksSpokenLanguages(SettingsStore store) => !store.Current.FirstRunCompleted && store.Current.SpokenLanguages.Count == 0;
+
+    private static async Task AskAsync(XamlRoot? root, SettingsStore store)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(store.Current.UiLanguage))
+                await ShowAsync(root, store);
+            if (root is not null && AsksSpokenLanguages(store))
+            {
+                var main = App.Services.GetRequiredService<MainViewModel>();
+                if (await SpokenLanguagesDialog.AskAsync(root, main.DictationLanguages) is { } codes)
+                    await main.SetDictationLanguagesAsync(codes);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[VoiceType.Uno] First-run questions: {ex.Message}");
+        }
+        finally
+        {
+            FirstRun.TrySetResult();
+        }
     }
 
     private static async Task ShowAsync(XamlRoot? root, SettingsStore store)

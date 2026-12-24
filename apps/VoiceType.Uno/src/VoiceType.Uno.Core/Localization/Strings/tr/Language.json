@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "Arayüz dilini seçin",
   "Language.Prompt.Hint": "Bunu istediğiniz zaman ana menüdeki Dil bölümünden değiştirebilirsiniz.",
   "Language.Prompt.Continue": "Devam",
+  "Language.Spoken.Title": "Hangi dillerde dikte edeceksiniz?",
+  "Language.Spoken.Hint": "Hepsini işaretleyin. VoiceType, bu cihazda bu dillerde en az hata yapan konuşma modelini seçer. Bunu daha sonra ayarlardan değiştirebilirsiniz.",
   "Language.Menu.Header": "Arayüz",
   "Language.Menu.Name": "Arayüz dili"
 }

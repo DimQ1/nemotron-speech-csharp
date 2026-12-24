@@ -94,6 +94,8 @@
   "Settings.Speech.Language.Title": "भाषा",
   "Settings.Speech.Language.Detail": "स्वतः पहचान में मॉडल स्वयं तय करता है",
   "Settings.Speech.Language.DetailFixed": "यह मॉडल भाषा अपने आप पहचानता है",
+  "Settings.Speech.Languages.Title": "बोलकर लिखने की भाषाएँ",
+  "Settings.Speech.Languages.None": "नहीं चुनी गईं",
   "Settings.Speech.ReloadCaption": "मॉडल या प्रोसेसिंग बदलने पर मॉडल फिर से लोड होता है। रिकॉर्डिंग के दौरान बदलाव आपके रोकने तक प्रतीक्षा करता है।",
   "Settings.Speech.WaitingForStopCaption": "आपके रिकॉर्डिंग रोकने की प्रतीक्षा: तब मॉडल फिर से लोड होगा।",
   "Settings.Speech.ModelHeader": "मॉडल",

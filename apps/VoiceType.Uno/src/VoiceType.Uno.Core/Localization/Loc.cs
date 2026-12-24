@@ -56,6 +56,15 @@ public static class Loc
     /// <summary>The current interface language.</summary>
     public static UiLanguage Current => _language;
 
+    /// <summary>
+    /// Language tag of the system. Read before the first <see cref="SetLanguage"/>, which changes the UI culture of the process.
+    /// </summary>
+    public static string SystemLanguage { get; } = CultureInfo.CurrentUICulture.Name;
+
+    /// <summary>The app has an interface in the language of this tag (<c>pt-PT</c>: yes, in the Portuguese of Brazil).</summary>
+    public static bool HasInterface(string tag) =>
+        Languages.Any(l => l.Code.Split('-')[0].Equals(tag.Split('-', '_')[0], StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Culture of the current language, for numbers and dates inside interface texts.</summary>
     public static CultureInfo Culture { get; private set; } = CultureInfo.GetCultureInfo("en");
 

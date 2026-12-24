@@ -29,7 +29,7 @@ public sealed partial class ModelsPage : Page
         var downloads = App.Services.GetRequiredService<ModelDownloadManager>();
         var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
 
-        Models = new ModelManagerViewModel(downloads, dispatcher, main.CreateSettingsSnapshot, main.ApplySettingsAsync);
+        Models = new ModelManagerViewModel(downloads, dispatcher, main.CreateSettingsSnapshot, main.ApplySettingsAsync, main.SuggestedAsrModel);
         TranslationModel = new TranslationModelCardViewModel(downloads, dispatcher, main.EnqueueTranslationModelDownload);
         if (App.Services.GetService<ILlmModelService>() is { } llm)
         {

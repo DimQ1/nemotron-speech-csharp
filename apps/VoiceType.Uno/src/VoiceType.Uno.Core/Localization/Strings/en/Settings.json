@@ -94,6 +94,8 @@
   "Settings.Speech.Language.Title": "Language",
   "Settings.Speech.Language.Detail": "Auto-detect lets the model decide",
   "Settings.Speech.Language.DetailFixed": "This model detects the language itself",
+  "Settings.Speech.Languages.Title": "Languages you dictate in",
+  "Settings.Speech.Languages.None": "Not chosen",
   "Settings.Speech.ReloadCaption": "Changing the model or compute reloads the model. During a recording the change waits until you stop.",
   "Settings.Speech.WaitingForStopCaption": "Waiting for you to stop recording: the model reloads then.",
   "Settings.Speech.ModelHeader": "Model",

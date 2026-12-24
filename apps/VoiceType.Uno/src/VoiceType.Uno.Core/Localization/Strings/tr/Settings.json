@@ -94,6 +94,8 @@
   "Settings.Speech.Language.Title": "Dil",
   "Settings.Speech.Language.Detail": "Otomatik algılamada karar modele bırakılır",
   "Settings.Speech.Language.DetailFixed": "Bu model dili kendisi algılar",
+  "Settings.Speech.Languages.Title": "Dikte ettiğiniz diller",
+  "Settings.Speech.Languages.None": "Seçilmedi",
   "Settings.Speech.ReloadCaption": "Modeli veya işlem birimini değiştirmek modeli yeniden yükler. Kayıt sırasında değişiklik, siz durdurana kadar bekler.",
   "Settings.Speech.WaitingForStopCaption": "Kaydı durdurmanız bekleniyor: model o zaman yeniden yüklenecek.",
   "Settings.Speech.ModelHeader": "Model",

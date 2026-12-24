@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "Wybierz język interfejsu",
   "Language.Prompt.Hint": "Możesz go zmienić w dowolnej chwili w menu głównym, w sekcji Język.",
   "Language.Prompt.Continue": "Dalej",
+  "Language.Spoken.Title": "W jakich językach będziesz dyktować?",
+  "Language.Spoken.Hint": "Zaznacz wszystkie. VoiceType wybierze model mowy, który na tym urządzeniu robi najmniej błędów w tych językach. Możesz to później zmienić w ustawieniach.",
   "Language.Menu.Header": "Interfejs",
   "Language.Menu.Name": "Język interfejsu"
 }

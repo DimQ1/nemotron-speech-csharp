@@ -36,6 +36,14 @@ public enum ModelUseCase
 /// Used by the Uno model manager, so every screen of the app presents the
 /// same model catalog.
 /// </summary>
+/// <param name="Replaces">
+/// Folder names (<see cref="SubfolderName"/>) of the models this one is the next version of: their users are told that a better model is
+/// available (Uno <c>ModelUpgrades</c>). Give the direct predecessors only, the app follows the chain. A model of another family needs no
+/// entry: it is offered by its measured errors.
+/// </param>
+/// <param name="Languages">
+/// Primary language codes the model recognizes well enough to be proposed for them; null = not stated (then no language check is made).
+/// </param>
 public sealed record ModelDescriptor(
     string CommercialName,
     string RepoId,
@@ -48,7 +56,9 @@ public sealed record ModelDescriptor(
     ModelUseCase UseCase,
     ModelResearch Research,
     string? QuantizationFolder = null,
-    bool IsRecommended = false)
+    bool IsRecommended = false,
+    IReadOnlyList<string>? Replaces = null,
+    IReadOnlyList<string>? Languages = null)
 {
     /// <summary>
     /// Folder name the model is downloaded into. For single-variant repos this

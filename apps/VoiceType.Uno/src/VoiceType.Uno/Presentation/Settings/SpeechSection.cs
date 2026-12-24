@@ -3,6 +3,7 @@ using SpeechLib.ModelDownload;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Services;
 using VoiceType.Uno.Localization;
+using VoiceType.Uno.Presentation.Localization;
 
 namespace VoiceType.Uno.Presentation.SettingsUi;
 
@@ -53,7 +54,12 @@ internal sealed class SpeechSection : SettingsSectionView
             choiceAvailable ? Loc.T("Settings.Speech.Language.Detail") : Loc.T("Settings.Speech.Language.DetailFixed"), combo);
         var vad = SettingsRows.Switch(live.UseVad, Loc.T("Settings.Speech.Vad.Title"), on => Ctx.Change(s => s.UseVad = on));
         var vadRow = SettingsRows.Row(SettingsRows.Icon(Symbol.Audio), Loc.T("Settings.Speech.Vad.Title"), Loc.T("Settings.Speech.Vad.Detail"), vad);
-        stack.Children.Add(SettingsRows.Card(languageRow, vadRow));
+        // Which languages the user dictates in: decides which model the app installs and offers.
+        var spoken = live.SpokenLanguages.Count > 0 ? SpokenLanguages.Describe(live.SpokenLanguages) : Loc.T("Settings.Speech.Languages.None");
+        var spokenRow = SettingsRows.LinkRow(SettingsRows.Icon(Symbol.Character), Loc.T("Settings.Speech.Languages.Title"), spoken,
+            () => _ = ChooseSpokenLanguagesAsync());
+        AutomationProperties.SetAutomationId(spokenRow, "SettingsSpokenLanguages");
+        stack.Children.Add(SettingsRows.Card(spokenRow, languageRow, vadRow));
 
         // ── Compute ───────────────────────────────────────────────────────
         stack.Children.Add(SettingsRows.SectionHeader(Loc.T("Settings.Speech.ComputeHeader")));
@@ -74,6 +80,16 @@ internal sealed class SpeechSection : SettingsSectionView
         stack.Children.Add(_advancedHost);
         RebuildAdvanced();
         return stack;
+    }
+
+    private async Task ChooseSpokenLanguagesAsync()
+    {
+        if (Ctx.XamlRoot is not { } root || await SpokenLanguagesDialog.AskAsync(root, Ctx.Main.DictationLanguages) is not { } codes)
+            return;
+        await Ctx.Main.SetDictationLanguagesAsync(codes);
+        Ctx.RefreshHub();
+        Content = Build(); // the recognition language may have followed
+        _ = LoadInstalledCountAsync();
     }
 
     private void RebuildAdvanced()

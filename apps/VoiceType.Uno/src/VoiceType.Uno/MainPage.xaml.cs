@@ -391,7 +391,7 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
         ContentGrid.Padding = new Thickness(side, 8, side, 8);
 
         // Short windows: one-line banners and a progress strip without its caption.
-        foreach (var banner in new[] { AsrBannerText, TranslationBannerText })
+        foreach (var banner in new[] { AsrBannerText, TranslationBannerText, ModelUpgradeBannerText })
         {
             banner.MaxLines = layout.IsCompactBanner ? 1 : 0;
             banner.TextWrapping = layout.IsCompactBanner ? TextWrapping.NoWrap : TextWrapping.Wrap;
@@ -692,6 +692,16 @@ public sealed partial class MainPage : Page, VoiceType.Uno.Presentation.Localiza
     }
 
     private void UpdateBannerDismiss_Click(object sender, RoutedEventArgs e) => ViewModel.DismissUpdateBanner();
+
+    private async void ModelUpgradeShow_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.ModelUpgrade is not { } offer || XamlRoot is null)
+            return;
+        await ClosePaneAsync();
+        await ModelUpgradeDialog.ShowAsync(XamlRoot, ViewModel, offer);
+    }
+
+    private void ModelUpgradeDismiss_Click(object sender, RoutedEventArgs e) => ViewModel.SnoozeModelUpgrade();
 
     private void DownloadAsrModel_Click(object sender, RoutedEventArgs e)
         => ViewModel.EnqueueAsrModelDownload();

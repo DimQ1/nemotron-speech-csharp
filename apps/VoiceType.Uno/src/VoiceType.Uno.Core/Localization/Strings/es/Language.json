@@ -2,6 +2,8 @@
   "Language.Prompt.Title": "Elige el idioma de la interfaz",
   "Language.Prompt.Hint": "Puedes cambiarlo en cualquier momento en el menú principal, sección Idioma.",
   "Language.Prompt.Continue": "Continuar",
+  "Language.Spoken.Title": "¿En qué idiomas va a dictar?",
+  "Language.Spoken.Hint": "Marque todos. VoiceType elige el modelo de voz que comete menos errores en estos idiomas en este dispositivo. Puede cambiarlo más tarde en los ajustes.",
   "Language.Menu.Header": "Interfaz",
   "Language.Menu.Name": "Idioma de la interfaz"
 }

@@ -78,7 +78,8 @@ public sealed partial class ModelCardViewModel : ObservableObject
 
     // ── Badges ────────────────────────────────────────────────────────────
 
-    public bool ShowRecommendedBadge => Descriptor.IsRecommended;
+    /// <summary>The best model for this user on this device (<see cref="ModelAdvisor"/>).</summary>
+    public bool ShowRecommendedBadge => ReferenceEquals(Descriptor, _owner.Recommended);
 
     public bool IsMostAccurate { get; }
 
@@ -175,12 +176,7 @@ public sealed partial class ModelCardViewModel : ObservableObject
         if (_job is not null)
             return;
 
-        // The main screen's "model missing" banner queues the default model under its own key.
-        var job = _owner.Downloads.FindActive(FolderName)
-            ?? (string.Equals(FolderName, DefaultAsrModel.FolderName, StringComparison.OrdinalIgnoreCase)
-                ? _owner.Downloads.FindActive(DefaultAsrModel.Key)
-                : null);
-        if (job is null)
+        if (_owner.Downloads.FindActive(FolderName) is not { } job)
             return;
 
         _ = ObserveAsync(job, adoptOnCompletion: false);
