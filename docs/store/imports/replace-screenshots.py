@@ -5,14 +5,15 @@ python docs/store/imports/replace-screenshots.py <folder with cdt.sh> <page id> 
 Both CSV files come from make-listing-v*.py and lie in upload folders next to each other. Use it when Chrome refuses the folder (it cancels the
 choice of a folder while Windows is locked) or when only some pictures changed. Every listing must hold the pictures of the first CSV; a
 picture is known by its caption, a file with the same bytes is not sent again, a new caption takes the place of one that is gone. The server
-stores every change at once, without "Save". Several copies may run on different pages with different languages. About a minute per language.
+stores every change at once, without "Save". One copy at a time: two on different pages disturb each other's uploads. About a minute per
+language.
 """
 import csv, hashlib, json, pathlib, re, subprocess, sys, time
 TOOL, PAGE, SUBMISSION, OLD, NEW = sys.argv[1:6]
 ONLY = sys.argv[6].split(',') if len(sys.argv) > 6 else None
 IDS = '1_en 8_ar 10_es 58_it 5_zh-cn 60_ko 9_de 67_nl 72_pl 74_pt-br 20_ru 91_tr 93_uk 18_fr 11_hi 12_ja 4_en-us 13_ar-sa 15_es-es 59_it-it 61_ko-kr 14_de-de 68_nl-nl 73_pl-pl 21_ru-ru 92_tr-tr 94_uk-ua 19_fr-fr 16_hi-in 17_ja-jp'
 URL = 'https://partner.microsoft.com/ru-ru/dashboard/products/9NRQX69XCLPT/submissions/' + SUBMISSION + '/listings?languageid=%s&languagecode=%s'
-FIND = "const find = () => { const all=[]; const walk = n => { for (const e of n.querySelectorAll('*')) { if (e.classList && e.classList.contains('screenshot-swap-container')) all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } }; walk(document); return all; }; const nap = ms => new Promise(r => setTimeout(r, ms)); const ready = e => !!e.querySelector('img.thumbnail-image') && !e.querySelector('he-progress'); const mark = e => { const s = e.querySelector('img.thumbnail-image')?.src || ''; return s.length + ':' + s.slice(-40); };"
+FIND = "const find = () => { const all=[]; const walk = n => { for (const e of n.querySelectorAll('*')) { if (e.classList && e.classList.contains('screenshot-swap-container')) all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } }; walk(document); return all; }; const nap = ms => new Promise(r => setTimeout(r, ms)); const ready = e => !!e.querySelector('img.thumbnail-image') && !e.querySelector('he-progress');"
 BASH = 'C:/Program Files/Git/bin/bash.exe'  # plain "bash" is the one of WSL for a Windows program
 
 
@@ -65,10 +66,11 @@ for entry in IDS.split():
             place = caption
         else: place = gone[fresh.index(caption)]
         k = now.index(place)
-        before = js("() => { %s return mark(find()[%d]); }" % (FIND, k))
-        cdt('upload_file', PAGE, uid_of(place), str(path).replace('\\', '/'))
-        if js("async () => { %s for (let t = 0; t < 120; t++) { await nap(250); const e = find()[%d]; if (e && ready(e) && mark(e) !== %s) return 1; } return 0; }" % (FIND, k, json.dumps(before))): done += 1
-        else: print(code, 'no new picture for', caption, flush=True)
+        for _ in range(3):  # the page answers a stored picture with a PUT of the listing asset
+            js("() => { performance.clearResourceTimings(); return 1; }")
+            cdt('upload_file', PAGE, uid_of(place), str(path).replace('\\', '/'))
+            if js("async () => { %s for (let t = 0; t < 60; t++) { await nap(250); const e = find()[%d]; if (e && ready(e) && performance.getEntriesByType('resource').some(x => x.name.includes('/listingasset?'))) return 1; } return 0; }" % (FIND, k)): done += 1; break
+        else: print(code, 'NO NEW PICTURE for', caption, flush=True); bad.append(code)
         if place != caption:
             js("async () => { %s [...find()[%d].querySelectorAll('he-button')].pop().click(); await nap(900); const t = document.getElementById('captionTextArea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, %s); t.dispatchEvent(new Event('input', {bubbles: true})); t.dispatchEvent(new Event('change', {bubbles: true})); await nap(300); t.closest('.modal-content').querySelector('.btn-primary').click(); await nap(1800); return 1; }" % (FIND, k, json.dumps(caption, ensure_ascii=False)))
             now[k] = caption
