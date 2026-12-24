@@ -5,6 +5,10 @@ name: Store screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      languages:
+        description: 'Interface languages of the pictures, comma separated; "all" = the 16 of the listing'
+        default: all
   push:
     branches: [feat/store-shots]
     paths:
@@ -30,8 +34,32 @@ jobs:
           path: build/probe
           retention-days: 3
 
-  pictures:
+  # "[shots]" = en, "[shots all]" = the other 15 languages, "[shots de,fr]" is not read: use the dispatch input.
+  plan:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      languages: ${{ steps.plan.outputs.languages }}
+    steps:
+      - id: plan
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+          INPUT: ${{ inputs.languages }}
+        run: |
+          others='"ru,de,fr,es","zh-CN,ja,ko,pt-BR","it,ar,hi,tr","uk,pl,nl"'
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$INPUT" = all ]; then list="\"en\",$others"; else list="\"$(printf %s "$INPUT" | tr -cd 'A-Za-z,-')\""; fi
+          elif printf %s "$MESSAGE" | grep -qF '[shots all]'; then list="$others"
+          else list='"en"'; fi
+          echo "languages=[$list]" >> "$GITHUB_OUTPUT"
+
+  pictures:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        languages: ${{ fromJSON(needs.plan.outputs.languages) }}
     runs-on: windows-2025
     timeout-minutes: 45
     env:
@@ -65,9 +93,9 @@ jobs:
 
       - name: Take the pictures
         shell: pwsh
-        timeout-minutes: 30
+        timeout-minutes: 35
         env:
-          LANGS: en
+          LANGS: ${{ matrix.languages }}
         run: >
           ./tools/store-screenshots/ci/shoot.ps1 -Exe "$PWD/build/app/VoiceType.Uno.exe" -Models $env:MODELS
           -Audio "$PWD/work/audio" -Work "$PWD/work/run" -Out "$PWD/build/shots" -Langs $env:LANGS
@@ -87,7 +115,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: store-screenshots
+          name: store-screenshots-${{ strategy.job-index }}
           path: |
             build/shots
             work/run/logs
