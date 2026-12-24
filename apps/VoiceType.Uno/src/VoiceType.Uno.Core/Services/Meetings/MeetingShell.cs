@@ -140,3 +140,25 @@ public static class LaunchOptions
 
     public static bool IsBackground(IEnumerable<string> arguments) => arguments.Contains(BackgroundSwitch, StringComparer.OrdinalIgnoreCase);
 }
+
+/// <summary>Where there is no notification area (macOS): the offer is the line in the window.</summary>
+public sealed class NoMeetingTray : IMeetingTray
+{
+    public bool IsAvailable => false;
+
+    public Func<IReadOnlyList<TrayItem>>? Menu { get; set; }
+
+    public event Action? Open { add { } remove { } }
+
+    public void SetVisible(bool visible)
+    {
+    }
+
+    public void Notify(string title, string body, Action? clicked)
+    {
+    }
+
+    public void ClearNotification()
+    {
+    }
+}

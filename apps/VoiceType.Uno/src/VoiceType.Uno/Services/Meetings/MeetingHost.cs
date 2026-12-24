@@ -36,7 +36,7 @@ public sealed class MeetingHost : IAsyncDisposable
         _viewModel.UnloadModelAfterMeeting = startedInBackground;
         _autostartApplied = _settings.Current.Meetings.StartWithSystem;
 
-        var tray = (IMeetingTray)services.GetRequiredService<ITrayIndicator>();
+        var tray = services.GetRequiredService<ITrayIndicator>() as IMeetingTray ?? new NoMeetingTray();
         _tray = tray;
         _autostart = CreateAutostart();
 
@@ -53,9 +53,21 @@ public sealed class MeetingHost : IAsyncDisposable
             _claimInstance = () => instance.Claim(() => _scheduler.Post(ShowWindow));
             _releaseInstance = instance.Dispose;
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            source = () => new LinuxAudioActivitySource();
+            processes = LinuxProcesses.Get;
+            var instance = new SocketInstance(LinuxInstancePath);
+            _instance = instance;
+            _claimInstance = () => instance.Claim(() => _scheduler.Post(ShowWindow));
+            _releaseInstance = instance.Dispose;
+        }
         else
         {
-            throw new PlatformNotSupportedException();
+            var helper = Audio.MacAudioSourceFactory.FindHelper()
+                ?? throw new InvalidOperationException(Loc.T("Main.Capture.HelperMissing"));
+            source = () => new MacAudioActivitySource(helper);
+            processes = _ => null; // programs are recognised by their bundle id
         }
 #pragma warning restore CA1416
 
@@ -78,7 +90,11 @@ public sealed class MeetingHost : IAsyncDisposable
     public MeetingController Controller { get; }
 
     /// <summary>Whether this system can watch for meetings at all.</summary>
-    public static bool IsSupported => OperatingSystem.IsWindows();
+    public static bool IsSupported =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsLinux()
+        || (OperatingSystem.IsMacOSVersionAtLeast(14, 2) && Audio.MacAudioSourceFactory.FindHelper() is not null);
+
+    public static string LinuxInstancePath => Path.Combine(AppPaths.DataRoot, "instance.sock");
 
     public static MeetingHost Start(IServiceProvider services, Window window, bool startedInBackground)
     {
@@ -119,10 +135,17 @@ public sealed class MeetingHost : IAsyncDisposable
         try
         {
             _tray.SetVisible(waits);
-            if (waits)
-                _claimInstance?.Invoke();
-            else
-                _releaseInstance?.Invoke();
+            try
+            {
+                if (waits)
+                    _claimInstance?.Invoke();
+                else
+                    _releaseInstance?.Invoke();
+            }
+            catch (Exception ex) when (ex is System.Net.Sockets.SocketException or IOException or ArgumentException)
+            {
+                Console.WriteLine($"[VoiceType.Uno] A second start will not be noticed: {ex.Message}");
+            }
             await Controller.ApplyAsync();
 
             if (_autostartApplied != meetings.StartWithSystem)
@@ -145,6 +168,8 @@ public sealed class MeetingHost : IAsyncDisposable
         _window.Title = "VoiceType";
         if (OperatingSystem.IsWindows() && (_handle != 0 || (_handle = WindowsWindows.FindMain()) != 0))
             WindowsWindows.Show(_handle);
+        else if (OperatingSystem.IsLinux() && (_handle != 0 || (_handle = LinuxWindows.FindMain()) != 0))
+            LinuxWindows.Show(_handle);
         _viewModel.LoadModelForWindow();
     }
 
@@ -157,6 +182,12 @@ public sealed class MeetingHost : IAsyncDisposable
             e.Cancel = true;
             _shown = false;
             WindowsWindows.Hide(_handle);
+        }
+        else if (OperatingSystem.IsLinux() && (_handle != 0 || (_handle = LinuxWindows.FindMain()) != 0))
+        {
+            e.Cancel = true;
+            _shown = false;
+            LinuxWindows.Hide(_handle);
         }
 
         // A model loaded from here on for a meeting goes away with it.

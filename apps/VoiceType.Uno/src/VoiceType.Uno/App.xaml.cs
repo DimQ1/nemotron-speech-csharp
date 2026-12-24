@@ -189,7 +189,8 @@ public partial class App : Application
         VoiceType.Uno.Presentation.SettingsUi.AppRestart.WaitForPreviousInstance();
 #if VOICE_TYPE_MEETINGS
         // A second start while an instance waits for meetings only shows that instance's window.
-        if (OperatingSystem.IsWindows() && new SingleInstance(AppPaths.DataRoot).SignalRunning())
+        if ((OperatingSystem.IsWindows() && new SingleInstance(AppPaths.DataRoot).SignalRunning())
+            || (OperatingSystem.IsLinux() && new SocketInstance(MeetingHost.LinuxInstancePath).SignalRunning()))
             Environment.Exit(0);
 #endif
         PrepareDataLocation();
@@ -319,11 +320,13 @@ public partial class App : Application
                     // Tray recording indicator: StatusNotifierItem on Linux
                     // (GNOME AppIndicator / KDE Plasma); Null elsewhere.
                     services.AddSingleton<ITrayIndicator>(sp =>
-                        OperatingSystem.IsLinux() ? new LinuxTrayIndicator()
 #if VOICE_TYPE_MEETINGS
-                        : OperatingSystem.IsWindows() ? new WindowsTray(action => sp.GetRequiredService<IUiScheduler>().Post(action))
-#endif
+                        OperatingSystem.IsWindows() ? new WindowsTray(action => sp.GetRequiredService<IUiScheduler>().Post(action))
+                        : OperatingSystem.IsLinux() ? new LinuxTray(action => sp.GetRequiredService<IUiScheduler>().Post(action))
                         : new NullTrayIndicator());
+#else
+                        new NullTrayIndicator());
+#endif
                     // Background recording: Android silences the mic for background apps, so a
                     // "microphone" foreground service + wake lock runs while recording
                     // (Platforms/Android/RecordingService.cs). Desktop heads need nothing.

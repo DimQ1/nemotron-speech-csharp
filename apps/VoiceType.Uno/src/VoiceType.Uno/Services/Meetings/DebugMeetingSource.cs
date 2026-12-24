@@ -5,9 +5,8 @@ namespace VoiceType.Uno.Services.Meetings;
 
 /// <summary>
 /// DEBUG test hook: <c>VOICETYPE_MEETING_FAKE=&lt;seconds&gt;</c> replaces the watcher with a pretended Zoom call that starts
-/// after two seconds and lasts that long. The call only happens when the capture really is the file of
-/// <c>VOICETYPE_FILE_AUDIO</c>: that hook falls back to the real devices when its file is missing, and a test must never
-/// open them. Without the file nothing is watched at all.
+/// after two seconds and lasts that long. The call only happens when the capture is the file of
+/// <c>VOICETYPE_FILE_AUDIO</c> (which never opens a device); otherwise nothing is watched at all.
 /// </summary>
 internal sealed class DebugMeetingSource(int seconds) : IAudioActivitySource
 {
