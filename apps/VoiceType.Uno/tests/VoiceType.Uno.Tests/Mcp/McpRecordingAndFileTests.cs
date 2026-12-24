@@ -231,7 +231,7 @@ public class McpFileTranscriberTests : IDisposable
 
         private sealed class Job : IJobDiarizer
         {
-            public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+            public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, ReplyVoice? voice,
                 IProgress<double>? progress, CancellationToken cancellationToken)
             {
                 var samples = audio().Sum(b => (long)b.Length);

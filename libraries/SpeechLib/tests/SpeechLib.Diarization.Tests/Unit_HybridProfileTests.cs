@@ -27,6 +27,7 @@ public sealed class Unit_HybridProfileTests : IDisposable
         [nameof(SpeakerThresholdRule.TitaNetLarge), 0.45, 0.065, 0.055, 0.56, 0.48, 0.498, 0.293],
         [nameof(SpeakerThresholdRule.Hybrid), 0.455, 0.062, 0.05, 0.57, 0.50, 0.575, 0.379],
         [nameof(SpeakerThresholdRule.ReDimNet2B3), 0.482, 0.080, 0.052, 0.61, 0.53, 0.640, 0.446],
+        [nameof(SpeakerThresholdRule.ReDimNet2Plus), 0.311, 0.104, 0.060, 0.46, 0.38, 0.556, 0.356],
     ];
 
     private static SpeakerThresholdRule RuleOf(string name) => name switch
@@ -35,6 +36,7 @@ public sealed class Unit_HybridProfileTests : IDisposable
         nameof(SpeakerThresholdRule.TitaNetSmall) => SpeakerThresholdRule.TitaNetSmall,
         nameof(SpeakerThresholdRule.TitaNetLarge) => SpeakerThresholdRule.TitaNetLarge,
         nameof(SpeakerThresholdRule.ReDimNet2B3) => SpeakerThresholdRule.ReDimNet2B3,
+        nameof(SpeakerThresholdRule.ReDimNet2Plus) => SpeakerThresholdRule.ReDimNet2Plus,
         _ => SpeakerThresholdRule.Hybrid,
     };
 
@@ -82,6 +84,37 @@ public sealed class Unit_HybridProfileTests : IDisposable
         Assert.Equal(r.Accept(100, 3) + 0.028, r.Accept(100, 60), 6);
         Assert.Equal(r.Accept(100, 3) + 0.03, r.Accept(100, 3, null, 60), 6);
         Assert.Equal(0.66, r.MergeThreshold, 6);   // two numbers become one without a question
+        Assert.Equal((0.60, 0.40), (r.SamePerson, r.MinWindowCosine));
+    }
+
+    [Fact]
+    public void ReDimNet2Plus_ShouldCarryItsLinesAndBonuses()
+    {
+        var r = SpeakerThresholdRule.ReDimNet2Plus;
+        Assert.Equal(0.311 + 0.104 * 2, r.Accept(100, 3, "ru"), 6);
+        Assert.Equal(0.311 + 0.104 * 2, r.Accept(100, 3, "de"), 6);
+        Assert.Equal(0.300 + 0.076 * 2, r.Accept(100, 3, "en-US"), 6);
+        Assert.Equal(r.Accept(100, 3) + 0.010, r.Accept(100, 5), 6);
+        Assert.Equal(r.Accept(100, 3) + 0.022, r.Accept(100, 60), 6);
+        Assert.Equal(r.Accept(100, 3) + 0.037, r.Accept(100, 3, null, 60), 6);
+        Assert.Equal(0.51, r.MergeThreshold, 6);
+        Assert.Equal((0.55, 0.30), (r.SamePerson, r.MinWindowCosine));
+    }
+
+    /// <summary>A name that was just given must not be taken away by the check of held names, with any model, language and size of the library.</summary>
+    [Fact]
+    public void SameName_ShouldLieBelowEveryAcceptLine()
+    {
+        foreach (var r in new[] { SpeakerThresholdRule.CamPlus, SpeakerThresholdRule.Hybrid, SpeakerThresholdRule.ReDimNet2B3, SpeakerThresholdRule.ReDimNet2Plus })
+            foreach (var language in new[] { "ru", "en", null })
+                Assert.True(r.SameName(60) < r.Accept(1, 3, language), $"{r.SameName(60)} {language} {r.Accept(1, 3, language)}");
+    }
+
+    [Fact]
+    public void SameName_ShouldTakeItsOwnMarginForOneClip()
+    {
+        Assert.Equal(0.356, SpeakerThresholdRule.ReDimNet2Plus.SameName(12), 6);
+        Assert.Equal(0.256, SpeakerThresholdRule.ReDimNet2Plus.SameName(3), 6);
     }
 
     // ---- accuracy study ru / en (spike section 14): one accept line per language, a two-step probe-length bonus ---------------------------
@@ -203,7 +236,8 @@ public sealed class Unit_HybridProfileTests : IDisposable
         Assert.Equal("cpu", h.RecommendedProvider);          // 700 ms on WebGPU against 65 to 76 ms on the CPU
         Assert.Equal("campp-titanet-s-hybrid-onnx", h.FolderName);
         Assert.False(h.IsDefault);
-        Assert.True(SpeakerModelProfiles.ReDimNet2B3.IsDefault);
+        Assert.True(SpeakerModelProfiles.ReDimNet2Plus.IsDefault);
+        Assert.False(SpeakerModelProfiles.ReDimNet2B3.IsDefault);
         Assert.Equal(SpeakerModelProfiles.All.Count, SpeakerModelProfiles.All.Select(p => p.Space).Distinct().Count());
         Assert.NotEqual(SpeakerModelProfiles.CamPlus.Space, h.Space);
     }

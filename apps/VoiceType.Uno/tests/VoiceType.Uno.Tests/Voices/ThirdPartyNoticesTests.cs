@@ -86,7 +86,7 @@ public class ThirdPartyNoticesTests
     [Fact]
     public void Sections_ShouldGroupTheVoiceModelsExportsAndOtherModels()
     {
-        Assert.Equal(4, ThirdPartyNotices.OfKind(NoticeKind.VoiceModel).Count);
+        Assert.Equal(5, ThirdPartyNotices.OfKind(NoticeKind.VoiceModel).Count);
         Assert.Single(ThirdPartyNotices.OfKind(NoticeKind.Export));
         Assert.NotEmpty(ThirdPartyNotices.OfKind(NoticeKind.OtherModel));
         Assert.Equal(ThirdPartyNotices.All.Count, Enum.GetValues<NoticeKind>().Sum(k => ThirdPartyNotices.OfKind(k).Count));

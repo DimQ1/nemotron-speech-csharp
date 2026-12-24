@@ -33,8 +33,11 @@ internal readonly record struct MixedSpeech(double Seconds, double Share)
 /// </summary>
 internal static class ReplyLinker
 {
-    /// <summary>Two groups of replies are one person from this cosine on. The result does not move between 0.4 and 0.6 (CAM++ and the hybrid).</summary>
-    public const double SamePerson = 0.5;
+    /// <summary>
+    /// Two groups of replies are one person from this cosine on, unless the voice model has a line of its own (<c>SpeakerThresholdRule.SamePerson</c>). Measured
+    /// with ReDimNet2 b3 and the hybrid: at 0.5 and below people are joined when more than ten take part (docs/research/asr/redimnet2-voices.md section 5).
+    /// </summary>
+    public const double SamePerson = 0.6;
 
     /// <summary>What the channel is worth next to the voice: it decides only short replies and close calls.</summary>
     public const double ChannelWeight = 0.1;
@@ -58,7 +61,7 @@ internal static class ReplyLinker
     /// channels of one window are never the same person); then every reply goes to the person its OWN voice is closest to, and the
     /// voices of the people are taken from the replies they got. Null when nobody spoke long enough.
     /// </summary>
-    public static LinkedReplies? Link(IReadOnlyList<Reply> replies, int maxPeople = SpeakerActivityTimeline.MaxChannels)
+    public static LinkedReplies? Link(IReadOnlyList<Reply> replies, double samePerson = SamePerson, int maxPeople = SpeakerActivityTimeline.MaxChannels)
     {
         var channels = new Dictionary<(int, int), int>();
         var channelOf = new int[replies.Count];
@@ -85,7 +88,7 @@ internal static class ReplyLinker
         }
         foreach (var v in voice) Normalize(v);
 
-        var group = Join(voice, seconds, windowOf);
+        var group = Join(voice, seconds, windowOf, samePerson);
         var people = People(voice, seconds, group, maxPeople);
         if (people.Count == 0)
             return null;
@@ -116,9 +119,9 @@ internal static class ReplyLinker
     /// How much the channels of a recording that the model followed as a whole hold of more than one person each: the replies are put together by
     /// voice as if the pieces of the recording were independent, and the channels are compared with the people that come out.
     /// </summary>
-    public static MixedSpeech Mixed(IReadOnlyList<Reply> replies)
+    public static MixedSpeech Mixed(IReadOnlyList<Reply> replies, double samePerson = SamePerson)
     {
-        if (Link(replies) is not { } linked)
+        if (Link(replies, samePerson) is not { } linked)
             return default;
         var seconds = new double[replies.Max(r => r.Channel) + 1, linked.People];
         double all = 0, main = 0;
@@ -174,7 +177,7 @@ internal static class ReplyLinker
     }
 
     /// <summary>Agglomerative clustering by the cosine of the centroids; returns a group per channel, -1 for channels with too little speech.</summary>
-    private static int[] Join(double[][] voice, double[] seconds, int[] windowOf)
+    private static int[] Join(double[][] voice, double[] seconds, int[] windowOf, double samePerson)
     {
         var items = Enumerable.Range(0, voice.Length).Where(c => seconds[c] >= MinChannelSeconds).ToArray();
         int n = items.Length;
@@ -197,7 +200,7 @@ internal static class ReplyLinker
             int a = -1;
             for (int i = 0; i < n; i++)
                 if (alive[i] && best[i] >= 0 && (a < 0 || similarity[i, best[i]] > similarity[a, best[a]])) a = i;
-            if (a < 0 || similarity[a, best[a]] < SamePerson) break;
+            if (a < 0 || similarity[a, best[a]] < samePerson) break;
             int b = best[a];
             if (b < a) (a, b) = (b, a);
 

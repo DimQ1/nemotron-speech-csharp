@@ -56,7 +56,7 @@ public sealed record AutoModelItem(string Id, Func<bool> IsAvailable, Func<bool>
 
 /// <summary>
 /// Downloads the small speaker models in the background, without a question: the diarizer (INT8) and the voice model the app uses (the default of the
-/// device: ReDimNet2 b3, on a phone CAM++; or the one chosen in Settings). A short while after start, and again later after a failure, whatever is missing, not downloading and not declined by the user
+/// device: ReDimNet2+, on a phone ReDimNet2 b3; or the one chosen in Settings). A short while after start, and again later after a failure, whatever is missing, not downloading and not declined by the user
 /// goes into the shared downloader (resume, size and SHA-256 check, atomic install). It never shows a dialog; progress is the quiet status of the
 /// model lists. The app works without any of them, so a failure is only retried.
 /// </summary>
@@ -86,7 +86,7 @@ public sealed class SpeakerModelAutoDownloader : IDisposable
     }
 
     /// <summary>
-    /// The models of this platform. A phone gets the diarizer and CAM++ (the History speaker detection and "Remember voices" run on a phone offline,
+    /// The models of this platform. A phone gets the diarizer and ReDimNet2 b3 (the History speaker detection and "Remember voices" run on a phone offline,
     /// with these two); the larger voice models are not offered there. Of the voice models only the one in use is fetched: a model that is on the disk
     /// already stays, one that nobody chose is not downloaded.
     /// </summary>
