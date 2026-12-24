@@ -39,6 +39,34 @@ public class MixedCaptureTests
         Assert.Equal("gone", error.InnerException?.Message);
     }
 
+    [Fact]
+    public void Run_ShouldLeaveADeviceThatSleepsToItsReader()
+    {
+        // The call is over, the sound card sleeps and the read does not come back: freeing the stream now would end the process.
+        var state = new CaptureState();
+        var closed = new List<string>();
+        int reading = 0;
+        using var wakesUp = new ManualResetEventSlim();
+        using var released = new ManualResetEventSlim();
+        var awake = new CaptureReader("awake", () => { Thread.Sleep(10); return new float[160]; }, () => { lock (closed) closed.Add("awake"); });
+        var asleep = new CaptureReader("asleep", () => { Interlocked.Increment(ref reading); wakesUp.Wait(); Interlocked.Decrement(ref reading); return new float[160]; }, () =>
+        {
+            lock (closed) closed.Add(Volatile.Read(ref reading) == 0 ? "asleep" : "asleep, under a read");
+            released.Set();
+        });
+        using var signal = new ManualResetEventSlim();
+        var run = Task.Run(() => MixedCapture.Run([awake, asleep], 16000, new ConcurrentQueueWrapper(), signal, state));
+        Thread.Sleep(100);
+        state.Stop();
+
+        Assert.True(run.Wait(TimeSpan.FromSeconds(10)));
+        lock (closed) Assert.Equal(["awake"], closed);
+
+        wakesUp.Set();
+        Assert.True(released.Wait(TimeSpan.FromSeconds(10)));
+        lock (closed) Assert.Equal(["awake", "asleep"], closed);
+    }
+
     /// <summary>A block every 60 ms, then nothing until capture stops.</summary>
     private static Func<CaptureState, float[]> Device(float value, int blocks, int firstDelay)
     {
@@ -64,7 +92,8 @@ public class MixedCaptureTests
         var buffer = new ConcurrentQueueWrapper();
         using var signal = new ManualResetEventSlim();
         var samples = new List<float>();
-        var run = Task.Run(() => MixedCapture.Run([("a", () => first(state)), ("b", () => second(state))], 16000, buffer, signal, state));
+        var run = Task.Run(() => MixedCapture.Run(
+            [new("a", () => first(state), () => { }), new("b", () => second(state), () => { })], 16000, buffer, signal, state));
         var end = DateTime.UtcNow.AddSeconds(5);
         while (samples.Count < until && !run.IsCompleted && DateTime.UtcNow < end)
         {

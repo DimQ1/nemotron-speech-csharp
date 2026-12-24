@@ -158,7 +158,8 @@ With only half of the people in the library the others stay unnamed (5 % of the 
 In a talk of a minute or two the model has heard little of everybody, and it sometimes puts two or three similar voices into one channel for the whole talk, or gives somebody who comes back another channel. Found with a made-up
 meeting of three people that came out as one person (2026-12-24). The old step 4 could not repair it: the "voice of the channel" it compared a reply with contained that same reply, and a channel with less than 5 s was never a target. Now:
 
-- **The voices of a channel are told apart first.** Its replies of 1 s and more are grouped by cosine; groups further apart than the one-person line of the voice model minus 0.15 (0.40 for ReDimNet2+) and with 2 s of speech are different people.
+- **The voices of a channel are told apart first.** Its replies of 1 s and more are grouped by cosine; groups further apart than the one-person line of the voice model minus 0.05 (0.50 for ReDimNet2+) and with 2 s of speech are different people.
+  Inside a piece of 30 s only replies that are alike beyond doubt (the line plus 0.1) are put together first; that keeps a recording of hours cheap and does not decide anything.
 - **Then the same voice in several channels is joined** (the one-person line, and 0.1 more for two channels the model kept apart all the time).
 - **A person nobody had a channel for** needs 3 s of speech, and 1 % of all speech up to 10 s: in a long meeting a few seconds of noise or whispering are not a participant.
 - **Short replies** of a channel with several people go by their own voice, without one by the reply next to them.
@@ -171,8 +172,21 @@ meeting of three people that came out as one person (2026-12-24). The old step 4
 | speech under a wrong speaker, 25 talks of synthetic voices | 13.52 % | **0.00 %** |
 | number of people right | 60 | **71** |
 
+**Voices that are alike.** The first line was minus 0.15. It is as good on the 73 talks above, but two women's voices of a speech synthesizer came out as one person in another talk. So 40 more talks were made from the LibriSpeech readers whose
+voices are closest to each other, and the line was chosen on them (the long meetings do not depend on it):
+
+| 40 talks between people with similar voices | speech under a wrong speaker | number of people right |
+|---|---:|---:|
+| before (2.2.0), ReDimNet2+ | 16.78 % | 18 |
+| **now, ReDimNet2+** (computers) | **1.82 %** | **38** |
+| now, ReDimNet2 b3 (phones) | 4.56 % | 34 |
+| now, CAM++ | 3.12 % | 36 |
+
+The 40 talks chose the line, so they are not an independent test of it. ReDimNet2 b3 would like a higher line still (0.60); one rule for all models was kept.
+
 Long meetings of 4 people do not suffer. The rules on the saved replies of 14 AMI recordings: 12 stay within 0.02 points; in the far-microphone EN2002c the speech in replies of a wrong person goes from 23.4 to 21.3 %, in IS1009a (headset) from 29.3 to
-25.0 % (the job diarizes that one again in windows anyway). In these numbers overlapped speech counts as wrong, which is most of them. The shipped code on ES2004a (far): DER 16.0 -> 15.3 %.
+25.0 % (the job diarizes that one again in windows anyway). In these numbers overlapped speech counts as wrong, which is most of them. The shipped code on ES2004a, TS3003a and EN2002c (far, no collar): DER 14.14 -> 12.38 %, the same with each of the three voice models
+(16.0 -> 15.2, 12.2 -> 12.1 and 14.2 -> 11.7 %).
 
 **Not covered.** The live labels still use the 8 channels as they are; the job after Stop repairs them. The recordings with 8 to 16 people are mixed from AMI meetings of four groups in different rooms, which makes people easier to tell apart
 than 16 people in one room. The dialogues of the calls are assembled from read sentences.

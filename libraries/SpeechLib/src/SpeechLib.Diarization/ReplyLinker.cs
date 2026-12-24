@@ -55,7 +55,7 @@ internal static class ReplyLinker
     public const double MoveMargin = 0.15;
 
     /// <summary>A channel holds several people when its replies fall into groups whose voices are further apart than <see cref="SamePerson"/> minus this.</summary>
-    public const double SplitMargin = 0.15;
+    public const double SplitMargin = 0.05;
 
     /// <summary>Two channels the model kept apart through the whole recording are one person only from <see cref="SamePerson"/> plus this on.</summary>
     public const double ChannelsMargin = 0.1;
@@ -162,7 +162,7 @@ internal static class ReplyLinker
     {
         var result = replies.Select(r => r.Channel).ToArray();
         var unit = replies.Select(r => r.Voice is null ? null : Unit(r.Voice)).ToArray();
-        var parts = Parts(replies, unit, samePerson - SplitMargin);
+        var parts = Parts(replies, unit, samePerson);
         if (parts.Count == 0)
             return result;
         var person = SamePeople(parts, samePerson);
@@ -223,10 +223,10 @@ internal static class ReplyLinker
     private sealed record Part(int Channel, bool Main, List<int> Replies, double[] Sum, double Seconds);
 
     /// <summary>
-    /// The voices of every channel, from its replies of a second and more (or from all of them when it has none). First inside the pieces of the recording,
-    /// then across them, so the work does not grow with the square of the replies.
+    /// The voices of every channel, from its replies of a second and more (or from all of them when it has none). Replies that sound the same beyond
+    /// doubt are put together inside the pieces of the recording first, so that the comparison of all with all stays small in a recording of hours.
     /// </summary>
-    private static List<Part> Parts(IReadOnlyList<Reply> replies, double[]?[] unit, double line)
+    private static List<Part> Parts(IReadOnlyList<Reply> replies, double[]?[] unit, double samePerson)
     {
         var parts = new List<Part>();
         foreach (var channel in Enumerable.Range(0, replies.Count).Where(i => unit[i] is not null).GroupBy(i => replies[i].Channel).OrderBy(g => g.Key))
@@ -237,8 +237,8 @@ internal static class ReplyLinker
                 parts.Add(Together([channel.ToList()]));
                 continue;
             }
-            var pieces = all.GroupBy(i => replies[i].Window).SelectMany(w => Groups(w.Select(i => new List<int> { i }).ToList())).ToList();
-            var voices = Groups(pieces).Select(g => Together([g])).OrderByDescending(p => p.Seconds).ToList();
+            var pieces = all.GroupBy(i => replies[i].Window).SelectMany(w => Groups(w.Select(i => new List<int> { i }).ToList(), samePerson + ChannelsMargin)).ToList();
+            var voices = Groups(pieces, samePerson - SplitMargin).Select(g => Together([g])).OrderByDescending(p => p.Seconds).ToList();
             parts.Add(voices[0] with { Main = true });
             parts.AddRange(voices.Skip(1).Where(v => v.Seconds >= MinSplitSeconds));
 
@@ -248,7 +248,7 @@ internal static class ReplyLinker
                 return new Part(channel.Key, all.Count == 0, list, Sum(list.Select(i => Times(unit[i]!, replies[i].Seconds))), list.Sum(i => replies[i].Seconds));
             }
 
-            List<List<int>> Groups(List<List<int>> items)
+            List<List<int>> Groups(List<List<int>> items, double line)
             {
                 var seconds = items.Select(g => g.Sum(i => replies[i].Seconds)).ToArray();
                 var voice = items.Select(g => { var v = Sum(g.Select(i => Times(unit[i]!, replies[i].Seconds))); Normalize(v); return v; }).ToArray();
