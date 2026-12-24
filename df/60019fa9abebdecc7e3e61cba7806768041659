@@ -1,0 +1,43 @@
+AGENTS.md
+  s_28b2fc62be9d0d::t_0732980c12773e 180
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Audio/MixedCapture.cs
+  s_28b2fc62be9d0d::t_a98d5711f1f6d2 1-74
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Chat/ChatSourceCatalog.cs
+  s_28b2fc62be9d0d::t_b13f2cc927a7d8 60-62,65
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakerService.cs
+  s_28b2fc62be9d0d::t_7841fabf86ea3c 262-263,270-272,280-281,283-284,295
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/Speakers/SpeakerTurns.cs
+  s_28b2fc62be9d0d::t_cbeeaa0ed274ac 1-92
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/TranscriptCopy.cs
+  s_28b2fc62be9d0d::t_e0d2421eacf343 39
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpFileTranscriber.cs
+  s_28b2fc62be9d0d::t_e62f94f855f18c 135,143,147,150,152,163-164,167-168,171-179,182-183
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpHistoryTools.cs
+  s_28b2fc62be9d0d::t_000a8bfa6e765b 103,134
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/ExportDialog.cs
+  s_28b2fc62be9d0d::t_2ff35b6b678608 72,154-161
+apps/VoiceType.Uno/src/VoiceType.Uno/Presentation/History/TranscriptCopyMenu.cs
+  s_28b2fc62be9d0d::t_189779e6a3b491 92
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Audio/PulseAudioSourceFactory.cs
+  s_28b2fc62be9d0d::t_dc47460b7ddfa6 74-76
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/SpeakersUiTests.cs
+  s_28b2fc62be9d0d::t_a8f9dd70b1a603 324,326-327,329,332-333,339,341-364,368,370-377,381,383-386
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/MixedCaptureTests.cs
+  s_28b2fc62be9d0d::t_588655816ed3a2 1-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df60019fa9abebdecc7e3e61cba7806768041659",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
