@@ -1,0 +1,45 @@
+name: Store package smoke
+
+# Installs the Microsoft Store package on a clean Windows and starts it: once as a new user, once with the meeting watch, the tray and a
+# close of the window. The package is built like the Store upload and signed with a certificate that lives as long as the runner.
+# Run it before a Store submission (docs/store/uno-store-release.md). A push to ci/store-package-smoke starts it too.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the package, MAJOR.MINOR.PATCH
+        default: 9.9.9
+  push:
+    branches: [ci/store-package-smoke]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Install and start the package
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup build (.NET 11 SDK, NuGet cache, LiteRtLmSharp feed)
+        uses: ./.github/actions/setup-build
+
+      - name: Build the signed package
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version || '9.9.9' }}
+        run: ./apps/VoiceType.Uno/src/VoiceType.Uno/build-store-msix.ps1 -Version $env:VERSION -Sign
+
+      - name: Install and start it
+        shell: pwsh
+        run: ./tools/scripts/store-package-smoke.ps1 -Packages apps/VoiceType.Uno/src/VoiceType.Uno/bin/StorePackages -Out build/store-smoke
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-package-smoke
+          path: build/store-smoke
+          retention-days: 3

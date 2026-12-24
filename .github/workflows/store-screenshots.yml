@@ -5,6 +5,10 @@ name: Store screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      languages:
+        description: 'Interface languages of the pictures, comma separated; "all" = the 16 of the listing'
+        default: all
   push:
     branches: [feat/store-shots]
     paths:
@@ -30,8 +34,33 @@ jobs:
           path: build/probe
           retention-days: 3
 
-  pictures:
+  # "[shots]" = en, "[shots all]" = the other 15 languages, "[shots de,fr]" is not read: use the dispatch input.
+  plan:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[shots')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      languages: ${{ steps.plan.outputs.languages }}
+    steps:
+      - id: plan
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+          INPUT: ${{ inputs.languages }}
+        run: |
+          others='"ru,de,fr,es","zh-CN,ja,ko,pt-BR","it,ar,hi,tr","uk,pl,nl"'
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$INPUT" = all ]; then list="\"en\",$others"; else list="\"$(printf %s "$INPUT" | tr -cd 'A-Za-z,-')\""; fi
+          elif printf %s "$MESSAGE" | grep -qF '[shots all]'; then list="$others"
+          elif printf %s "$MESSAGE" | grep -q '\[shots:[A-Za-z,-]*\]'; then list="\"$(printf %s "$MESSAGE" | sed -n 's/.*\[shots:\([A-Za-z,-]*\)\].*/\1/p' | head -n 1)\""
+          else list='"en"'; fi
+          echo "languages=[$list]" >> "$GITHUB_OUTPUT"
+
+  pictures:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        languages: ${{ fromJSON(needs.plan.outputs.languages) }}
     runs-on: windows-2025
     timeout-minutes: 45
     env:
@@ -65,17 +94,86 @@ jobs:
 
       - name: Take the pictures
         shell: pwsh
+        timeout-minutes: 35
         env:
-          LANGS: en
+          LANGS: ${{ matrix.languages }}
         run: >
           ./tools/store-screenshots/ci/shoot.ps1 -Exe "$PWD/build/app/VoiceType.Uno.exe" -Models $env:MODELS
           -Audio "$PWD/work/audio" -Work "$PWD/work/run" -Out "$PWD/build/shots" -Langs $env:LANGS
 
+      - name: Collect the app's logs, settings and recordings
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($from in Get-ChildItem work/run -Directory -ErrorAction SilentlyContinue | Where-Object Name -match '^(seed|run-)') {
+            $to = "work/run/logs/$($from.Name)"; New-Item -ItemType Directory -Force $to | Out-Null
+            Get-ChildItem $from -File | Where-Object Name -ne 'mcp-token.txt' | Copy-Item -Destination $to
+            if (Test-Path "$from/sessions") {
+              Copy-Item "$from/sessions" $to -Recurse   # with audio.ogg: synthetic voices only
+            }
+          }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: store-screenshots
+          name: store-screenshots-${{ strategy.job-index }}
           path: |
             build/shots
             work/run/logs
+          retention-days: 3
+
+  meeting:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[meeting]')
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      MODELS: ${{ github.workspace }}/work/models
+      VOICES: ${{ github.workspace }}/work/voices
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup build (.NET 11 SDK, NuGet cache, LiteRtLmSharp feed)
+        uses: ./.github/actions/setup-build
+
+      - name: Build VoiceType.Uno, the Windows head (Debug hooks, optimised)
+        run: >
+          dotnet build apps/VoiceType.Uno/src/VoiceType.Uno/VoiceType.Uno.csproj
+          -c Debug -f net11.0-windows10.0.26100 -p:RuntimeIdentifier=win-x64
+          -p:Optimize=true -p:WindowsAppSDKSelfContained=true -o build/app
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/models
+            work/voices
+          key: store-shots-models-${{ hashFiles('tools/store-screenshots/ci/fetch_models.py') }}
+
+      - name: Models and synthetic voices
+        shell: pwsh
+        run: |
+          pip install --quiet huggingface_hub piper-tts numpy scipy
+          python tools/store-screenshots/ci/fetch_models.py $env:MODELS $env:VOICES
+          python tools/store-screenshots/ci/make_audio.py $env:VOICES work/audio
+
+      - name: The meeting path
+        shell: pwsh
+        timeout-minutes: 20
+        run: >
+          ./tools/store-screenshots/ci/meeting.ps1 -Exe "$PWD/build/app/VoiceType.Uno.exe" -Models $env:MODELS
+          -Audio "$PWD/work/audio" -Work "$PWD/work/run"
+
+      - name: Collect the app's logs, settings and recordings
+        if: always()
+        shell: pwsh
+        run: |
+          $from = "$PWD/work/run/meeting"
+          New-Item -ItemType Directory -Force work/run/logs/app | Out-Null
+          Get-ChildItem $from -File -ErrorAction SilentlyContinue | Where-Object Name -ne 'mcp-token.txt' | Copy-Item -Destination work/run/logs/app
+          foreach ($d in 'sessions', 'jobs') { if (Test-Path "$from/$d") { Copy-Item "$from/$d" work/run/logs/app -Recurse } }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: meeting-path
+          path: work/run/logs
           retention-days: 3
