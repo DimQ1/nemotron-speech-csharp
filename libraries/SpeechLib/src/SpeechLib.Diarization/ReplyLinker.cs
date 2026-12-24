@@ -51,8 +51,24 @@ internal static class ReplyLinker
     /// <summary>A person needs this much speech in the whole recording.</summary>
     public const double MinPersonSeconds = 5.0;
 
-    /// <summary>In a recording the model followed as a whole, a reply leaves its channel only when another voice is closer by this much.</summary>
+    /// <summary>In a recording the model followed as a whole, a single reply leaves its person only when another voice is closer by this much.</summary>
     public const double MoveMargin = 0.15;
+
+    /// <summary>A channel holds several people when its replies fall into groups whose voices are further apart than <see cref="SamePerson"/> minus this.</summary>
+    public const double SplitMargin = 0.15;
+
+    /// <summary>Two channels the model kept apart through the whole recording are one person only from <see cref="SamePerson"/> plus this on.</summary>
+    public const double ChannelsMargin = 0.1;
+
+    /// <summary>A second voice in a channel needs this much speech; with less it stays with the closest one.</summary>
+    public const double MinSplitSeconds = 2.0;
+
+    /// <summary>Somebody who never had a channel of their own needs this much speech ...</summary>
+    public const double MinNewPersonSeconds = 3.0;
+
+    /// <summary>... and this share of all speech, up to <see cref="MaxNewPersonSeconds"/>: in an hour there are always a few seconds that sound like nobody.</summary>
+    public const double MinNewPersonShare = 0.01;
+    public const double MaxNewPersonSeconds = 10.0;
 
     private const int Rounds = 3;
 
@@ -137,54 +153,181 @@ internal static class ReplyLinker
     }
 
     /// <summary>
-    /// Checks the replies of a recording that the model followed as a whole, one by one: a reply whose own voice belongs to the person
-    /// of another channel (<see cref="MoveMargin"/>, at least <see cref="FullVoiceSeconds"/> of speech) goes there. Returns the channel per reply.
+    /// The people of a recording that the model followed as a whole. Its channels are nearly always the people, but in a short talk it puts two or three
+    /// similar voices into one channel, or gives somebody who comes back another one. So the voices of a channel are told apart first
+    /// (<see cref="SplitMargin"/>), then the same voice in several channels becomes one person, and at last single replies go where they clearly belong
+    /// (<see cref="MoveMargin"/>). Returns the channel per reply; a person without a channel gets one that was never used.
     /// </summary>
-    public static int[] Check(IReadOnlyList<Reply> replies)
+    public static int[] Check(IReadOnlyList<Reply> replies, double samePerson = SamePerson, int maxPeople = SpeakerActivityTimeline.MaxChannels)
     {
         var result = replies.Select(r => r.Channel).ToArray();
-        int size = replies.FirstOrDefault(r => r.Voice is not null)?.Voice!.Length ?? 0;
-        if (size == 0)
-            return result;
         var unit = replies.Select(r => r.Voice is null ? null : Unit(r.Voice)).ToArray();
-        for (int round = 0; round < Rounds; round++)
-        {
-            var people = Enumerable.Range(0, replies.Max(r => r.Channel) + 1).Select(_ => new double[size]).ToList();
-            var seconds = new double[people.Count];
-            for (int i = 0; i < replies.Count; i++)
-            {
-                if (unit[i] is not { } u || replies[i].Seconds < FullVoiceSeconds) continue;
-                Add(people[result[i]], u, replies[i].Seconds);
-                seconds[result[i]] += replies[i].Seconds;
-            }
-            foreach (var p in people) Normalize(p);
+        var parts = Parts(replies, unit, samePerson - SplitMargin);
+        if (parts.Count == 0)
+            return result;
+        var person = SamePeople(parts, samePerson);
 
-            for (int i = 0; i < replies.Count; i++)
-            {
-                int own = replies[i].Channel;
-                result[i] = own;
-                if (unit[i] is not { } u || replies[i].Seconds < FullVoiceSeconds || seconds[own] < MinPersonSeconds) continue;
-                double best = Dot(u, people[own]) + MoveMargin;
-                for (int k = 0; k < people.Count; k++)
-                {
-                    if (k == own || seconds[k] < MinPersonSeconds) continue;
-                    double s = Dot(u, people[k]);
-                    if (s > best) { best = s; result[i] = k; }
-                }
-            }
+        // The voices of the people, and who speaks in a channel.
+        var people = parts.Select((part, i) => (Part: part, Person: person[i])).GroupBy(x => x.Person)
+            .ToDictionary(g => g.Key, g => Sum(g.Select(x => x.Part.Sum)));
+        var inChannel = parts.Select((part, i) => (part.Channel, Person: person[i])).Distinct().ToLookup(x => x.Channel, x => x.Person);
+        var mainOf = parts.Select((part, i) => (Part: part, Person: person[i])).Where(x => x.Part.Main).ToDictionary(x => x.Part.Channel, x => x.Person);
+        var of = Enumerable.Repeat(-1, replies.Count).ToArray();
+        for (int i = 0; i < parts.Count; i++)
+            foreach (int r in parts[i].Replies) of[r] = person[i];
+
+        // The rest of a channel is its person's; in a channel with several the short replies go by voice too, and what has none by the reply next to it.
+        for (int i = 0; i < of.Length; i++)
+            if (of[i] < 0 && unit[i] is { } u && inChannel[replies[i].Channel].Any())
+                of[i] = inChannel[replies[i].Channel].MaxBy(k => Dot(u, people[k]));
+        for (int i = 0; i < of.Length; i++)
+        {
+            if (of[i] >= 0 || !mainOf.TryGetValue(replies[i].Channel, out int main)) continue;
+            of[i] = inChannel[replies[i].Channel].Count() == 1 ? main : of[Neighbour(i)];
         }
+        MoveSingleReplies(replies, unit, of, samePerson);
+
+        // A person keeps the channel it speaks most in; one without a channel gets the lowest that was never used.
+        var channelOf = new Dictionary<int, int>();
+        foreach (var k in mainOf.GroupBy(m => m.Value))
+            channelOf[k.Key] = k.MaxBy(m => Spoken(m.Key, k.Key)).Key;
+        var used = replies.Select(r => r.Channel).ToHashSet();
+        foreach (int k in of.Where(k => k >= 0).Distinct())
+        {
+            if (channelOf.ContainsKey(k)) continue;
+            int free = Enumerable.Range(0, maxPeople).FirstOrDefault(c => !used.Contains(c), -1);
+            if (free < 0) return result;
+            used.Add(channelOf[k] = free);
+        }
+        for (int i = 0; i < of.Length; i++)
+            if (of[i] >= 0) result[i] = channelOf[of[i]];
         return result;
+
+        double Spoken(int channel, int who) => Enumerable.Range(0, of.Length).Where(i => of[i] == who && replies[i].Channel == channel).Sum(i => replies[i].Seconds);
+
+        int Neighbour(int i)
+        {
+            int nearest = -1;
+            long distance = long.MaxValue;
+            for (int j = 0; j < replies.Count; j++)
+            {
+                if (replies[j].Channel != replies[i].Channel || unit[j] is null) continue;
+                long d = Math.Max(0, Math.Max(replies[j].Start - replies[i].End, replies[i].Start - replies[j].End));
+                if (d < distance) (nearest, distance) = (j, d);
+            }
+            return nearest;
+        }
     }
 
-    /// <summary>Agglomerative clustering by the cosine of the centroids; returns a group per channel, -1 for channels with too little speech.</summary>
-    private static int[] Join(double[][] voice, double[] seconds, int[] windowOf, double samePerson)
+    /// <summary>One voice in a channel. <paramref name="Main"/>: the one that speaks most in it.</summary>
+    private sealed record Part(int Channel, bool Main, List<int> Replies, double[] Sum, double Seconds);
+
+    /// <summary>
+    /// The voices of every channel, from its replies of a second and more (or from all of them when it has none). First inside the pieces of the recording,
+    /// then across them, so the work does not grow with the square of the replies.
+    /// </summary>
+    private static List<Part> Parts(IReadOnlyList<Reply> replies, double[]?[] unit, double line)
     {
-        var items = Enumerable.Range(0, voice.Length).Where(c => seconds[c] >= MinChannelSeconds).ToArray();
+        var parts = new List<Part>();
+        foreach (var channel in Enumerable.Range(0, replies.Count).Where(i => unit[i] is not null).GroupBy(i => replies[i].Channel).OrderBy(g => g.Key))
+        {
+            var all = channel.Where(i => replies[i].Seconds >= FullVoiceSeconds).ToList();
+            if (all.Count == 0)
+            {
+                parts.Add(Together([channel.ToList()]));
+                continue;
+            }
+            var pieces = all.GroupBy(i => replies[i].Window).SelectMany(w => Groups(w.Select(i => new List<int> { i }).ToList())).ToList();
+            var voices = Groups(pieces).Select(g => Together([g])).OrderByDescending(p => p.Seconds).ToList();
+            parts.Add(voices[0] with { Main = true });
+            parts.AddRange(voices.Skip(1).Where(v => v.Seconds >= MinSplitSeconds));
+
+            Part Together(IEnumerable<List<int>> members)
+            {
+                var list = members.SelectMany(m => m).ToList();
+                return new Part(channel.Key, all.Count == 0, list, Sum(list.Select(i => Times(unit[i]!, replies[i].Seconds))), list.Sum(i => replies[i].Seconds));
+            }
+
+            List<List<int>> Groups(List<List<int>> items)
+            {
+                var seconds = items.Select(g => g.Sum(i => replies[i].Seconds)).ToArray();
+                var voice = items.Select(g => { var v = Sum(g.Select(i => Times(unit[i]!, replies[i].Seconds))); Normalize(v); return v; }).ToArray();
+                var group = Join(voice, seconds, null, line, 0);
+                return items.Select((g, n) => (Group: group[n], Items: g)).GroupBy(x => x.Group).Select(x => x.SelectMany(y => y.Items).ToList()).ToList();
+            }
+        }
+        return parts;
+    }
+
+    /// <summary>A person per part: the closest two are joined until nothing is close enough. Somebody new with too little speech stays with the channel.</summary>
+    private static int[] SamePeople(List<Part> parts, double samePerson)
+    {
+        var person = Enumerable.Range(0, parts.Count).ToArray();
+        while (true)
+        {
+            var people = person.Distinct().ToArray();
+            var voice = people.Select(k => { var v = Sum(Of(k).Select(i => parts[i].Sum)); Normalize(v); return v; }).ToArray();
+            var channel = people.Select(k => Of(k).Any(i => parts[i].Main)).ToArray();
+            var (best, a, b) = (0.0, -1, -1);
+            for (int i = 0; i < people.Length; i++)
+                for (int j = i + 1; j < people.Length; j++)
+                {
+                    double over = Dot(voice[i], voice[j]) - samePerson - (channel[i] && channel[j] ? ChannelsMargin : 0);
+                    if (over >= best) (best, a, b) = (over, people[i], people[j]);
+                }
+            if (a < 0) break;
+            foreach (int i in Of(b)) person[i] = a;
+        }
+        double enough = Math.Clamp(MinNewPersonShare * parts.Sum(p => p.Seconds), MinNewPersonSeconds, MaxNewPersonSeconds);
+        foreach (int k in person.Distinct().ToArray())
+        {
+            var mine = Of(k);
+            if (mine.Any(i => parts[i].Main) || mine.Sum(i => parts[i].Seconds) >= enough) continue;
+            foreach (int i in mine) person[i] = person[parts.FindIndex(p => p.Main && p.Channel == parts[i].Channel)];
+        }
+        return person;
+
+        int[] Of(int k) => [.. Enumerable.Range(0, parts.Count).Where(i => person[i] == k)];
+    }
+
+    /// <summary>A reply of a second and more goes to another person when that voice is closer by <see cref="MoveMargin"/> than the OTHER replies of its own.</summary>
+    private static void MoveSingleReplies(IReadOnlyList<Reply> replies, double[]?[] unit, int[] of, double samePerson)
+    {
+        var judged = Enumerable.Range(0, of.Length).Where(i => of[i] >= 0 && unit[i] is not null && replies[i].Seconds >= FullVoiceSeconds).ToArray();
+        for (int round = 0; round < Rounds; round++)
+        {
+            var people = judged.GroupBy(i => of[i]).ToDictionary(g => g.Key,
+                g => (Sum: Sum(g.Select(i => Times(unit[i]!, replies[i].Seconds))), Seconds: g.Sum(i => replies[i].Seconds)));
+            var voice = people.ToDictionary(p => p.Key, p => { var v = (double[])p.Value.Sum.Clone(); Normalize(v); return v; });
+            var moves = new List<(int Reply, int Person)>();
+            foreach (int i in judged)
+            {
+                var others = (double[])people[of[i]].Sum.Clone();
+                Add(others, unit[i]!, -replies[i].Seconds);
+                if (people[of[i]].Seconds - replies[i].Seconds < FullVoiceSeconds || !Normalize(others)) continue;   // nothing to compare it with
+                double best = Math.Max(samePerson, Dot(unit[i]!, others) + MoveMargin);
+                int to = of[i];
+                foreach (var (k, v) in voice)
+                    if (k != of[i] && people[k].Seconds >= MinSplitSeconds && Dot(unit[i]!, v) is var s && s > best) (best, to) = (s, k);
+                if (to != of[i]) moves.Add((i, to));
+            }
+            if (moves.Count == 0) return;
+            foreach (var (i, to) in moves) of[i] = to;
+        }
+    }
+
+    /// <summary>
+    /// Agglomerative clustering by the cosine of the centroids; returns a group per item, -1 for items with too little speech. Items of one window
+    /// (<paramref name="windowOf"/>, when given) are never joined.
+    /// </summary>
+    private static int[] Join(double[][] voice, double[] seconds, int[]? windowOf, double samePerson, double minSeconds = MinChannelSeconds)
+    {
+        var items = Enumerable.Range(0, voice.Length).Where(c => seconds[c] >= minSeconds).ToArray();
         int n = items.Length;
         var sum = items.Select(c => voice[c].Select(x => x * seconds[c]).ToArray()).ToArray();
         var unit = items.Select(c => (double[])voice[c].Clone()).ToArray();
-        int words = (windowOf.Length == 0 ? 0 : windowOf.Max()) / 64 + 1;
-        var windows = items.Select(c => { var w = new ulong[words]; w[windowOf[c] / 64] = 1UL << (windowOf[c] % 64); return w; }).ToArray();
+        int words = windowOf is null or [] ? 0 : windowOf.Max() / 64 + 1;
+        var windows = items.Select(c => { var w = new ulong[words]; if (words > 0) w[windowOf![c] / 64] = 1UL << (windowOf[c] % 64); return w; }).ToArray();
         var into = Enumerable.Range(0, n).ToArray();
         var alive = Enumerable.Repeat(true, n).ToArray();
 
@@ -287,6 +430,24 @@ internal static class ReplyLinker
         Add(u, v, 1);
         Normalize(u);
         return u;
+    }
+
+    private static double[] Times(double[] v, double weight)
+    {
+        var x = new double[v.Length];
+        Add(x, v, weight);
+        return x;
+    }
+
+    private static double[] Sum(IEnumerable<double[]> vectors)
+    {
+        double[]? sum = null;
+        foreach (var v in vectors)
+        {
+            sum ??= new double[v.Length];
+            Add(sum, v, 1);
+        }
+        return sum!;
     }
 
     private static void Add(double[] sum, float[] v, double weight)
