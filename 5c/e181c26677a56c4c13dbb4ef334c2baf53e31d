@@ -1,0 +1,43 @@
+.github/workflows/release-voicetype-uno-android.yml
+  s_28b2fc62be9d0d::t_fe7aea62b69ede 3,63,78
+.github/workflows/release-voicetype-uno.yml
+  s_28b2fc62be9d0d::t_cef02452267298 3,110-113,115-128
+AGENTS.md
+  s_28b2fc62be9d0d::t_affce12cba46e6 3-8,197
+DOCS_INDEX.md
+  s_28b2fc62be9d0d::t_8f6caad35df42f 8
+README.md
+  s_28b2fc62be9d0d::t_bf81c587701c67 1-22
+apps/VoiceType.Uno/README.md
+  s_28b2fc62be9d0d::t_ba01e6fa99bd61 7-9
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Mcp/McpServerText.cs
+  s_28b2fc62be9d0d::t_956c8aab2e6ef0 1-26
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Mcp/McpServerHost.cs
+  s_28b2fc62be9d0d::t_b012c4f095e700 103
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/Mcp/McpServerTextTests.cs
+  s_28b2fc62be9d0d::t_f13a80884f8296 1-77
+docs/README.md
+  s_28b2fc62be9d0d::t_54b604119010b8 8
+docs/ci.md
+  s_28b2fc62be9d0d::t_bb7388d4b33771 133-135,139
+docs/voicetype.md
+  s_28b2fc62be9d0d::t_e1025803a20115 1-136
+llms.txt
+  s_28b2fc62be9d0d::t_a03b55ec8cc076 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5ce181c26677a56c4c13dbb4ef334c2baf53e31d",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
