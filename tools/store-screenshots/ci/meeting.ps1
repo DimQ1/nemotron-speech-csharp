@@ -72,7 +72,7 @@ try {
     Start-Sleep 60   # the speaker job after the recording
     $list = Invoke-Mcp $root 'list_recordings'
     Say $list
-    $ids = @(($list | Select-String -Pattern '"(?:recordingId|id)"\s*:\s*"([^"]+)"' -AllMatches).Matches | ForEach-Object { $_.Groups[1].Value })
+    $ids = @(($list | ConvertFrom-Json).recordings | ForEach-Object { $_.id })
     $id = $null
     foreach ($candidate in $ids) { if ((Invoke-Mcp $root 'get_transcript' @{ recordingId = $candidate }) -match '(?i)quick round') { $id = $candidate } }
     Check 'the meeting stands in History' ([bool]$id)
