@@ -100,10 +100,7 @@ internal sealed class McpServerHost : IMcpServerController, IAsyncDisposable
             builder.Services.AddMcpServer(options =>
             {
                 options.ServerInfo = new() { Name = "VoiceType", Version = AppVersion() };
-                options.ServerInstructions =
-                    "VoiceType is an on-device speech-to-text app. Use list_recordings / search_recordings / get_transcript to read the user's "
-                    + "recording History, transcribe_file for an audio file on this computer, and start_recording / stop_recording / get_live_text "
-                    + "to follow a live dictation. delete_recording and the rename tools change the user's data: ask before using them.";
+                options.ServerInstructions = McpServerText.Instructions;
             })
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
             .WithTools<VoiceTypeMcpTools>();

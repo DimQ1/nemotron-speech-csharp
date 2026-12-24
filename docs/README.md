@@ -5,6 +5,7 @@ root so existing Store and website links keep working.
 
 ## Public materials
 
+- `voicetype.md` - fact sheet about the VoiceType app for people and AI assistants: platforms, features, models with error rates, privacy, MCP setup and tools, common questions, limits. `../llms.txt` is its short entry point. Keep both true when a feature, a platform or a tool changes.
 - `privacy.html` - public privacy policy page for Store listing and website links.
 - `store-screenshots/` - visual assets used for Microsoft Store listing screenshots.
 

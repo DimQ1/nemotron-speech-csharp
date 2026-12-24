@@ -5,6 +5,7 @@ Quick navigation for the most important project documents.
 ## Start here
 
 - Project overview: [README.md](README.md)
+- The VoiceType app, fact sheet for people and AI assistants (features, platforms, models, privacy, MCP, FAQ): [docs/voicetype.md](docs/voicetype.md); short machine-readable entry point: [llms.txt](llms.txt)
 - Agent/dev workflow notes: [AGENTS.md](AGENTS.md)
 - Documentation map: [docs/README.md](docs/README.md)
 - CI/CD (workflows, tests in CI, releases, Android signing, open decisions): [docs/ci.md](docs/ci.md)

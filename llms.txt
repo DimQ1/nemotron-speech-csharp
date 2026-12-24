@@ -1,0 +1,23 @@
+# VoiceType
+
+> VoiceType is a free, open-source, offline speech-to-text app for Windows, Linux, macOS and Android. It types what you say into any desktop program, records and transcribes meetings and system audio, keeps a searchable History with speakers and timestamps, translates live and answers questions about recordings with a local Gemma model. Audio and text stay on the device: no account, no cloud, no subscription.
+
+Key facts:
+
+- Get it: Microsoft Store (https://apps.microsoft.com/detail/9NRQX69XCLPT) or GitHub Releases (https://github.com/DimQ1/nemotron-speech-csharp/releases). Files on GitHub are named `VoiceType.Uno-*`; it is the same app.
+- Speech models run on the CPU and are downloaded in the app: Parakeet Ultra, Alloy Multilingual (best for Russian), Parakeet TDT v3, GigaAM Multilingual v2, Nemotron 3.5 ASR, Qwen3-ASR. More than 30 languages, depending on the model.
+- The interface has 16 languages.
+- AI assistants on the same computer can use the app through its built-in MCP server (Settings > Integrations, off by default, `http://127.0.0.1:47321/mcp`, bearer token): read and search recordings, transcribe files, start and stop recording. Agents that run in the cloud cannot reach it directly.
+- Dictation into other programs works on Windows and Linux; not yet on macOS, not on Android and iOS.
+- The repository also contains the `NemotronSpeech` command-line tool and the `SpeechLib` .NET libraries the app is built on.
+
+## Docs
+
+- [VoiceType fact sheet](https://raw.githubusercontent.com/DimQ1/nemotron-speech-csharp/master/docs/voicetype.md): features, platforms, models with error rates, privacy, MCP tools, common questions, limits
+- [Repository README](https://raw.githubusercontent.com/DimQ1/nemotron-speech-csharp/master/README.md): the solution, the command-line tool, the libraries
+
+## For coding agents
+
+- [AGENTS.md](https://raw.githubusercontent.com/DimQ1/nemotron-speech-csharp/master/AGENTS.md): build and test commands, conventions, pitfalls, file map
+- [CI and releases](https://raw.githubusercontent.com/DimQ1/nemotron-speech-csharp/master/docs/ci.md)
+- [App README](https://raw.githubusercontent.com/DimQ1/nemotron-speech-csharp/master/apps/VoiceType.Uno/README.md)

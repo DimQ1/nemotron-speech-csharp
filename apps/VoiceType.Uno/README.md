@@ -4,6 +4,9 @@ The VoiceType dictation app, built on **Uno Platform** (Skia Desktop). It starte
 former VoiceType.WinUI app, which it has replaced (also in the Microsoft Store, see `docs/store/uno-store-release.md`).
 Primary target platform: **Linux (Ubuntu, X11)**. Windows/macOS desktop work through the same Skia shell.
 
+This page is about the code. What the app does for its users (features, platforms, models, privacy, MCP, questions) is in
+[docs/voicetype.md](../../docs/voicetype.md).
+
 ## Status
 
 | Feature | Status |
