@@ -44,7 +44,10 @@ function Save-Screen([string]$file) {
     $w = [CiScreen]::GetSystemMetrics(0); $h = [CiScreen]::GetSystemMetrics(1)
     $bmp = New-Object Drawing.Bitmap $w, $h
     $g = [Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $g.Dispose()
+    $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+    # The background leaves two lines at the bottom (see Show-Background): the line above is repeated over them.
+    if ($script:background) { foreach ($y in ($h - 3), ($h - 2), ($h - 1)) { $g.DrawImage($bmp, [Drawing.Rectangle]::new(0, $y, $w, 1), 0, ($h - 4), $w, 1, [Drawing.GraphicsUnit]::Pixel) } }
+    $g.Dispose()
     $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     "$file (${w}x$h)"
 }
@@ -62,6 +65,8 @@ public static class CiKeys {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
     public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int index, int value);
     public static void Key(byte a) { keybd_event(a,0,0,UIntPtr.Zero); keybd_event(a,0,2,UIntPtr.Zero); }
     [StructLayout(LayoutKind.Sequential)] public struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage, uEdge; public int l, t, r, b; public IntPtr lParam; }
     [DllImport("shell32.dll")] public static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
