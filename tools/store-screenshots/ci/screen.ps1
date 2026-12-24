@@ -71,31 +71,29 @@ public static class CiKeys {
 '@
 }
 
+function Get-Buttons {
+    [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Descendants,
+        (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Button)))
+}
+
+# The taskbar's clock button opens the notification centre, which has the "Do not disturb" button.
 function Disable-DoNotDisturb {
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings'
     New-Item $key -Force | Out-Null
     Set-ItemProperty $key NOC_GLOBAL_SETTING_TOASTS_ENABLED 1 -Type DWord
-    [CiKeys]::Chord(0x5B, 0x4E)   # Win+N: the notification centre
+    $clock = Get-Buttons | Where-Object { $_.Current.Name -like 'Notifications*Do not disturb on*' } | Select-Object -First 1
+    if (-not $clock) { 'do not disturb is not on'; return }
+    $clock.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep 3
-    $root = [Windows.Automation.AutomationElement]::RootElement
-    $byName = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Do not disturb'
-    $found = $false
-    foreach ($el in $root.FindAll([Windows.Automation.TreeScope]::Descendants, $byName)) {
+    $toggle = Get-Buttons | Where-Object { $_.Current.Name -match 'Do not disturb' -and $_.Current.Name -notlike 'Notifications*' } | Select-Object -First 1
+    if ($toggle) {
+        "toggle: $($toggle.Current.Name)"
         $p = $null
-        if ($el.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) {
-            "do not disturb: $($p.Current.ToggleState)"
-            if ($p.Current.ToggleState -eq 'On') { $p.Toggle(); "switched off" }
-            $found = $true; break
-        }
-        "found [$($el.Current.ControlType.ProgrammaticName)] $($el.Current.ClassName)"
-        if ($el.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); $found = $true; "invoked"; break }
+        if ($toggle.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle() }
+        else { $toggle.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
     }
-    if (-not $found) {
-        'no Do not disturb control; buttons seen:'
-        $all = $root.FindAll([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Button)))
-        $all | ForEach-Object { "  $($_.Current.Name)" } | Select-Object -First 60
-    }
-    Start-Sleep 1
+    else { 'no toggle; buttons:'; Get-Buttons | ForEach-Object { "  $($_.Current.Name)" } | Select-Object -First 60 }
+    Start-Sleep 2
     [CiKeys]::Key(0x1B)
     Start-Sleep 1
 }

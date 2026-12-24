@@ -1,0 +1,46 @@
+{
+  "voices": {
+    "Anna": "en_US-amy-medium",
+    "Marco": "en_US-ryan-medium",
+    "Priya": "en_GB-alba-medium",
+    "Tom": "en_GB-alan-medium"
+  },
+  "recordings": {
+    "kickoff": {
+      "title": "Project kickoff",
+      "turns": [
+        ["Anna", "Good morning everyone, and thank you for joining. Today we start the new booking app, and I would like each of us to say what they will take care of."],
+        ["Marco", "I will look after the server side. My first goal is a simple service that stores the bookings and sends a confirmation message to every guest."],
+        ["Priya", "I am responsible for the design. I plan to talk with a few hotel owners first, so that the screens match the way they really work during a busy day."],
+        ["Tom", "I will take the testing and the release. I want a test version on real phones early, because small screens always show problems that we do not expect."],
+        ["Anna", "That sounds like a good plan. Let us agree to meet every week, keep the notes short, and write down one clear owner for every open question."],
+        ["Marco", "Agreed. I would also like to decide early which languages the app has to support, since that changes how we store the texts on the server."],
+        ["Priya", "Let us start with English, Spanish and German. I will prepare the screens so that longer words still fit nicely on every button."],
+        ["Tom", "Then I will write a short checklist for each language, and we go through it together before anything is sent to the hotel owners."]
+      ]
+    },
+    "design": {
+      "title": "Design review",
+      "turns": [
+        ["Priya", "I have prepared two versions of the start screen. The first one shows the calendar right away, and the second one asks for the city first."],
+        ["Anna", "I prefer the calendar. Most people already know where they are going, and they mainly want to see which days are still free for their trip."],
+        ["Marco", "The calendar is also easier for the server, because we can load the free days once and keep them on the phone while the guest scrolls."],
+        ["Priya", "Good. Then I will continue with the calendar version and move the city field to the top, where it is visible but not in the way."],
+        ["Anna", "Please also check the colours in bright sunlight. The light grey text was hard to read when I tried it outside yesterday."],
+        ["Marco", "And I will send you a list of the error messages, so that they can get friendly wording instead of technical codes."]
+      ]
+    },
+    "weekly": {
+      "title": "Weekly sync",
+      "turns": [
+        ["Anna", "Hi everyone, let us do a quick round. Where are we with the booking screen?"],
+        ["Priya", "The new calendar is ready. Two hotel owners tried it, and both found the free days without any help."],
+        ["Marco", "The confirmation messages work now. They arrive in less than a minute, in all three languages."],
+        ["Tom", "I tested it on five phones. There is one problem on the smallest screen, where the price is cut off."],
+        ["Priya", "I can fix that today. I will put the price on a second line."],
+        ["Anna", "Great. Then we can send the test version to the hotels on Friday."],
+        ["Tom", "I will prepare the release notes and share them with you tomorrow morning."]
+      ]
+    }
+  }
+}
