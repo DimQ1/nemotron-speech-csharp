@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Uruchamiaj razem z systemem",
   "Meetings.Settings.Programs": "Programy",
   "Meetings.Settings.Program.Default": "Jak wyżej",
+  "Meetings.Settings.Unsupported": "Wykrywanie spotkań nie jest dostępne na tym komputerze.",
   "Meetings.Settings.Program.Off": "Wyłączone"
 }

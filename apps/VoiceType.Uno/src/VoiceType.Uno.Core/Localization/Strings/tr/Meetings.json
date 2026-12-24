@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Sistemle birlikte başlat",
   "Meetings.Settings.Programs": "Programlar",
   "Meetings.Settings.Program.Default": "Yukarıdaki gibi",
+  "Meetings.Settings.Unsupported": "Bu bilgisayarda toplantı algılama kullanılamıyor.",
   "Meetings.Settings.Program.Off": "Kapalı"
 }

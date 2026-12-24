@@ -36,6 +36,9 @@ internal abstract class SettingsSectionView : UserControl
             SettingsSection.Translation => new TranslationSection(context),
             SettingsSection.Typing => new TypingSection(context),
             SettingsSection.Hotkeys => new HotkeysSection(context),
+#if VOICE_TYPE_MEETINGS
+            SettingsSection.Meetings => new MeetingsSection(context),
+#endif
 #if VOICE_TYPE_MCP
             SettingsSection.Mcp => new McpSection(context),
 #endif

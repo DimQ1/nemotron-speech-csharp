@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Mit dem System starten",
   "Meetings.Settings.Programs": "Programme",
   "Meetings.Settings.Program.Default": "Wie oben",
+  "Meetings.Settings.Unsupported": "Die Erkennung von Meetings ist auf diesem Computer nicht verfügbar.",
   "Meetings.Settings.Program.Off": "Aus"
 }

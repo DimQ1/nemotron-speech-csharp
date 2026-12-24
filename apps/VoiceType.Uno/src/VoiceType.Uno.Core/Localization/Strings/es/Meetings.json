@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Iniciar con el sistema",
   "Meetings.Settings.Programs": "Programas",
   "Meetings.Settings.Program.Default": "Como arriba",
+  "Meetings.Settings.Unsupported": "La detección de reuniones no está disponible en este equipo.",
   "Meetings.Settings.Program.Off": "Desactivado"
 }

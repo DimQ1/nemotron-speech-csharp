@@ -217,9 +217,9 @@ public class SettingsTextTests
     // ── Sections ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public void VisibleSections_OnDesktop_ShouldListAllEightInOrder()
+    public void VisibleSections_OnDesktop_ShouldListAllNineInOrder()
         => Assert.Equal(
-            [SettingsSection.Storage, SettingsSection.Speech, SettingsSection.Audio, SettingsSection.Translation, SettingsSection.Typing, SettingsSection.Hotkeys, SettingsSection.Mcp, SettingsSection.General],
+            [SettingsSection.Storage, SettingsSection.Speech, SettingsSection.Audio, SettingsSection.Translation, SettingsSection.Typing, SettingsSection.Hotkeys, SettingsSection.Meetings, SettingsSection.Mcp, SettingsSection.General],
             SettingsText.VisibleSections(android: false));
 
     [Fact]

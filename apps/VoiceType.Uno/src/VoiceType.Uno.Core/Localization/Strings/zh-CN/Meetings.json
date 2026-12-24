@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "随系统启动",
   "Meetings.Settings.Programs": "程序",
   "Meetings.Settings.Program.Default": "同上",
+  "Meetings.Settings.Unsupported": "此计算机无法使用会议检测。",
   "Meetings.Settings.Program.Off": "关"
 }

@@ -1,83 +1,57 @@
 # Design: offer to record when a meeting starts
 
-Status: proposal, 2026-12-24. Nothing in the repository was changed.
+Status (2026-12-24): **implemented on branch `feat/meeting-watch`, not tried in a real call.** Windows (both heads) and Linux
+build and were checked with fakes or silent streams; the macOS `watch` mode has not been compiled (CI only). The browser
+extension (section 11) is not built. Section 12.1 lists what was checked and where the build differs from the design.
 
 ## 1. Answer in short
 
-Yes, it can be built on all three desktop systems. It is not a plugin per program: one built-in watcher asks the audio system
-"which program is using the microphone", and a short catalog says which programs are meeting programs. A browser extension is
-an optional later addition that names the site. By default VoiceType **offers** to record; starting by itself is a per-program opt-in.
+It is not a plugin per program: one built-in watcher asks the audio system "which program is using the microphone", and a short
+catalog says which programs are meeting programs. A browser extension is an optional later addition that names the site. By
+default VoiceType **offers** to record; recording by itself is an opt-in, for all programs or per program.
 
-| System | Verdict | Signal | Main obstacle |
-|---|---|---|---|
-| Windows | **Feasible, mechanism tested** | Core Audio sessions, events | Tray, hide-to-tray and autostart do not exist yet; notification buttons only on the Store head |
-| Linux | **Feasible, listing and events tested in WSL (no real app)** | PulseAudio protocol (also pipewire-pulse) | GNOME hides tray icons without an extension; sandboxed browsers |
-| macOS 14+ | **Feasible on paper, nothing tested** | Core Audio process objects | Needs a Mac; ad-hoc signing may limit notifications and login item |
+| System | Signal | State |
+|---|---|---|
+| Windows | Core Audio sessions, read every second | built; not tried in a real call |
+| Linux | PulseAudio protocol (also pipewire-pulse), events | built; detection seen with silent streams in WSL |
+| macOS 14.2+ | Core Audio process objects, read by the Swift helper every second | written; not compiled, not tried |
 
-Links: the key ones (session notification, StartupTask, app notifications, native messaging for Chrome, Edge and Firefox,
-MSIX virtualization, service worker lifetime, notification spec, Background portal, SMAppService, Core Audio symbols, Media
-Capture) were read or searched for this document; the other reference links (API pages by name, Run keys, autostart spec,
-Safari, Firefox portal design, legal texts) were given from knowledge and should be clicked once.
+## 2. What was missing in the app before this
 
-## 2. What is missing in the app today
+No tray menu (only a Linux status icon), no close-to-tray, background start, autostart, single-instance guard or
+notifications; the model was loaded at every start; recording started only after the model was ready, so words spoken while it
+loaded were lost; a recording took its options from the persisted settings. All of this is what sections 6 to 10 add.
 
-Checked in the sources:
-
-- Tray: `Services/Platform/TrayIndicator.cs` has a Linux implementation only (`Activated` and a status; no menu, so no "Quit").
-- No close-to-tray, no background start, no autostart, no single-instance guard, no notifications. (`AutoStartRecognition` means
-  "start recording when the app opens", which is a different thing.)
-- Uno 7.0.65: the Win32, X11 and macOS window wrappers have `ShowCore` but no `HideCore` override (checked in the assembly
-  metadata, not at run time), so `AppWindow.Hide()` cannot be relied on. Hide the window natively (`ShowWindow(SW_HIDE)`,
-  `XUnmapWindow`, `orderOut:`). `AppWindow.Closing` can be cancelled on all three (`SupportsClosingCancellation`;
-  [docs](https://platform.uno/docs/articles/features/app-close-handler.html)).
-- The speech model is loaded at start (`MainViewModel.InitializeModelAsync`), so a waiting app would hold the model.
-- Recording starts only after the model is ready (`ToggleAsync` awaits `EnsureModelReadyAsync`): words spoken while it loads are lost.
-- Recording takes its options from persisted settings. A meeting recording needs per-session overrides (section 6).
+Uno 7.0.65 does not implement hiding a window on desktop (no `HideCore` in the Win32, X11 and macOS wrappers, read from the
+assembly metadata), so the window is hidden natively (`ShowWindow(SW_HIDE)`, `XUnmapWindow`).
 
 ## 3. Detection
 
+The source reports snapshots ("these processes record or play now"), not edges: a lost change corrects itself at the next one.
+No audio client is created for watching, so the watcher itself never opens the microphone.
+
 ### 3.1 Windows
 
-- Per active endpoint (capture and render): `IAudioSessionManager2` -> session enumerator, `RegisterSessionNotification`
-  ([docs](https://learn.microsoft.com/en-us/windows/win32/api/audiopolicy/nf-audiopolicy-iaudiosessionmanager2-registersessionnotification):
-  needs an MTA thread, and `GetCount` must be called before notifications arrive), then
-  [`IAudioSessionEvents`](https://learn.microsoft.com/en-us/windows/win32/api/audiopolicy/nn-audiopolicy-iaudiosessionevents) per session
-  and [`IAudioSessionControl2::GetProcessId`](https://learn.microsoft.com/en-us/windows/win32/api/audiopolicy/nf-audiopolicy-iaudiosessioncontrol2-getprocessid).
-  [`AudioSessionState`](https://learn.microsoft.com/en-us/windows/win32/api/audiosessiontypes/ne-audiosessiontypes-audiosessionstate):
-  Active = a stream is running. No audio client is created, so the watcher never opens the microphone.
-- Endpoints come and go: also register `IMMNotificationClient` and rebuild on change (not in the proof).
-- **The session often belongs to a child process.** Tested here: the audio session of new Teams is `msedgewebview2.exe`, whose
-  grandparent is `ms-teams.exe`. The detector must walk the parent chain to the first catalog program (and check that the parent
-  is older than the child, because process ids are reused). Never catalog `msedgewebview2` itself.
-- `CapabilityAccessManager\ConsentStore\microphone` in the registry (`LastUsedTimeStop = 0` while in use) is **undocumented**.
-  The proof reads it in about 1 ms. Use it at most as a diagnostic, not as the signal: it has no render side and no process id.
+- Every second: all active capture and render endpoints, their audio sessions, state and process id (NAudio's Core Audio
+  wrappers). Polling replaces the session and endpoint events of the proposal.
+- **The session often belongs to a child process.** Observed here: the audio session of new Teams is `msedgewebview2.exe`, whose
+  grandparent is `ms-teams.exe`. The detector walks the parent chain to the first catalog program and checks that the parent is
+  older than the child, because process ids are reused. `msedgewebview2` itself is never in the catalog.
 
 ### 3.2 Linux
 
-- libpulse: `pa_context_subscribe` for source-output and sink-input, then list both
-  ([subscribe API](https://freedesktop.org/software/pulseaudio/doxygen/subscribe.html),
-  [introspection](https://freedesktop.org/software/pulseaudio/doxygen/introspect.html)). PipeWire systems serve the same
-  protocol through [pipewire-pulse](https://docs.pipewire.org/page_man_pipewire-pulse_1.html). No `pactl` needed (WSL Ubuntu
-  did not have it); `libpulse.so.0` is enough. No stream is created.
-- Identify by `application.process.binary`, then `pipewire.access.portal.app_id`
-  ([PipeWire portal](https://docs.pipewire.org/page_portal.html)) for Flatpak, then `application.id` / `application.name`.
-  Process ids reported from a sandbox may not be host ids, so do not depend on them there. A corked stream counts as inactive.
-  The exact properties each program sets are **unverified**.
-- A pure ALSA client that bypasses the sound server is invisible. Accept that.
+- libpulse: subscribe to source-output and sink-input, then list both. PipeWire systems serve the same protocol
+  (pipewire-pulse). Only `libpulse.so.0` is needed.
+- The program is named by the stream's process binary, then its application ids; the parent chain comes from `/proc`.
+  Which properties each program sets is **unverified**. A corked stream counts as inactive.
+- A pure ALSA client that bypasses the sound server is invisible.
 
-### 3.3 macOS 14+
+### 3.3 macOS 14.2+
 
-- [`kAudioHardwarePropertyProcessObjectList`](https://developer.apple.com/documentation/coreaudio/kaudiohardwarepropertyprocessobjectlist),
-  [`kAudioProcessPropertyIsRunningInput`](https://developer.apple.com/documentation/coreaudio/kaudioprocesspropertyisrunninginput)
-  / `...IsRunningOutput`, `...PID`, `...BundleID`. `Info.plist` already requires macOS 14.0, so no older fallback is needed
-  (`kAudioDevicePropertyDeviceIsRunningSomewhere` says only that somebody uses a device).
-- **Poll every 2 s.** Developers report that listeners for the IsRunningInput/Output properties do not fire
-  ([forum 770348](https://developer.apple.com/forums/thread/770348); seen through a search summary, the page itself answered 429).
-- Permission: reading these properties is believed to need no TCC prompt. **Unverified**; check first on a Mac.
-- Helper processes: browsers and Electron apps hold audio in helpers (`com.google.Chrome.helper...`), so match by bundle-id
-  prefix. Safari's audio is likely `com.apple.WebKit.GPU` and FaceTime's likely `avconferenced` (both **assumed**).
-- Put it in the Swift helper as a new `watch` mode that prints one JSON line per change and exits on stdin EOF, the same
-  contract as `mic` / `system`.
+- The Swift helper's `watch` mode reads the Core Audio process object list every second (PID, bundle id, running input and
+  output) and prints a JSON line when it changes; it exits on stdin EOF. Programs are matched by bundle id and prefix.
+- Whether reading these needs a permission, and which processes hold the audio of browsers, Safari and FaceTime, is
+  **unverified** (assumed helpers: `com.google.Chrome.helper`, `com.apple.WebKit.GPU`, `avconferenced`).
 
 ## 4. Programs
 
@@ -99,177 +73,125 @@ observed on a real installation. None was tested during a call.
 
 "capture + playback" = the same program also plays audio. It removes voice messages and web dictation, which only record.
 
-Every **A** cell is closed by running the watcher during a real call and reading the names (phase 0). The catalog is data:
-one file with system, match, display name, class (Meeting, Messenger, Browser), and users can add a program from the list of
-programs seen using the microphone.
+Every **A** cell is closed by running the feature during a real call and reading the names it saw: with the environment
+variable `VOICETYPE_MEETING_LOG=1` it appends every program that records or plays, and every state change, to
+`meetings.log` in the data folder. The catalog is `Core/Services/Meetings/MeetingCatalog.cs`. Users cannot add programs yet.
 
 ## 5. State machine
 
 ```
-Off -> Watching -> Candidate --(held for T_on)--> Offered ---- Record ----> Recording -> Ending -> Watching
-                      |                           |    \-(mode Auto)------> Recording     ^  |
-                      +--(released)--> Watching   +--ignored/declined--> Suppressed        +--+ (audio returns)
+Idle -> Candidate --(held for T_on)--> Offered -- Record --> Recording -> Idle
+            |       \-(mode Auto)----------------------------^
+            +-> Idle (released early)   Offered -> Idle (declined, or the call ended)
 ```
 
-| Timing | Value (start values, to be tuned in phase 0) |
+| Timing | Value (start values, to be tuned on real calls) |
 |---|---|
-| T_on, Meeting programs | capture active 5 s |
-| T_on, Slack, Discord, Telegram, WhatsApp, browsers | capture **and** playback active 15 s |
-| Gap tolerated inside T_on | 3 s |
-| Offer stays | 60 s, then only the tray item remains |
+| T_on, meeting programs | microphone on for 5 s |
+| T_on, Slack, Discord, Telegram, WhatsApp, browsers | microphone **and** playback for 15 s |
+| Gap tolerated | 3 s |
+| Candidate that never qualifies | given up after 2 min |
+| Offer | stays for the whole call (tray item and a line in the window; the notification lives as long as the system shows it) |
 | Meeting ended | neither capture nor playback from that program for 60 s |
-| Capture gone, playback goes on | keep recording; after 10 min ask "Still in the meeting?" (never stop by this alone) |
-| Both VoiceType inputs silent for 10 min | ask the same |
-| Suppressed until | the program has released all audio for 60 s |
+| Capture gone for 10 min, or both VoiceType inputs silent for 10 min | ask "Still in the meeting?" (never stops by this) |
+| Declined or ended | not offered again until the program has released all audio for 60 s |
 
 Rules:
 
-- Already recording (manual, hotkey or MCP): do nothing.
-- Stop automatically only a recording this feature started. If the user pauses, types into the field or changes the source,
-  the recording becomes the user's and is never stopped automatically.
-- The user stops it during the meeting -> Suppressed; do not offer again for the same call.
-- Two programs at once: one recording (the system audio is mixed anyway); it ends when both are gone.
-- Sleep or session lock: end the meeting recording.
-- Exclude VoiceType's own process id and its helper children.
-
-### Mute
-
-Muting must not stop a recording. How each program treats the microphone stream when muted is **not tested**. Native clients
-commonly keep it open (Teams needs it for "you are muted"; only third-party sources found). On the web the
-[Media Capture spec](https://www.w3.org/TR/mediacapture-streams/) says a browser SHOULD release the device within 3 s when every
-track is muted or disabled, so a muted web call may look like "no capture". Hence the end rule needs **both** directions to be
-silent. A listener who is muted while others speak keeps playback active. The reverse risk: the same browser starts a video
-right after the call, and the recording goes on; the silence and 10-minute questions and the extension cover that.
+- Already recording (manual, hotkey or MCP): nothing is offered.
+- Only a recording this feature started is stopped automatically. After the user pauses, types into the field or changes the
+  source, it is the user's and is never stopped from here.
+- A second call that starts meanwhile is part of the same recording.
+- VoiceType's own process and helpers are excluded.
+- A muted call stays "on": the end needs **both** directions silent. How each program treats the microphone when muted is
+  **not tested**; on the web a browser may release the device when muted.
 
 ## 6. What a meeting recording does
 
 Per-session overrides, never written back to the settings:
 
-- **Text injection OFF.** `IsTextInjectionEnabled` is true by default; without this the meeting would be typed into whatever
-  window has focus, for instance the meeting chat. This is the most important rule in this document.
-- Audio source **Mix** (microphone + system audio). With Mic only, the other participants are missing with headphones.
-- History on (if History is disabled, say so in the offer and do not record silently into nothing).
-- Title: "Teams, 24 Dec 14:00". Manifest: add `origin: "meeting"` and the program name.
-- **Capture starts the moment the program turns the microphone on** (maintainer's requirement, 2026-12-24), see 6.1.
+- **Text typing OFF.** It is on by default; without this the meeting would be typed into whatever window has focus.
+- Audio source **Mix** (microphone and system audio), also shown in the window while it records.
+- Title "Zoom, 24 Dec 14:00"; the manifest keeps the program (`meetingProgram`).
+- Start time, elapsed time and word times count from the first kept sample.
 
-### 6.1 Nothing is lost: the early buffer
+After confirmation it is an ordinary recording in the main window: transcript, translation if it is on, live speaker labels if
+they are on, level meters, Stop, Pause, History. The window is not opened or focused by itself; opening it at any time shows
+everything so far.
 
-Requirement in the maintainer's words: record at once when the microphone is activated; a false start is erased; when it is confirmed, nothing is missing.
+### 6.1 Nothing is lost: the early buffer, then catching up
 
-- Entering **Candidate** (not Offered, not Recording) opens our own capture (Mix) and fills `MeetingPreRoll`. The call programs open the microphone on their
-  "join" screen, so the buffer normally begins before the first word of the meeting.
-- The buffer lives **in memory only**. Nothing is written to disk and nothing is recognized before the confirmation, so erasing a false start means dropping
-  (and overwriting) a buffer; there is no file to delete and nothing to recover after a crash.
-- Size: 16 kHz mono 16-bit = 1.9 MB per minute. Kept whole for the first 15 minutes (29 MB); an offer that is still unanswered after that keeps the newest 15 minutes and the offer says so.
-- **Confirmed** (Record, or Auto after T_on): a normal recording is created with the start time of the buffer, the buffered audio goes in front of the live audio
-  through the same queue, and the recognizer catches up (it is several times faster than real time). The model may load meanwhile: capture does not wait for it.
-- **False start** (released before T_on), **Not now**, **Never**, or the call ended without an answer: the buffer is overwritten with zeros and dropped, the capture is closed.
-- The offer stays answerable for the whole call (notification for 60 s, then the tray item and a line in the window), and a late "Record" still has the beginning.
-- Detection must not cost the first seconds: Windows and Linux deliver events; on macOS a listener on `kAudioDevicePropertyDeviceIsRunningSomewhere` of the input device
-  wakes the process poll at once instead of waiting for the 2 s tick (**to be verified on a Mac**).
-- Our own capture must never look like a meeting (own process id and helper excluded) and must not keep a finished one alive.
-- The system shows VoiceType as a microphone user from the first second. That is honest and stays so; the settings text says it before the feature is switched on.
-- Settings: `KeepBeginning` (on). Off = the microphone is opened only after the confirmation, for people who want that.
+Requirement: record at once when the microphone is switched on; a false start is erased; a confirmed one misses nothing.
+Recognition starts only when the start is known to be real.
+
+- **Candidate** opens our own capture (Mix) and keeps the sound **in memory only** (16 kHz mono 16-bit, 1.9 MB a minute, the
+  newest 15 minutes). Nothing is written to disk, nothing is recognized and no model is loaded.
+- **False start**, **Not now**, **Never**, or a call that ends unanswered: the buffer is overwritten with zeros and the capture
+  is closed. There is no file to delete and nothing to recover after a crash.
+- **Confirmed** (Record, or Auto after T_on): the same capture goes on (no stop and reopen). The model loads now; a meeting
+  never starts a download. The kept audio and then the live audio go through one queue: each batch is written to History's audio
+  file first and then recognized, in order, with no gap and no repeat. Capture does not wait for the model or the recognizer.
+- **Catching up** is shown as "Catching up: 1:20 behind" and ends by itself. While it lasts: live speaker labels wait instead of
+  pausing for good, the translation skips drafts and translates finished sentences in order. Utterance timers run on the
+  stream's clock.
+- **A computer that cannot catch up**: after Stop, if the rest would take more than 60 s (or more than 20 minutes of audio wait),
+  live recognition gives up. The audio file is complete and History recognizes the recording again. Without a kept audio file
+  the rest is recognized however long it takes.
+- **No model, or it does not load**: the sound is recorded to History without text ("AudioOnly" status). With History also off
+  the call is not recorded, and the status says so.
+- The system shows VoiceType as a microphone user from the first second; the settings text says so.
+- `KeepBeginning` off: the microphone is opened only after the confirmation.
 
 ## 7. Architecture
 
 ```
-VoiceType.Uno.Core/Services/Meetings/          pure, tested with fakes and a fake TimeProvider
-  AudioUse.cs              record AudioUse(string ProgramKey, int ProcessId, bool Capturing, bool Playing)
-  IAudioActivitySource.cs  event Action<IReadOnlyList<AudioUse>>? Changed; StartAsync; IAsyncDisposable
-  MeetingCatalog.cs        match rules and program classes
-  ProcessOwnerResolver.cs  parent-chain / bundle-prefix logic over an injected process lookup
-  MeetingDetector.cs       the state machine of section 5; emits Offer, Start, AskStillThere, Stop
-  MeetingSettings.cs       AppSettings.Meetings
-  MeetingPreRoll.cs        the early buffer of 6.1: bounded, in memory, erased on a false start, handed over on a confirmation
-  IMeetingPrompter.cs      show and withdraw an offer; answers Record / Not now / Never for this program
-  IMeetingRecorder.cs      StartAsync(MeetingRecordingOptions), StopAsync, "user took over" event
-  ExtensionMessages.cs     parsing and merging extension events into the detector
-  HelperActivityReader.cs  JSON lines from the macOS helper (like HelperAudioSource)
-VoiceType.Uno (app head)
-  Services/Meetings/WindowsAudioActivitySource.cs    COM as in the proof ([GeneratedComInterface] for trimming)
-  Services/Meetings/LinuxAudioActivitySource.cs      libpulse
-  Services/Meetings/*Prompter.cs, *Autostart.cs
-  Services/Platform/WindowsTrayIndicator.cs          Shell_NotifyIcon; Linux tray gets a menu
-  Presentation/MainViewModel.Meetings.cs             IMeetingRecorder over the same start/stop as the button
+VoiceType.Uno.Core/Services/Meetings/   pure, tested with fakes
+  MeetingCatalog, ProcessOwnerResolver, AudioActivity       programs and their processes
+  MeetingDetector, MeetingSettings, MeetingController       the state machine and its effects
+  MeetingPreRoll, EarlyCapture, MeetingFeed, CatchUpLoop    buffer, hand-over, catching up
+  MeetingShell                                              tray menu, prompter, autostart, launch switches
+  HelperActivity, ProcStat, SocketInstance                  macOS lines, /proc, Linux single instance
+VoiceType.Uno (app head, not on phones)
+  Services/Meetings/                     MeetingHost, the three audio sources, Windows and Linux tray and windows
+  Presentation/MainViewModel.Meetings.cs the recording over the same services as the button
   Presentation/Settings/MeetingsSection.cs
-Packaging/macOS/voicetype-audio.swift                `watch` mode (and later status item + notifications)
+Packaging/macOS/voicetype-audio.swift    `watch` mode
 ```
-
-The source reports snapshots, not edges: a lost event then corrects itself at the next one, and the fake is trivial. Add a slow
-re-scan (30 s) on Windows and Linux as a safety net.
-
-Tests (no audio): the early buffer (every way out erases it or hands it over whole, order of buffered and live audio, the 15-minute bound, start time), debounce and suppression timings, muted-web-call sequence, manual recording in the way, user takeover,
-two programs, owner resolution with a fake process tree, catalog matching per system, extension message parsing.
 
 ## 8. Settings and texts
 
-`AppSettings.Meetings`: `Enabled` (false), `Programs[key] = Off | Offer | Auto` (Offer; Discord Off), `AudioSource` ("Mix"),
-`StopWhenEnded` (true), `KeepBeginning` (true), `StayInTray` (false), `StartWithSystem` (false). Phone heads compile none of it.
-
-English source strings (to `Localization/Strings/<code>/Meetings.json`, 16 languages):
-
-| Key | Text |
-|---|---|
-| Section | Meetings |
-| Enable | Offer to record when a meeting starts |
-| Enable.Detail | VoiceType watches which programs use the microphone. When a meeting program turns it on, VoiceType keeps the sound in memory, so the beginning is not lost. If you do not choose Record, the sound is erased and never reaches the disk. |
-| Offer.Title | {program} is using the microphone |
-| Offer.Body | Record and transcribe this call? The recording will start from the beginning of the call. |
-| Offer.Record / NotNow / Never | Record / Not now / Never for {program} |
-| Auto.Confirm | VoiceType will record {program} calls without asking. Tell the other participants: in many places recording without consent is illegal. |
-| Recording.Status | Recording a {program} call |
-| StillThere | Still in the meeting? |
-| Background / Autostart | Keep running in the tray when the window is closed / Start with the system |
-
-Also update `docs/voicetype.md` and `llms.txt` in the same change (repository rule).
+`AppSettings.Meetings`: `Enabled` (false), `Mode` (`Offer`, or `Auto` = "Record without asking", confirmed with the consent
+text), `Programs[key]` = `Off | Offer | Auto` overriding the mode (Discord is off unless chosen), `KeepBeginning` (true),
+`StopWhenEnded` (true), `StayInTray` (false), `StartWithSystem` (false). Settings > Meetings (desktop only). Strings are in
+`Localization/Strings/<code>/Meetings.json` (16 languages).
 
 ## 9. Privacy and consent
 
-- Default is Offer. Auto is set per program, after the confirmation text above. Recording laws differ; some require all
-  parties to agree (for example [California PC 632](https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=PEN&sectionNum=632),
-  [German StGB 201](https://www.gesetze-im-internet.de/englisch_stgb/englisch_stgb.html); not re-read for this document, not legal advice).
-- The early buffer (6.1) is sound of other people too: memory only, erased without a confirmation, described in the settings text and in `docs/privacy.html`.
-- A visible indicator for the whole recording (tray state plus the window's own state). Never hidden recording.
-- The watcher keeps the list of microphone users in memory only. Nothing is logged by default; a debug log records catalog
-  programs only. The History entry stores the program's name, no window title or URL.
-- Windows titles are not needed. macOS would require Screen Recording permission to read other windows' titles
-  ([forum](https://developer.apple.com/forums/thread/126860)); do not ask for it.
-- An offer can appear while the user shares the screen, and others then see it. Systems often suppress notifications then
-  (Windows: [`SHQueryUserNotificationState`](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate));
-  keep the text free of meeting names.
+- The default is to ask. Recording without asking is confirmed with a text that says to tell the other participants; recording
+  laws differ, and some require everyone to agree.
+- The early buffer is sound of other people too: memory only, erased without a confirmation, described in the settings text and
+  in `docs/privacy.html`.
+- A recording is visible (status in the window, tray). Never hidden recording.
+- Nothing about the watched programs is stored, except the meeting program's name on the History entry. The debug log (off
+  unless `VOICETYPE_MEETING_LOG=1`) lists the names of all programs that record or play.
+- No window titles are read.
 
 ## 10. Waiting in the background
 
-**One process, not a separate watcher** (recommended). `--background` start: no window shown, no speech model, no Gemma.
-The model loads when an offer appears or recording starts, and is unloaded again afterwards in this mode (new: unloading).
-The watcher itself is cheap: the Windows proof used 16 ms CPU to set up, none measurable while waiting, 8 MB private /
-29 MB working set as a whole .NET process. The idle cost of the Uno app without a model was **not measured**; measure it in
-phase 2 and consider a small separate watcher only if it is large (a second binary means more signing, updating and packaging).
+One process. `--background` starts without a window and without the speech model; the model loads when a recording is
+confirmed and is unloaded after it while no window has been opened. Measured on Windows with the Debug desktop build in a
+data-folder sandbox: 182 MB private memory, about 26 ms of CPU per second while watching.
 
 | | Autostart | Tray | Single instance |
 |---|---|---|---|
-| Windows zip | `HKCU\...\Run` ([docs](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)) | `Shell_NotifyIcon` ([docs](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw)) | named mutex + named pipe |
-| Windows Store | [`StartupTask`](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask) in the manifest; the user controls it in Settings | same | same (names per package) |
-| macOS | [`SMAppService.mainApp`](https://developer.apple.com/documentation/servicemanagement/smappservice) (13+); with ad-hoc signing **unverified**, fallback a LaunchAgent plist | `NSStatusItem` from the Swift helper | LaunchServices + lock file |
-| Linux | [XDG autostart](https://specifications.freedesktop.org/autostart-spec/latest/); Flatpak would use the [Background portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Background.html) | existing StatusNotifierItem plus a menu | lock file + unix socket |
+| Windows zip | `HKCU\...\Run` | `Shell_NotifyIcon` | named mutex and event per data folder |
+| Windows Store | [`StartupTask`](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask) | same | same |
+| Linux | XDG autostart | StatusNotifierItem with a menu | Unix socket in the data folder |
+| macOS | none yet | none yet | none yet |
 
-The zip and Store editions can both be installed; use one machine-wide-per-user mutex name so only one of them watches.
-The in-app updater restarts the app: it must restart into background mode.
-
-### Notifications with a button
-
-- Store head (`net11.0-windows...`): Windows App SDK
-  [`AppNotificationManager`](https://learn.microsoft.com/en-us/windows/apps/develop/notifications/app-notifications/app-notifications-quickstart),
-  buttons Record / Not now; the manifest needs the toast activator and COM server entries; not supported when elevated.
-- Zip head: it is `net11.0-desktop`, without Windows Runtime projections. First version: a `Shell_NotifyIcon` notification
-  ([`NIF_INFO`](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/ns-shellapi-notifyicondataw), no buttons) where a
-  click means Record (`NIN_BALLOONUSERCLICK`), plus tray menu items. Buttons would need hand-written WinRT interop or an
-  own small window.
-- macOS: `UNUserNotificationCenter` with actions from a process inside the bundle. Whether an ad-hoc signed app gets
-  authorisation is **unverified**; fallback: the status item menu.
-- Linux: [`org.freedesktop.Notifications`](http://specifications.freedesktop.org/notification/latest/protocol.html)
-  `Notify` with actions and the `ActionInvoked` signal; check the `actions` capability, fall back to the tray menu.
+Notifications: on both Windows heads a tray notification where a click means Record (no buttons); on Linux
+[`org.freedesktop.Notifications`](http://specifications.freedesktop.org/notification/latest/protocol.html); on macOS only the
+line in the window. "Not now" and "Never for X" are in the tray menu and on the window's banner ("Not now").
 
 ## 11. Browser extension (optional, last)
 
@@ -334,37 +256,40 @@ listed extension ids, and the only effect of a message is an offer (or Auto, as 
 
 ## 12. Phases
 
-Sizes: S = a few files, M = a subsystem with tests, L = several platform pieces.
+Built: detector, early buffer, Windows, background and tray, Linux, the macOS watcher, settings. Not built: the browser
+extension, macOS tray, notification and login item.
 
-| Phase | Content | Size | Main risk |
-|---|---|---|---|
-| 0 | Run the proof (with a log) during real calls in each program: names, owner chain, mute, leave, idle. Fill the table | S, needs a person in calls | none; without it the catalog is guesswork |
-| **1 (first useful release)** | Windows, both heads, while the app is open (minimized is enough): detector in Core, **the early buffer (6.1)**, Windows source, offer (toast on Store, clickable tray notification on zip), meeting recording with Mix and injection off, end rule, settings | M | wrong owner or end detection; meeting typed into a window if the override is missed |
-| 2 | Background: tray + menu, close-to-tray, autostart, single instance, `--background` without model, unload | L | Uno window hiding, updater restart, idle memory |
-| 3a | Linux source, D-Bus notification, autostart, tray menu | S-M | app properties differ per distribution and sandbox |
-| 3b | macOS `watch` mode, status item, notification, login item | M | needs a Mac; ad-hoc signing |
-| 4 | Extension for Chrome, Edge, Firefox + native host | M + store reviews | site changes, Store-edition registration |
+### 12.1 Checked, not checked, and differences
 
-## 13. Proofs and what they showed
+Checked: unit tests with fakes, including a 5-minute backlog with a fake recognizer and translator (complete text, order and
+times, translation and speaker labels on and off). In the app on Windows, with a pretended call and a test recording as input:
+offer rules, automatic start, model load, catching up, stop after the call, the History entry. A `--background` start showed
+no window. On Linux (WSL): silent record and playback streams were detected, and the tray menu answered over a private D-Bus.
 
-`winproof\` (`dotnet build -c Release`, then `winproof.exe 20 [--all]`): lists sessions on every active capture and render
-endpoint, subscribes to new sessions and state changes, reads the ConsentStore. On this Windows 11 machine: 1 capture and 3
-render endpoints; setup 16 ms CPU; 0 ms measurable CPU in 20 s of waiting; 29 MB working set, 8 MB private; new-session and
-state-change (Active, Inactive, Expired; the Active one from the system sounds session) events arrived
-during a 590 s run, which used 16 ms CPU while listening (7 MB private at the end); ConsentStore read in about 1 ms. No capture session was active, so
-**Active capture, and therefore a real detection, was not observed**.
+Not checked: **any real call**; the Windows tray icon, its menu and notification, hiding and showing the window; translation and
+speaker labels during a catch-up in the app; a Linux desktop (tray host, notifications, window hiding, autostart); anything on
+macOS; the Store package and its StartupTask.
 
-`linuxproof\pa_watch.py` (Python + libpulse, run in WSL Ubuntu 24.04 against the WSLg PulseAudio 17 server): connected,
-listed source outputs and sink inputs (none), received subscribe events (a second client of its own, to prove delivery),
-1.9 ms CPU in 10 s, 16 MB. No recording application, no PipeWire, no Flatpak or Snap.
+Differences from the design:
 
-Nothing was run on macOS.
+- Windows reads the sessions every second instead of subscribing to events; macOS has no listener that wakes the poll.
+- No notification buttons. The offer does not say when the buffer passed 15 minutes, nor that History is off.
+- Sleep and session lock do not end a meeting recording by themselves.
+- The Store and zip editions have separate data folders, so both can watch at the same time.
+- After an in-app update the app restarts with its window, not in the background.
+- macOS has no tray, close-to-tray, notification or autostart.
+- Linux's earlier status icon (`libraries/VoiceType.Hotkeys`) uses a D-Bus connection that cannot publish objects, so it
+  probably never appeared; this feature has its own and leaves the library unchanged.
+
+## 13. Proofs before the build
+
+A Windows console proof listed sessions on every active endpoint (1 capture, 3 render) at 8 MB private; no capture session was
+active, so a real detection was not observed. A Python libpulse proof in WSL Ubuntu 24.04 connected and received subscribe
+events. Nothing was run on macOS.
 
 ## 14. Open questions
 
-1. Is "offer by default, Auto per program" the wanted behaviour, and should Auto exist at all in the Store edition?
-2. Should Discord be off by default (game voice chat)?
-3. Phase 1 without tray and autostart: acceptable as a first release?
-4. Keep the audio of meeting recordings by default (current History setting) or ask per meeting?
-5. Who has a Mac for 3b, and is an Apple Developer ID planned (notifications, login item, Safari)?
-6. Is a Store submission with `unvirtualizedResources` worth trying for the extension?
+1. Should Discord stay off unless chosen (game voice chat)?
+2. Should recording without asking exist in the Store edition?
+3. Is an Apple Developer ID planned (notifications, login item, Safari)?
+4. Is a Store submission with `unvirtualizedResources` worth trying for the extension?

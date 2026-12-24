@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Запускати разом із системою",
   "Meetings.Settings.Programs": "Програми",
   "Meetings.Settings.Program.Default": "Як вище",
+  "Meetings.Settings.Unsupported": "Виявлення зустрічей на цьому комп’ютері недоступне.",
   "Meetings.Settings.Program.Off": "Вимкнено"
 }

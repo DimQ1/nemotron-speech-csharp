@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "सिस्टम के साथ शुरू करें",
   "Meetings.Settings.Programs": "प्रोग्राम",
   "Meetings.Settings.Program.Default": "ऊपर जैसा",
+  "Meetings.Settings.Unsupported": "इस कंप्यूटर पर मीटिंग की पहचान उपलब्ध नहीं है।",
   "Meetings.Settings.Program.Off": "बंद"
 }

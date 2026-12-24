@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Starten met het systeem",
   "Meetings.Settings.Programs": "Programma’s",
   "Meetings.Settings.Program.Default": "Zoals hierboven",
+  "Meetings.Settings.Unsupported": "Vergaderingen herkennen is niet beschikbaar op deze computer.",
   "Meetings.Settings.Program.Off": "Uit"
 }

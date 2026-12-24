@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Avvia con il sistema",
   "Meetings.Settings.Programs": "Programmi",
   "Meetings.Settings.Program.Default": "Come sopra",
+  "Meetings.Settings.Unsupported": "Il rilevamento delle riunioni non è disponibile su questo computer.",
   "Meetings.Settings.Program.Off": "Disattivato"
 }

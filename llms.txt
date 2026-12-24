@@ -5,6 +5,7 @@
 Key facts:
 
 - Get it: Microsoft Store (https://apps.microsoft.com/detail/9NRQX69XCLPT) or GitHub Releases (https://github.com/DimQ1/nemotron-speech-csharp/releases). Files on GitHub are named `VoiceType.Uno-*`; it is the same app.
+- On the desktop it can offer to record when a meeting starts (Settings > Meetings, off by default), from the first moment of the call.
 - Speech models run on the CPU and are downloaded in the app: Parakeet Ultra, Alloy Multilingual (best for Russian), Parakeet TDT v3, GigaAM Multilingual v2, Nemotron 3.5 ASR, Qwen3-ASR. More than 30 languages, depending on the model.
 - The interface has 16 languages.
 - AI assistants on the same computer can use the app through its built-in MCP server (Settings > Integrations, off by default, `http://127.0.0.1:47321/mcp`, bearer token): read and search recordings, transcribe files, start and stop recording. Agents that run in the cloud cannot reach it directly.

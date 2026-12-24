@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "Запускать вместе с системой",
   "Meetings.Settings.Programs": "Программы",
   "Meetings.Settings.Program.Default": "Как выше",
+  "Meetings.Settings.Unsupported": "Определение встреч на этом компьютере недоступно.",
   "Meetings.Settings.Program.Off": "Выключено"
 }

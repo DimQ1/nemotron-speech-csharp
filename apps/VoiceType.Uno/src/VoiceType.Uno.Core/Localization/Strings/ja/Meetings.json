@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "システムと一緒に起動",
   "Meetings.Settings.Programs": "アプリ",
   "Meetings.Settings.Program.Default": "上と同じ",
+  "Meetings.Settings.Unsupported": "このコンピューターでは会議の検出を利用できません。",
   "Meetings.Settings.Program.Off": "オフ"
 }

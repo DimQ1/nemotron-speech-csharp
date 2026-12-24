@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "البدء مع النظام",
   "Meetings.Settings.Programs": "البرامج",
   "Meetings.Settings.Program.Default": "كما في الأعلى",
+  "Meetings.Settings.Unsupported": "اكتشاف الاجتماعات غير متاح على هذا الكمبيوتر.",
   "Meetings.Settings.Program.Off": "متوقف"
 }

@@ -37,5 +37,6 @@
   "Meetings.Settings.Autostart": "시스템과 함께 시작",
   "Meetings.Settings.Programs": "프로그램",
   "Meetings.Settings.Program.Default": "위와 같음",
+  "Meetings.Settings.Unsupported": "이 컴퓨터에서는 회의 감지를 사용할 수 없습니다.",
   "Meetings.Settings.Program.Off": "끔"
 }

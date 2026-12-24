@@ -46,6 +46,12 @@ fraction of a second and are typed when they are final.
 **Recording and transcription.** The source is the microphone, the system audio (what the computer plays) or both, and can be switched
 while recording. Existing audio files are added with *Menu > Import audio files* (WAV and Ogg Opus everywhere; MP3, M4A, FLAC and WMA on Windows).
 
+**Meetings (desktop, off by default).** When a meeting program or a browser call turns the microphone on, VoiceType offers to record it
+(*Settings > Meetings*; per program it can record without asking or ignore it). The sound from the first moment is kept in memory and is
+erased if you do not record; once you do, the recording starts from the beginning of the call, catches up, and stops when the call ends.
+VoiceType can wait in the tray and start with the system (Windows and Linux; on macOS the offer appears in the window only). The feature
+is new: it has not yet been tried in real calls, and the list of recognised program names may be incomplete.
+
 **History.** Every recording keeps its audio, transcript, word timestamps and versions. Search covers transcripts, translations, speaker
 names and chats. Text can be edited, recognized again with another model, played from any sentence and exported to TXT, SRT, LRC or
 Markdown. Audio is deleted after 30 days by default (7 days to never) or when it takes more than 2 GB; the text stays until you delete it.
