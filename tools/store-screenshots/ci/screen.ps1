@@ -44,7 +44,10 @@ function Save-Screen([string]$file) {
     $w = [CiScreen]::GetSystemMetrics(0); $h = [CiScreen]::GetSystemMetrics(1)
     $bmp = New-Object Drawing.Bitmap $w, $h
     $g = [Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $g.Dispose()
+    $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+    # The background leaves two lines at the bottom (see Show-Background): the line above is repeated over them.
+    if ($script:background) { foreach ($y in ($h - 3), ($h - 2), ($h - 1)) { $g.DrawImage($bmp, [Drawing.Rectangle]::new(0, $y, $w, 1), 0, ($h - 4), $w, 1, [Drawing.GraphicsUnit]::Pixel) } }
+    $g.Dispose()
     $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     "$file (${w}x$h)"
 }

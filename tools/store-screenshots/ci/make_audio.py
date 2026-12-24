@@ -33,7 +33,7 @@ def main():
         parts = [np.zeros(RATE)]
         for who, text in recording["turns"]:
             parts.append(speak(voices[who], text))
-            parts.append(np.zeros(int(RATE * 0.9)))
+            parts.append(np.zeros(int(RATE * 1.3)))
         parts.append(np.zeros(RATE * TAIL_SECONDS.get(key, 1)))
         audio = np.concatenate(parts)
         audio = audio + noise.normal(0, 0.0004, len(audio))  # a quiet room, not digital silence

@@ -115,25 +115,6 @@ function Wait-Still([string]$must, [int]$still = 30, [int]$seconds = 600) {
     Write-Warning "the window did not come to rest with /$must/"
 }
 
-# Which invented person is which "Speaker N": the script turn each transcript line shares most words with.
-function Get-SpeakerNames([string]$transcript, $recording) {
-    $votes = @{}
-    foreach ($line in $transcript -split "`n") {
-        if ($line -notmatch '^\[[^\]]+\]\s*([^:\[\]]{1,40}):\s*(.+)$') { continue }
-        $label = $Matches[1].Trim(); $words = @($Matches[2].ToLowerInvariant() -split '\W+' | Where-Object { $_.Length -gt 3 })
-        $best = $null; $score = 0
-        foreach ($turn in $recording.turns) {
-            $said = @($turn[1].ToLowerInvariant() -split '\W+')
-            $n = @($words | Where-Object { $said -contains $_ }).Count
-            if ($n -gt $score) { $score = $n; $best = $turn[0] }
-        }
-        if ($best) { if (-not $votes[$label]) { $votes[$label] = @{} }; $votes[$label][$best] = $score + $votes[$label][$best] }
-    }
-    $names = @{}
-    foreach ($label in $votes.Keys) { $names[$label] = ($votes[$label].GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key }
-    return $names
-}
-
 # -- 1. the recordings of the past: import, recognize, name the voices ---------
 function Import-Meeting([string]$root, [string]$key, [datetime]$ended) {
     $recording = $script:data.recordings.$key
@@ -147,7 +128,7 @@ function Import-Meeting([string]$root, [string]$key, [datetime]$ended) {
     for ($i = 0; $i -lt 120; $i++) {
         Start-Sleep 5
         $status = Invoke-Mcp $root 'import_status' @{}
-        if ($status -match '"(isRunning|running)"\s*:\s*false' -and $status -notmatch '(?i)"(queued|running|pending|waiting)"') { break }
+        if ($status -match '"importRunning"\s*:\s*false' -and $status -match '"unfinished"\s*:\s*0') { break }
     }
     Write-Host $status
     Start-Sleep 15   # the speaker job follows the recognition
@@ -157,12 +138,15 @@ function Import-Meeting([string]$root, [string]$key, [datetime]$ended) {
         Start-Sleep 5
     }
     Start-Sleep 10   # voices are identified after the layer is saved
-    $transcript = Invoke-Mcp $root 'get_transcript' @{ recordingId = $id }
-    Write-Host $transcript
-    Write-Host (Invoke-Mcp $root 'list_speakers' @{ recordingId = $id })
-    $names = Get-SpeakerNames $transcript $recording
-    foreach ($label in $names.Keys) {
-        if ($label -ne $names[$label]) { Write-Host (Invoke-Mcp $root 'rename_speaker' @{ recordingId = $id; speaker = $label; newName = $names[$label] }) }
+    # Speakers are numbered in the order of their first turns (p1, p2 ...); one the voice library knows already has its name.
+    $speakers = Invoke-Mcp $root 'list_speakers' @{ recordingId = $id }
+    Write-Host $speakers
+    $order = @($recording.turns | ForEach-Object { $_[0] } | Select-Object -Unique)
+    $people = @(($speakers | ConvertFrom-Json).speakers | Sort-Object id)
+    if ($people.Count -ne $order.Count) { throw "$key : $($people.Count) speakers found, $($order.Count) speak" }
+    for ($i = 0; $i -lt $people.Count; $i++) {
+        if (-not $people[$i].hasOwnName) { Write-Host (Invoke-Mcp $root 'rename_speaker' @{ recordingId = $id; speaker = $people[$i].id; newName = $order[$i] }) }
+        elseif ($people[$i].name -ne $order[$i]) { Write-Warning "$key : $($people[$i].id) is $($people[$i].name), the script says $($order[$i])" }
     }
     Write-Host (Invoke-Mcp $root 'rename_recording' @{ recordingId = $id; title = $recording.title })
     Start-Sleep 5
