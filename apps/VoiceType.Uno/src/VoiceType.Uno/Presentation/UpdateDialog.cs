@@ -104,6 +104,9 @@ public static class UpdateDialog
                 {
                     status.Text = Loc.T("Updates.Dialog.Restarting");
                     await Task.Delay(400);
+#if VOICE_TYPE_MEETINGS
+                    VoiceType.Uno.Services.Meetings.MeetingHost.PrepareExit();
+#endif
                     Application.Current.Exit();
                     return;
                 }

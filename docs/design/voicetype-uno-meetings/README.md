@@ -1,8 +1,9 @@
 # Design: offer to record when a meeting starts
 
-Status (2026-12-24): **implemented on branch `feat/meeting-watch`, not tried in a real call.** Windows (both heads) and Linux
-build and were checked with fakes or silent streams; the macOS `watch` mode has not been compiled (CI only). The browser
-extension (section 11) is not built. Section 12.1 lists what was checked and where the build differs from the design.
+Status (2026-12-24): **in the app since 2.3.0, off by default, not tried in a real call.** All heads build on GitHub (Windows, Linux,
+macOS with the helper's `watch` mode, Android without the feature); Windows and Linux were checked with fakes or silent streams, the
+settings page by pictures from the virtual screen of the Linux smoke workflow (`tools/scripts/ui-snapshots.sh`). The browser extension
+(section 11) is not built. Section 12.1 lists what was checked and where the build differs from the design.
 
 ## 1. Answer in short
 
@@ -14,7 +15,7 @@ default VoiceType **offers** to record; recording by itself is an opt-in, for al
 |---|---|---|
 | Windows | Core Audio sessions, read every second | built; not tried in a real call |
 | Linux | PulseAudio protocol (also pipewire-pulse), events | built; detection seen with silent streams in WSL |
-| macOS 14.2+ | Core Audio process objects, read by the Swift helper every second | written; not compiled, not tried |
+| macOS 14.2+ | Core Audio process objects, read by the Swift helper every second | built on GitHub; not tried |
 
 ## 2. What was missing in the app before this
 

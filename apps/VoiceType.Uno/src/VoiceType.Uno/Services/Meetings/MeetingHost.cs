@@ -205,6 +205,16 @@ public sealed class MeetingHost : IAsyncDisposable
         _ = Task.Delay(100).ContinueWith(_ => _scheduler.Post(() => _ = ApplyAsync()), TaskScheduler.Default);
     }
 
+    /// <summary>The app is about to exit for an update or a restart: closing must not end in the tray, and no icon may stay behind.</summary>
+    public static void PrepareExit()
+    {
+        if (Current is not { } host)
+            return;
+        host._quitting = true;
+        host._tray.SetVisible(false);
+        (host._tray as IDisposable)?.Dispose();
+    }
+
     private async Task QuitAsync()
     {
         _quitting = true;
