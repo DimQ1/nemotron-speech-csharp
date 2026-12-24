@@ -265,4 +265,4 @@ Mic/Loopback ──→ selected NAudio provider ──→ bounded ConcurrentQueu
 
 ## License
 
-MIT — see [LICENSE](tools/converters/NemotronAsr/LICENSE)
+MIT — see [LICENSE](LICENSE). Every speech or language model has its own licence.
