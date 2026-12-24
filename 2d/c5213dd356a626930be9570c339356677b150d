@@ -1,0 +1,23 @@
+tools/store-screenshots/ci/make_audio.py
+  s_28b2fc62be9d0d::t_2cefea46b99143 36
+tools/store-screenshots/ci/screen.ps1
+  s_28b2fc62be9d0d::t_caa7385b4af93f 47-50
+tools/store-screenshots/ci/shoot.ps1
+  s_28b2fc62be9d0d::t_e882041c4e3356 131,141-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2dc5213dd356a626930be9570c339356677b150d",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "unknown"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
