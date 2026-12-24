@@ -1,5 +1,11 @@
 # Nemotron ASR .NET — AI Agent Instructions
 
+## What VoiceType Is
+
+**VoiceType** (the name users see; `VoiceType.Uno` is only the project folder and the package file name) is a free, offline speech-to-text app for Windows, Linux, macOS, Android and iOS (iOS: developer builds only). It types speech into the focused program, records and transcribes microphone and system audio, keeps a History with speakers, versions and playback, translates live and answers questions about recordings with a local Gemma model, and has an MCP server for AI assistants on the same computer. Nothing leaves the device except model downloads and the update check. The user-level facts (platform table, models with error rates, privacy, MCP tools, questions, limits) are in [docs/voicetype.md](docs/voicetype.md), the short machine-readable entry point is [llms.txt](llms.txt): read the first before answering questions about the app or writing Store, release or help texts, and update both in the same change when a feature, a platform, a default or an MCP tool changes.
+
+**GitHub releases are titled `VoiceType X.Y.Z`** (Android-only: `VoiceType for Android X.Y.Z`), never by the tag or "VoiceType.Uno". The tags `uno-vX.Y.Z` / `uno-android-vX.Y.Z` and the asset names `VoiceType.Uno-win-x64.zip`, `VoiceType.Uno-linux-x64.tar.gz` stay as they are: the updater of installed copies looks for exactly these (`Services/Updates/AppUpdates.cs`).
+
 ## Product Scope
 
 Two products only, both developed further: **VoiceType.Uno** (`apps/VoiceType.Uno`, the one app, built for every platform: Skia desktop Windows/Linux/macOS, the WinAppSDK head = Microsoft Store, Android, iOS) and the **CLI** (`apps/NemotronSpeech`). The former WPF and WinUI apps are gone; their unmerged branches survive only as `archive/*` tags. Do not add another app head or resurrect those; new features go into VoiceType.Uno (pure logic in VoiceType.Uno.Core) or the CLI, and every change must keep all Uno heads building (`build-voicetype-uno.yml` Windows/Linux/Android/macOS, `build-voicetype-uno-ios.yml`, CI for the CLI and libraries).
@@ -188,6 +194,7 @@ GPU builds are gone, but a persisted `ExecutionProvider` value of `"cuda"`/`"dml
 ## Related Docs
 
 - [README.md](README.md) — project overview, models, demo
+- [docs/voicetype.md](docs/voicetype.md) — what the VoiceType app is and does, for people and AI assistants (platforms, features, models, privacy, MCP, FAQ); [llms.txt](llms.txt) is the short entry point
 - [docs/ci.md](docs/ci.md) — GitHub Actions pipelines: what runs when, tests in CI, releases, Android signing, running the same checks locally, open decisions
 - [tools/converters/NemotronAsr/README.md](tools/converters/NemotronAsr/README.md) — NeMo → ONNX conversion (Python)
 - [docs/research/asr/nemotron-3.5-asr-timestamps-analysis.md](docs/research/asr/nemotron-3.5-asr-timestamps-analysis.md) — model timestamp capabilities (RNN-T durations, frame rate, token-level alignment) and the implementation status of the plain-ONNX-Runtime route

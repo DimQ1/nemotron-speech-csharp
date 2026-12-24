@@ -1,4 +1,25 @@
-# Nemotron ASR .NET 🎙️
+# VoiceType and Nemotron ASR .NET 🎙️
+
+## VoiceType, the app
+
+**VoiceType** is a free, open-source, offline speech-to-text app for Windows, Linux, macOS and Android. Press a hotkey, speak, and the
+text is typed into the program you are working in. It also:
+
+- records and transcribes meetings, calls and videos (microphone, system audio or both) and existing audio files;
+- keeps a searchable History with speakers, word timestamps, playback and export to TXT, SRT, LRC and Markdown;
+- translates while you speak and answers questions about your recordings with a local Gemma model;
+- lets AI assistants on the same computer read transcripts and transcribe files through a built-in MCP server (off by default).
+
+Everything runs on the device: no account, no cloud, no subscription.
+
+**Get it:** [Microsoft Store](https://apps.microsoft.com/detail/9NRQX69XCLPT) (Windows) · [GitHub Releases](https://github.com/DimQ1/nemotron-speech-csharp/releases/latest) (Windows, Linux, macOS, Android)
+
+**Learn more:** [docs/voicetype.md](docs/voicetype.md) has the platforms, features, speech models with error rates, privacy, the MCP
+setup and common questions. AI assistants can start from [llms.txt](llms.txt). The app's source is in [apps/VoiceType.Uno](apps/VoiceType.Uno/README.md).
+
+## The speech engine and the command-line tool
+
+The same repository holds the libraries the app is built on and the `NemotronSpeech` command-line tool.
 
 Real-time multilingual speech recognition using [NVIDIA Nemotron 3.5 ASR](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-multilingual-0.6B) (0.6B params) in C# on plain ONNX Runtime (own streaming RNN-T decoder; ONNX Runtime GenAI is no longer used).
 

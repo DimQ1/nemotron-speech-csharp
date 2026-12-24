@@ -130,11 +130,13 @@ Other local facts that matter for CI parity:
    git push origin uno-v1.9.0
    ```
    `VoiceType.Uno Tagged Release` builds Windows, Linux, Android, macOS and iOS and publishes the GitHub release (not a draft) with
-   generated notes. Assets: `VoiceType.Uno-win-x64.zip`, `VoiceType.Uno-linux-x64.tar.gz`, `voicetype-uno_<version>_amd64.deb`, the
+   the title `VoiceType X.Y.Z`, a short description of the app, the table "which file do I need" and generated notes. Users know the app
+   as VoiceType, so the title never shows the tag or "VoiceType.Uno"; the tag and the asset names stay, because the updater of installed
+   copies looks for exactly these (`Services/Updates/AppUpdates.cs`). Assets: `VoiceType.Uno-win-x64.zip`, `VoiceType.Uno-linux-x64.tar.gz`, `voicetype-uno_<version>_amd64.deb`, the
    `README.md` and `SHA256SUMS` of the `.deb` folder, `*-Signed.aab`, `*-Signed.apk`, `VoiceType.Uno-macos-arm64.dmg` and `.zip` with
    `macOS-README.md` and `macOS-SHA256SUMS` (renamed in the release job: asset names are flat), the two iOS zips. The release step fails
    when one of them is missing.
-3. Android-only hotfix: tag `uno-android-vMAJOR.MINOR.PATCH`; the workflow can also be started by hand, which builds and keeps the
+3. Android-only hotfix: tag `uno-android-vMAJOR.MINOR.PATCH` (release title `VoiceType for Android X.Y.Z`); the workflow can also be started by hand, which builds and keeps the
    packages as workflow artifacts without a release.
 4. Version numbers come from the tag: `ApplicationDisplayVersion` = `X.Y.Z` (the app reads it back for the History `app.version`, the
    `.deb` takes it too) and the Android `versionCode` = `X*10000 + Y*100 + Z` (`1.8.1` becomes `10801`). CI builds use

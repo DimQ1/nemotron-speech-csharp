@@ -1,6 +1,6 @@
 name: VoiceType.Uno Tagged Release
 
-run-name: VoiceType.Uno Release · ${{ github.ref_name }}
+run-name: VoiceType Release · ${{ github.ref_name }}
 
 # Tag uno-vX.Y.Z -> Windows zip, Linux tar.gz + .deb, Android AAB + APK, macOS .dmg + .zip (Apple silicon, ad-hoc signed)
 # and the two unsigned iOS builds (Simulator, device) as GitHub release assets. The jobs live in uno-publish.yml, which also sets the app version.
@@ -107,8 +107,25 @@ jobs:
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
-          # Said up front, because none of the signing accounts exist yet (docs/ci.md, open decisions D2, D5, D8).
+          # Users know the app as VoiceType. The tag (uno-vX.Y.Z) and the asset names must NOT change: the updater of every installed
+          # copy looks for exactly these (VoiceType.Uno.Core/Services/Updates/AppUpdates.cs).
+          name: VoiceType ${{ needs.meta.outputs.version }}
+          # The signing state is said up front, because none of the signing accounts exist yet (docs/ci.md, open decisions D2, D5, D8).
           body: |
+            **VoiceType** is a free, offline speech-to-text app: it types what you say into any program, records and transcribes meetings and system audio, keeps a searchable History with speakers, translates live and answers questions about your recordings with a local Gemma model. Audio and text stay on your device. [What VoiceType can do](https://github.com/DimQ1/nemotron-speech-csharp/blob/master/docs/voicetype.md) · [Microsoft Store version for Windows](https://apps.microsoft.com/detail/9NRQX69XCLPT)
+
+            ### Which file do I need?
+
+            | System | File |
+            |---|---|
+            | Windows 10 / 11 (x64) | `VoiceType.Uno-win-x64.zip`: unpack and start `VoiceType.Uno.exe` |
+            | Ubuntu / Debian (x64) | `voicetype-uno_${{ needs.meta.outputs.version }}_amd64.deb` |
+            | Other Linux (x64) | `VoiceType.Uno-linux-x64.tar.gz` |
+            | Mac with Apple silicon, macOS 14 or newer | `VoiceType.Uno-macos-arm64.dmg` |
+            | Android 7 or newer | the `.apk` file |
+
+            ### Signing
+
             **Not store-ready.** Nothing in this release is signed with a release identity:
             - **Android** `.apk` / `.aab` are signed with a throw-away debug key (no release keystore is configured). They cannot update an installed copy (uninstall first, which deletes the downloaded models) and Google Play rejects them.
             - **iOS**: `VoiceType.Uno-ios-simulator.zip` runs in the Xcode Simulator on a Mac; `VoiceType.Uno-ios-device-unsigned.zip` is the device build and needs an Apple signature before it installs (no Apple account is configured). Only microphone capture is implemented on iOS.
