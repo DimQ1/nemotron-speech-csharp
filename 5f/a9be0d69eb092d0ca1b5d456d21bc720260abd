@@ -1,0 +1,117 @@
+AGENTS.md
+  s_28b2fc62be9d0d::t_f99ad56702b5d8 176,187-188
+apps/NemotronSpeech/src/NemotronSpeech/Program.cs
+  s_28b2fc62be9d0d::t_843a54f07c2343 161-163
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Models.json
+  s_28b2fc62be9d0d::t_7bc912aa9e8aef 116-117
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Models.json
+  s_28b2fc62be9d0d::t_43ac73b6aa9ccc 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Models.json
+  s_28b2fc62be9d0d::t_f5e4559948cb8c 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Models.json
+  s_28b2fc62be9d0d::t_8ee91aa07620c2 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Models.json
+  s_28b2fc62be9d0d::t_fefa59a058a184 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Models.json
+  s_28b2fc62be9d0d::t_0806282cc0466e 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Models.json
+  s_28b2fc62be9d0d::t_5447ed610cb4d9 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Models.json
+  s_28b2fc62be9d0d::t_287fede605da89 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Models.json
+  s_28b2fc62be9d0d::t_363741068e89e7 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Models.json
+  s_28b2fc62be9d0d::t_5ff487440d6dec 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Models.json
+  s_28b2fc62be9d0d::t_536d71d903c608 110-111
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Models.json
+  s_28b2fc62be9d0d::t_015e453d2e4db7 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Models.json
+  s_28b2fc62be9d0d::t_cee2939e04b9b8 110-111
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Models.json
+  s_28b2fc62be9d0d::t_d7f5f41957ac57 104-105
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Models.json
+  s_28b2fc62be9d0d::t_eef031ea8b684a 110-111
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Models.json
+  s_28b2fc62be9d0d::t_09bf2c3581ffff 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/History/LiveRecordingPlan.cs
+  s_28b2fc62be9d0d::t_5aab6c0ea17ba1 121
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/InstalledAsrModels.cs
+  s_28b2fc62be9d0d::t_d8a3f040a62732 26
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelAdvisor.cs
+  s_28b2fc62be9d0d::t_0e6e85bece6ced 33,85
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelPathResolver.cs
+  s_28b2fc62be9d0d::t_aa1e3bb674f118 216
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/Jobs/OfflineRecognitionJob.cs
+  s_28b2fc62be9d0d::t_b799d7b918ea1b 184
+apps/VoiceType.Uno/src/VoiceType.Uno/Services/RecognitionService.cs
+  s_28b2fc62be9d0d::t_f7d211d90443b6 38,131,307,349-350
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/E2E_GigaAmPauseTests.cs
+  s_28b2fc62be9d0d::t_619d6d6fe54a57 13-14
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/History/ReprocessPlanTests.cs
+  s_28b2fc62be9d0d::t_6a5572dc2392f3 2,100-119
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/ModelAdvisorTests.cs
+  s_28b2fc62be9d0d::t_22511bb4237bb6 12,62-76
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/ModelUpgradesTests.cs
+  s_28b2fc62be9d0d::t_af29e0233c2bfd 157-158,186-189,194,251
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/NemotronAssets.cs
+  s_28b2fc62be9d0d::t_c154f6c97b03c2 78,86,92-95
+docs/research/asr/gigaam-window.md
+  s_28b2fc62be9d0d::t_285d2770570ee2 1-120
+docs/research/asr/parakeet-hybrid-quality-speed.md
+  s_28b2fc62be9d0d::t_80a87df17d3a3e 83-86
+docs/voicetype.md
+  s_28b2fc62be9d0d::t_592e636aa86565 70-71,73
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelCatalog.cs
+  s_28b2fc62be9d0d::t_433bfd81eefa83 125,146,152,156-159,164-166,168,171-174,316-345
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelResearch.cs
+  s_28b2fc62be9d0d::t_35fe4f6df6d3c1 29-32,39-40
+libraries/SpeechLib/src/SpeechLib.Providers/GigaAm/GigaAmLanguages.cs
+  s_28b2fc62be9d0d::t_161460f4a3a725 11-16,32,34,36
+libraries/SpeechLib/src/SpeechLib.Providers/ParakeetTdtRecognizer.cs
+  s_28b2fc62be9d0d::t_716c77f389ac82 6,52,82-83,85,108-113,133,138-139,141,166,171,201,230,244-245,250,257,266-272,276-278,282-284,293-304,323,328-329,340-374,399-401,403-404,444-450,473,506,522-540,611,618,630,689,719,821-822,824-863,877,1105-1107,1115,1125-1126,1129,1197,1230-1231,1234-1254,1277,1281,1290-1303,1389,1476-1533
+libraries/SpeechLib/src/SpeechLib.Providers/RecognizerFactory.cs
+  s_28b2fc62be9d0d::t_92ab0aaab88754 69,77-78,95-111,171-176
+libraries/SpeechLib/src/SpeechLib/ModelFormats/ParakeetModelDetector.cs
+  s_28b2fc62be9d0d::t_a83ac0bca98602 14-47,56
+libraries/SpeechLib/tests/SpeechLib.ModelDownload.Tests/Unit_ModelCatalogReplacesTests.cs
+  s_28b2fc62be9d0d::t_c5b7aefc68b587 46,69
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/SpeechLib.ParakeetTdt.Tests.csproj
+  s_28b2fc62be9d0d::t_3dac0be7a5c23f 20
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Unit_ParakeetEndpointingTests.cs
+  s_28b2fc62be9d0d::t_862d4cb9d7ae95 76-79
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Unit_ParakeetWordMarkTests.cs
+  s_28b2fc62be9d0d::t_94c7db05d45367 1-249
+libraries/SpeechLib/tests/SpeechLib.Tests/Unit_ParakeetModelDetectorTests.cs
+  s_28b2fc62be9d0d::t_1297047631097d 1-59
+tools/WerEval/Program.cs
+  s_28b2fc62be9d0d::t_b90a256fa6f685 174-175,668,672
+tools/converters/Alloy/scripts/make_toy_geometry_model.py
+  s_28b2fc62be9d0d::t_45204a15ab6828 8-10,60-73
+tools/converters/GigaAmMultilingual/README.md
+  s_28b2fc62be9d0d::t_baf86a13e331f7 4-7,36-65
+tools/converters/GigaAmMultilingual/export_window.py
+  s_28b2fc62be9d0d::t_e55dba50c09846 1-328
+tools/converters/GigaAmMultilingual/quantize_encoder.py
+  s_28b2fc62be9d0d::t_eba59246f824df 1-2,42-43,68,73,78,88-89
+tools/converters/ParakeetTdt/README.md
+  s_28b2fc62be9d0d::t_de863c2b5403dc 140-141
+tools/converters/ParakeetTdt/cached_encoder.py
+  s_28b2fc62be9d0d::t_e4616fda7bbd7d 562-563,581-583,608-609,698-699
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5fa9be0d69eb092d0ca1b5d456d21bc720260abd",
+  "prompts": {},
+  "sessions": {
+    "s_28b2fc62be9d0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22cc0820-0cf5-4e91-a8e9-e75274323351",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
