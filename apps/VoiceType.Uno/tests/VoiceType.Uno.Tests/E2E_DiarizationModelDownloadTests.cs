@@ -60,7 +60,7 @@ public sealed class E2E_DiarizationModelDownloadTests(ITestOutputHelper output)
         var random = new Random(7);
         for (var i = 0; i < samples.Length; i++)
             samples[i] = (float)(0.2 * Math.Sin(2 * Math.PI * 180 * i / 16_000.0) * (0.5 + 0.5 * Math.Sin(2 * Math.PI * 3 * i / 16_000.0)) + 0.01 * (random.NextDouble() - 0.5));
-        var result = diarizer.Diarize([samples], seconds, null, CancellationToken.None);
+        var result = diarizer.Diarize(() => [samples], seconds, voice: null, progress: null, CancellationToken.None);
 
         output.WriteLine($"diarized {result.DurationSeconds:0.0}s in {result.ElapsedSeconds:0.00}s, {result.Turns.Count} turns");
         Assert.Equal(seconds, result.DurationSeconds, 1);

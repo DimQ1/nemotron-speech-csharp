@@ -5,6 +5,7 @@ using SpeechLib.Diarization;
 using SpeechLib.ParakeetTdt;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Services.Jobs;
+using VoiceType.Uno.Voices;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -128,7 +129,11 @@ public class E2E_SpeakerDiarizationTests(ITestOutputHelper output)
         Assert.True(speakers.IsModelAvailable, speakers.ModelStatus);
         Say("model: " + speakers.ModelStatus);
 
-        await using var runner = new JobRunner(queue, [new DiarizeJob(store, factory, () => settings)], new Device(),
+        // The app looks for the voice model next to the diarizer; without one the job runs on the channels alone.
+        var voices = new VoiceEmbedderFactory(() => [ModelsRoot, Path.Combine(ModelsRoot, "diarization")], () => settings.Speakers.Voices);
+        Say("voice model: " + (voices.ActiveProfile?.Id ?? "none"));
+
+        await using var runner = new JobRunner(queue, [new DiarizeJob(store, factory, () => settings, voices)], new Device(),
             new RecordingActivity(), () => settings, options: new JobRunnerOptions { PollInterval = TimeSpan.FromMilliseconds(200) });
         runner.Start();
 
@@ -223,7 +228,8 @@ public class E2E_SpeakerDiarizationTests(ITestOutputHelper output)
             var accuracy = evaluated == 0 ? 0 : 100.0 * correct / evaluated;
             Say($"{name,-18} {seconds,6:F1}s  speakers ref/found {refSpeakers}/{view.People.Count}  words {evaluated} (+{skipped} skipped, " +
                 $"{decoderSegments}/{doc.Segments.Count} decoder segments)  accuracy {accuracy:F1}%  estimated-times {(evaluated == 0 ? 0 : 100.0 * estimatedCorrect / evaluated):F1}%  " +
-                $"diar RTF {run.Stats!.Rtf:F3} ({run.Stats.ElapsedSec:F1}s)  job {job.Elapsed.TotalSeconds:F1}s  asr {asr.Elapsed.TotalSeconds:F1}s  layer timing {layerInfo.WordTiming}");
+                $"diar RTF {run.Stats!.Rtf:F3} ({run.Stats.ElapsedSec:F1}s)  job {job.Elapsed.TotalSeconds:F1}s  asr {asr.Elapsed.TotalSeconds:F1}s  layer timing {layerInfo.WordTiming}" +
+                (run.Voices is { } v ? $"  voices: windows {v.Windowed} replies {v.Replies} judged {v.Judged} moved {v.Moved}" : "  no voices"));
 
             totalEvaluated += evaluated;
             totalCorrect += correct;

@@ -3,8 +3,8 @@ namespace SpeechLib.Diarization;
 /// <summary>One continuous stretch of speech by one speaker.</summary>
 /// <param name="Start">Start in seconds.</param>
 /// <param name="End">End in seconds (exclusive).</param>
-/// <param name="Speaker">Model channel 0..7. The model orders channels by first appearance, so numbers are
-/// arrival order and stable within one run; they are not identities and differ between runs.</param>
+/// <param name="Speaker">Channel of the timeline: 0..7 of the model, or a person of <see cref="VoiceDiarizer"/>. Channels are ordered by first
+/// appearance, so numbers are arrival order and stable within one run; they are not identities and differ between runs.</param>
 /// <param name="OverlapSeconds">Seconds of this turn during which another speaker was active too.</param>
 public readonly record struct SpeakerTurn(double Start, double End, int Speaker, double OverlapSeconds = 0)
 {
@@ -20,13 +20,16 @@ public sealed record PostProcessingOptions
     /// <summary>A speaker is active in a frame when its probability is at least this. The model card and the spike use 0.5.</summary>
     public float Threshold { get; init; } = 0.5f;
 
-    /// <summary>Turns shorter than this are dropped (after gap merging), in seconds.</summary>
-    public double MinTurnSeconds { get; init; } = 0.25;
+    /// <summary>
+    /// Turns shorter than this are dropped (after gap merging), in seconds. People do answer in 0.1 to 0.25 s ("yeah", "mm"): the former
+    /// 0.25 s cost 0.55 points of diarization error on 16 AMI meetings (9.76 against 9.21 %) and lost a tenth of the reference turns.
+    /// </summary>
+    public double MinTurnSeconds { get; init; } = 0.1;
 
     /// <summary>Gaps of at most this many seconds inside one speaker's speech are bridged into a single turn.</summary>
     public double MergeGapSeconds { get; init; } = 0.2;
 
-    /// <summary>Defaults for display: threshold 0.5, 0.25 s minimum turn, 0.2 s gap merging.</summary>
+    /// <summary>Defaults for display: threshold 0.5, 0.1 s minimum turn, 0.2 s gap merging.</summary>
     public static PostProcessingOptions Default { get; } = new();
 
     /// <summary>Raw thresholding at 0.5 with no filtering: what the spike's DER table was produced with.</summary>
@@ -47,20 +50,25 @@ public sealed record PostProcessingOptions
 /// </summary>
 internal sealed class TurnBuilder
 {
-    private const int N = SpeakerActivityTimeline.Speakers;
+    private readonly int _channels;
     private readonly float _threshold;
     private readonly int _minFrames;
     private readonly int _mergeGapFrames;
 
-    private readonly bool[] _open = new bool[N];
-    private readonly long[] _start = new long[N];
-    private readonly long[] _lastActive = new long[N];
-    private readonly long[] _overlap = new long[N];
+    private readonly bool[] _open;
+    private readonly long[] _start;
+    private readonly long[] _lastActive;
+    private readonly long[] _overlap;
     private long _frame;
 
-    public TurnBuilder(PostProcessingOptions options)
+    public TurnBuilder(PostProcessingOptions options, int channels = SpeakerActivityTimeline.Speakers)
     {
         options.Validate();
+        _channels = channels;
+        _open = new bool[channels];
+        _start = new long[channels];
+        _lastActive = new long[channels];
+        _overlap = new long[channels];
         _threshold = options.Threshold;
         _minFrames = (int)Math.Ceiling(options.MinTurnSeconds / SpeakerActivityTimeline.FrameSeconds - 1e-9);
         _mergeGapFrames = (int)Math.Round(options.MergeGapSeconds / SpeakerActivityTimeline.FrameSeconds);
@@ -69,15 +77,15 @@ internal sealed class TurnBuilder
     /// <summary>Frames pushed so far.</summary>
     public long FrameCount => _frame;
 
-    /// <summary>Pushes <c>rows.Length / 8</c> frames, appending closed turns to <paramref name="closed"/> in closing order.</summary>
+    /// <summary>Pushes whole frames (row-major), appending closed turns to <paramref name="closed"/> in closing order.</summary>
     public void Push(ReadOnlySpan<float> rows, List<SpeakerTurn> closed)
     {
-        for (int i = 0; i + N <= rows.Length; i += N)
+        for (int i = 0; i + _channels <= rows.Length; i += _channels)
         {
-            var row = rows.Slice(i, N);
+            var row = rows.Slice(i, _channels);
             int active = 0;
-            for (int k = 0; k < N; k++) if (row[k] >= _threshold) active++;
-            for (int k = 0; k < N; k++)
+            for (int k = 0; k < _channels; k++) if (row[k] >= _threshold) active++;
+            for (int k = 0; k < _channels; k++)
             {
                 if (row[k] >= _threshold)
                 {
@@ -103,14 +111,14 @@ internal sealed class TurnBuilder
     /// <summary>Closes every open run (end of stream).</summary>
     public void Finish(List<SpeakerTurn> closed)
     {
-        for (int k = 0; k < N; k++)
+        for (int k = 0; k < _channels; k++)
             if (_open[k]) Close(k, closed);
     }
 
     /// <summary>Runs that are still growing, as provisional turns that end at their last active frame.</summary>
     public void SnapshotOpen(List<SpeakerTurn> open)
     {
-        for (int k = 0; k < N; k++)
+        for (int k = 0; k < _channels; k++)
             if (_open[k] && _lastActive[k] + 1 - _start[k] >= _minFrames)
                 open.Add(Make(k));
     }
@@ -128,9 +136,9 @@ internal sealed class TurnBuilder
         _overlap[k] * SpeakerActivityTimeline.FrameSeconds);
 
     /// <summary>One-shot post-processing of a whole probability matrix, sorted by start time then speaker.</summary>
-    public static List<SpeakerTurn> Process(ReadOnlySpan<float> rows, PostProcessingOptions options)
+    public static List<SpeakerTurn> Process(ReadOnlySpan<float> rows, PostProcessingOptions options, int channels = SpeakerActivityTimeline.Speakers)
     {
-        var b = new TurnBuilder(options);
+        var b = new TurnBuilder(options, channels);
         var turns = new List<SpeakerTurn>();
         b.Push(rows, turns);
         b.Finish(turns);

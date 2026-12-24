@@ -255,6 +255,7 @@ public class SpeakersUiTests
     {
         var eight = Enumerable.Range(0, 8).Select(i => new SpeakerPerson("p" + i, "S" + i, i)).ToArray();
         Assert.NotNull(SpeakersUi.VoiceLimitWarning(Layer(eight)));
+        Assert.Null(SpeakersUi.VoiceLimitWarning(Layer(eight) with { PeopleByVoice = true }));
         Assert.Null(SpeakersUi.VoiceLimitWarning(Layer()));
     }
 }

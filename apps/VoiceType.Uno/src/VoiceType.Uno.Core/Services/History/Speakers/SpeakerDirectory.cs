@@ -3,7 +3,7 @@ using VoiceType.Uno.Localization;
 
 namespace VoiceType.Uno.History;
 
-/// <summary>Assignment problem (maximum weight), by the Hungarian algorithm; sizes here are at most 8 x 8.</summary>
+/// <summary>Assignment problem (maximum weight), by the Hungarian algorithm; sizes here are the people of two runs (8 x 8, rarely 20 x 20).</summary>
 internal static class HungarianAssignment
 {
     /// <summary>For each row the column it is assigned to, or -1. Maximises the summed weight.</summary>
@@ -90,28 +90,29 @@ internal static class HungarianAssignment
 }
 
 /// <summary>
-/// Carries people over from one run to the next on the same recording (design §10.6): the 8 x 8 matrix of shared speech
+/// Carries people over from one run to the next on the same recording (design §10.6): the matrix of shared speech
 /// time between the channels of the two runs is solved with the Hungarian algorithm; a channel of the new run inherits the
 /// person of its partner when the shared time covers at least <see cref="MinOverlapShare"/> of its own speech.
 /// </summary>
 public static class SpeakerMatcher
 {
     public const double MinOverlapShare = 0.6;
-    private const int N = SpeechLib.Diarization.DiarizationConfig.NumSpeakers;
 
     /// <returns>New channel → previous channel it continues; channels without a partner are absent.</returns>
     public static Dictionary<int, int> Match(IReadOnlyList<RunTurn> previous, IReadOnlyList<RunTurn> current, double minShare = MinOverlapShare)
     {
-        var shared = new double[N, N];
-        var speech = new double[N];
+        var before = Channels(previous);
+        var now = Channels(current);
+        var shared = new double[before, now];
+        var speech = new double[now];
         foreach (var c in current)
         {
-            if ((uint)c.Speaker >= N)
+            if ((uint)c.Speaker >= now)
                 continue;
             speech[c.Speaker] += Math.Max(0, c.End - c.Start);
             foreach (var p in previous)
             {
-                if ((uint)p.Speaker >= N)
+                if ((uint)p.Speaker >= before)
                     continue;
                 var overlap = Math.Min(p.End, c.End) - Math.Max(p.Start, c.Start);
                 if (overlap > 0)
@@ -121,13 +122,16 @@ public static class SpeakerMatcher
 
         var assignment = HungarianAssignment.Maximize(shared);
         var result = new Dictionary<int, int>();
-        for (var p = 0; p < N; p++)
+        for (var p = 0; p < before; p++)
         {
             var c = assignment[p];
             if (c >= 0 && speech[c] > 0 && shared[p, c] >= minShare * speech[c])
                 result[c] = p;
         }
         return result;
+
+        static int Channels(IReadOnlyList<RunTurn> turns) =>
+            Math.Min(turns.Select(t => t.Speaker + 1).DefaultIfEmpty(0).Max(), SpeechLib.Diarization.SpeakerActivityTimeline.MaxChannels);
     }
 }
 

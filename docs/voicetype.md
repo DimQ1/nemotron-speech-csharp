@@ -50,7 +50,7 @@ while recording. Existing audio files are added with *Menu > Import audio files*
 names and chats. Text can be edited, recognized again with another model, played from any sentence and exported to TXT, SRT, LRC or
 Markdown. Audio is deleted after 30 days by default (7 days to never) or when it takes more than 2 GB; the text stays until you delete it.
 
-**Speakers.** After a recording VoiceType finds who spoke when (up to 8 people). Speakers can be renamed. Two options are off by
+**Speakers.** After a recording VoiceType finds who spoke when (tested with up to 16 people). Speakers can be renamed. Two options are off by
 default: live speaker labels while recording (desktop) and the voice library, which recognizes people you have named in later
 recordings. The library stores numeric voice prints on the device, never audio, and does not export them.
 

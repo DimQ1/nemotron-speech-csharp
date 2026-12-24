@@ -52,7 +52,7 @@ public static class JobsServiceCollectionExtensions
         {
             var settings = sp.GetRequiredService<SettingsStore>();
             return new DiarizeJob(sp.GetRequiredService<RecordingStore>(), sp.GetRequiredService<IDiarizerFactory>(), () => settings.Current.History,
-                () => sp.GetService<VoiceType.Uno.Voices.VoiceService>());
+                sp.GetRequiredService<VoiceType.Uno.Voices.IVoiceEmbedderFactory>(), () => sp.GetService<VoiceType.Uno.Voices.VoiceService>());
         });
         // Voice library (opt-in): one library file in the data root, the embedder factory over the same model roots, the service.
         services.AddSingleton(_ => new VoiceType.Uno.Voices.VoiceLibrary(VoiceType.Uno.Voices.VoiceLibrary.FileIn(AppPaths.DataRoot)));

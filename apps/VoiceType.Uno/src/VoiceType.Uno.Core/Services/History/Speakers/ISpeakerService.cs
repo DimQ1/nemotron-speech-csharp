@@ -4,7 +4,12 @@ public sealed record SpeakerPerson(string Id, string Name, int Color);        //
 public sealed record SpeakerStat(string PersonId, double TalkSeconds, double Percent, int Turns);
 public sealed record SegmentSpeakers(int SegmentIndex, string? PersonId, bool HasChange, bool HasOverlap, IReadOnlyList<string?> WordPersonIds);   // PersonId = majority speaker; WordPersonIds one per word (null = unknown)
 public sealed record SpeakerLayerView(string LayerId, string RunId, string VersionId, string ModelTitle, string Preset,
-    IReadOnlyList<SpeakerPerson> People, IReadOnlyList<SegmentSpeakers> Segments, IReadOnlyList<SpeakerStat> Stats);
+    IReadOnlyList<SpeakerPerson> People, IReadOnlyList<SegmentSpeakers> Segments, IReadOnlyList<SpeakerStat> Stats)
+{
+    /// <summary>The people were put together by their voices, so their number is not limited by the 8 channels of the model.</summary>
+    public bool PeopleByVoice { get; init; }
+}
+
 public interface ISpeakerService
 {
     bool IsModelAvailable { get; }                       // the ONNX model folder is installed

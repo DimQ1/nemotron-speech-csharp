@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using SpeechLib.Diarization;
 using VoiceType.Uno.History;
 using VoiceType.Uno.Tests.Fakes;
+using VoiceType.Uno.Tests.Voices;
+using VoiceType.Uno.Voices;
 using Xunit;
 
 namespace VoiceType.Uno.Tests.History;
@@ -54,8 +56,8 @@ public class DiarizeJobWorkerTests : IDisposable
         File.WriteAllBytes(path, bytes);
     }
 
-    private DiarizeJobWorker Worker(bool phone = false) =>
-        new(_f.Store, _factory, () => _settings, phone, () => new AppInfo { Name = "test", Version = "1", Platform = "win-x64" });
+    private DiarizeJobWorker Worker(bool phone = false, IVoiceEmbedderFactory? voices = null) =>
+        new(_f.Store, _factory, () => _settings, phone, () => new AppInfo { Name = "test", Version = "1", Platform = "win-x64" }, voices);
 
     private static HistoryJob DiarizeJob(string recordingId, string? version = null, string id = "j1", DiarizationJobParameters? parameters = null) => new()
     {
@@ -253,6 +255,68 @@ public class DiarizeJobWorkerTests : IDisposable
         Assert.InRange(_factory.SamplesFed, 24 * 16000 - 800, 24 * 16000 + 800);
     }
 
+    [Fact]
+    public async Task Diarize_ShouldLetTheVoicesDecideWhenAVoiceModelIsInstalled()
+    {
+        var id = RecordingWithAudio();
+        var voices = new FakeVoiceEmbedderFactory(VoiceFakes.Profile());
+
+        await Worker(voices: voices).RunAsync(DiarizeJob(id), new Sink(), CancellationToken.None);
+
+        Assert.True(_factory.HadVoice);
+        Assert.Equal(1, voices.Created);
+        var run = Assert.Single(_f.Store.Get(id)!.Manifest.DiarizationRuns);
+        Assert.Equal(VoiceFakes.Profile().Space, run.Voices!.Space);
+        Assert.True(run.Voices.Windowed);
+        Assert.Equal((6, 5, 1), (run.Voices.Replies, run.Voices.Judged, run.Voices.Moved));
+        Assert.Equal(8, run.Post!.MaxSpeakers);
+    }
+
+    [Fact]
+    public async Task Diarize_ShouldWorkWithoutAVoiceModel()
+    {
+        var id = RecordingWithAudio();
+
+        await Worker(voices: new FakeVoiceEmbedderFactory(null)).RunAsync(DiarizeJob(id), new Sink(), CancellationToken.None);
+
+        Assert.False(_factory.HadVoice);
+        Assert.Null(Assert.Single(_f.Store.Get(id)!.Manifest.DiarizationRuns).Voices);
+    }
+
+    [Fact]
+    public async Task Diarize_ShouldNotReuseARunMadeWithoutVoicesOnceAVoiceModelIsThere()
+    {
+        var id = RecordingWithAudio();
+        var voices = new FakeVoiceEmbedderFactory(null);
+        await Worker(voices: voices).RunAsync(DiarizeJob(id), new Sink(), CancellationToken.None);
+        voices.Profile = VoiceFakes.Profile();
+
+        await Worker(voices: voices).RunAsync(DiarizeJob(id, id: "j2"), new Sink(), CancellationToken.None);
+        await Worker(voices: voices).RunAsync(DiarizeJob(id, id: "j3"), new Sink(), CancellationToken.None);
+
+        var runs = _f.Store.Get(id)!.Manifest.DiarizationRuns;
+        Assert.Equal([false, true], runs.Select(r => r.Voices is not null));
+    }
+
+    [Fact]
+    public async Task Diarize_ShouldLabelFifteenPeople()
+    {
+        var id = RecordingWithAudio(segments: 30);
+        _factory.People = 15;
+
+        await Worker(voices: new FakeVoiceEmbedderFactory(VoiceFakes.Profile())).RunAsync(DiarizeJob(id), new Sink(), CancellationToken.None);
+
+        var manifest = _f.Store.Get(id)!.Manifest;
+        Assert.Equal(15, manifest.Speakers!.People.Count);
+        Assert.Equal(15, manifest.DiarizationRuns[0].Stats!.Speakers);
+        Assert.Equal(15, manifest.DiarizationRuns[0].Post!.MaxSpeakers);
+        var layer = _f.Store.LoadSpeakerLayer(id, "s1");
+        Assert.Equal(Enumerable.Range(0, 30).Select(i => i % 15), layer.Segments.Select(s => s.Speaker));
+        var view = SpeakerViews.Build(manifest, manifest.SpeakerLayers[0], layer, _f.Store.LoadDiarizationRun(id, "r1"));
+        Assert.Equal(15, view.People.Count);
+        Assert.Null(SpeakersUi.VoiceLimitWarning(view));
+    }
+
     // ── Analyze ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -310,6 +374,8 @@ public class DiarizeJobWorkerTests : IDisposable
         public int Blocks { get; private set; }
         public int LargestBlock { get; private set; }
         public Action? OnBlock { get; set; }
+        public bool HadVoice { get; private set; }
+        public int People { get; set; } = 2;
         public List<DiarizerRunOptions> Options { get; } = [];
 
         public DiarizerModelRef? Find(string? preferredFolder = null) =>
@@ -324,10 +390,12 @@ public class DiarizeJobWorkerTests : IDisposable
 
         private sealed class Job(FakeDiarizerFactory owner, DiarizerRunOptions options) : IJobDiarizer
         {
-            public DiarizerRunResult Diarize(IEnumerable<ReadOnlyMemory<float>> blocks, double totalSeconds, IProgress<double>? progress, CancellationToken cancellationToken)
+            public DiarizerRunResult Diarize(Func<IEnumerable<ReadOnlyMemory<float>>> audio, double totalSeconds, Func<float[], float[]?>? voice,
+                IProgress<double>? progress, CancellationToken cancellationToken)
             {
+                owner.HadVoice = voice?.Invoke(Enumerable.Repeat(0.01f, 16000).ToArray()) is not null;
                 long samples = 0;
-                foreach (var block in blocks)
+                foreach (var block in audio())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     samples += block.Length;
@@ -343,11 +411,11 @@ public class DiarizeJobWorkerTests : IDisposable
                 var seconds = samples / 16000.0;
                 var turns = new List<SpeakerTurn>();
                 for (var t = 0.0; t < seconds; t += 4)
-                    turns.Add(new SpeakerTurn(t, Math.Min(t + 4, seconds), (int)(t / 4) % 2));
+                    turns.Add(new SpeakerTurn(t, Math.Min(t + 4, seconds), (int)(t / 4) % owner.People));
                 var rows = turns.Select(t => new RunTurn { Start = t.Start, End = t.End, Speaker = t.Speaker }).ToList();
                 var timeline = RunProbabilityCodec.FromTurns(rows, seconds);
                 var mode = new DiarizationModeInfo { Preset = options.Preset, LatencySec = 30.4, ChunkLen = 340, FifoLen = 40 };
-                return new DiarizerRunResult(turns, timeline, seconds, 0.5, mode, "Cpu");
+                return new DiarizerRunResult(turns, timeline, seconds, 0.5, mode, "Cpu", voice is null ? null : new ReplyVoiceStats(true, 6, 5, 1, 0));
             }
 
             public void Dispose() => owner.Disposed++;

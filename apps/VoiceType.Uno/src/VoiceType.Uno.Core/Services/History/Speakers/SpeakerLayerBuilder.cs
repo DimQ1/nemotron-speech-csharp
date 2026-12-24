@@ -6,31 +6,30 @@ namespace VoiceType.Uno.History;
 /// <summary>Packs the model's 10 ms probabilities into the run file (8 bytes per 80 ms frame) and back.</summary>
 public static class RunProbabilityCodec
 {
-    private const int N = SpeakerActivityTimeline.Speakers;
-
     /// <summary>10 ms frames per packed frame (the encoder's 80 ms).</summary>
     public const int Step = 8;
 
-    /// <summary>Mean probability per channel over each 80 ms, scaled to a byte; 360 KB per hour.</summary>
+    /// <summary>Mean probability per channel over each 80 ms, scaled to a byte; 360 KB per hour with 8 channels.</summary>
     public static RunProbabilities Pack(SpeakerActivityTimeline timeline)
     {
         ArgumentNullException.ThrowIfNull(timeline);
+        var channels = timeline.Channels;
         long frames = timeline.FrameCount;
         long first = timeline.FirstFrame;
         var packedCount = (frames - first + Step - 1) / Step;
-        var bytes = new byte[packedCount * N];
-        Span<float> mean = stackalloc float[N];
+        var bytes = new byte[packedCount * channels];
+        Span<float> mean = stackalloc float[channels];
         for (long p = 0; p < packedCount; p++)
         {
             var from = first + p * Step;
             timeline.Average(from, Math.Min(from + Step, frames), mean);
-            for (var k = 0; k < N; k++)
-                bytes[p * N + k] = (byte)Math.Clamp((int)Math.Round(mean[k] * 255f), 0, 255);
+            for (var k = 0; k < channels; k++)
+                bytes[p * channels + k] = (byte)Math.Clamp((int)Math.Round(mean[k] * 255f), 0, 255);
         }
         return new RunProbabilities
         {
             FrameSec = Step * SpeakerActivityTimeline.FrameSeconds,
-            Speakers = N,
+            Speakers = channels,
             Encoding = RunProbabilities.U8Base64,
             Data = Convert.ToBase64String(bytes),
         };
@@ -40,20 +39,21 @@ public static class RunProbabilityCodec
     public static SpeakerActivityTimeline ToTimeline(RunProbabilities probs)
     {
         ArgumentNullException.ThrowIfNull(probs);
-        if (probs.Encoding != RunProbabilities.U8Base64 || probs.Speakers != N)
+        var channels = probs.Speakers;
+        if (probs.Encoding != RunProbabilities.U8Base64 || channels is < 1 or > SpeakerActivityTimeline.MaxChannels)
             throw new NotSupportedException($"Unsupported probability encoding '{probs.Encoding}' / {probs.Speakers} speakers.");
         var bytes = Convert.FromBase64String(probs.Data);
         var repeat = Math.Max(1, (int)Math.Round(probs.FrameSec / SpeakerActivityTimeline.FrameSeconds));
-        var timeline = new SpeakerActivityTimeline();
-        var chunk = new float[N * repeat * 256];
-        var packedCount = bytes.Length / N;
+        var timeline = new SpeakerActivityTimeline(channels);
+        var chunk = new float[channels * repeat * 256];
+        var packedCount = bytes.Length / channels;
         var filled = 0;
         for (var p = 0; p < packedCount; p++)
         {
             for (var r = 0; r < repeat; r++)
             {
-                for (var k = 0; k < N; k++)
-                    chunk[filled++] = bytes[p * N + k] / 255f;
+                for (var k = 0; k < channels; k++)
+                    chunk[filled++] = bytes[p * channels + k] / 255f;
             }
             if (filled == chunk.Length)
             {
@@ -70,19 +70,23 @@ public static class RunProbabilityCodec
     public static SpeakerActivityTimeline FromTurns(IReadOnlyList<RunTurn> turns, double durationSec)
     {
         var frames = (long)Math.Ceiling(durationSec / SpeakerActivityTimeline.FrameSeconds);
-        foreach (var t in turns)
-            frames = Math.Max(frames, (long)Math.Ceiling(t.End / SpeakerActivityTimeline.FrameSeconds));
-        var matrix = new float[frames * N];
+        var channels = SpeakerActivityTimeline.Speakers;
         foreach (var t in turns)
         {
-            if ((uint)t.Speaker >= N)
+            frames = Math.Max(frames, (long)Math.Ceiling(t.End / SpeakerActivityTimeline.FrameSeconds));
+            channels = Math.Clamp(t.Speaker + 1, channels, SpeakerActivityTimeline.MaxChannels);
+        }
+        var matrix = new float[frames * channels];
+        foreach (var t in turns)
+        {
+            if ((uint)t.Speaker >= channels)
                 continue;
             var from = Math.Max(0, (long)Math.Floor(t.Start / SpeakerActivityTimeline.FrameSeconds));
             var to = Math.Min(frames, (long)Math.Ceiling(t.End / SpeakerActivityTimeline.FrameSeconds));
             for (var f = from; f < to; f++)
-                matrix[f * N + t.Speaker] = 1f;
+                matrix[f * channels + t.Speaker] = 1f;
         }
-        return SpeakerActivityTimeline.FromMatrix(matrix);
+        return SpeakerActivityTimeline.FromMatrix(matrix, channels);
     }
 
     public static SpeakerActivityTimeline Timeline(DiarizationRunDocument run) =>
@@ -99,8 +103,11 @@ public sealed record SpeakerLayerResult(SpeakerLayerDocument Document, string Wo
 /// </summary>
 public static class SpeakerLayerBuilder
 {
-    /// <summary>Version of this algorithm (<see cref="SpeakerLayerInfo.Assigner"/>).</summary>
-    public const int AssignerVersion = 1;
+    /// <summary>
+    /// Version of this algorithm (<see cref="SpeakerLayerInfo.Assigner"/>). 2 = the best sequence of speakers with a cost for a change;
+    /// 1 = each word on its own, the previous speaker below the threshold.
+    /// </summary>
+    public const int AssignerVersion = 2;
 
     /// <summary>Share of words with decoder times from which the layer counts as exact.</summary>
     private const double DecoderShare = 0.9;
@@ -141,7 +148,6 @@ public static class SpeakerLayerBuilder
             var segment = transcript.Segments[s];
             var range = ranges[s];
             var item = new SpeakerLayerSegment { Index = segment.Index, Start = segment.Start, End = segment.End };
-            var seconds = new double[SpeakerActivityTimeline.Speakers];
             for (var w = 0; w < range.WordCount; w++)
             {
                 var label = labels[range.FirstWord + w];
@@ -149,7 +155,6 @@ public static class SpeakerLayerBuilder
                 if (!label.IsKnown)
                     continue;
                 known++;
-                seconds[label.Speaker] += Math.Max(words[range.FirstWord + w].EndSeconds - words[range.FirstWord + w].StartSeconds, 0.01);
                 if (label.HasOverlap)
                     (item.Overlap ??= []).Add([w, label.OtherSpeaker]);
             }

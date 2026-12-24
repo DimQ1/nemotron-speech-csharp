@@ -170,9 +170,9 @@ public static class SpeakersUi
         return Loc.F("Speakers.MergeHint", person.Name, Duration(stat.TalkSeconds));
     }
 
-    /// <summary>"Up to 8 voices are told apart" warning when every channel is taken.</summary>
+    /// <summary>"Up to 8 voices are told apart" warning when every channel is taken and no voices were compared (no voice model, a live run, an older run).</summary>
     public static string? VoiceLimitWarning(SpeakerLayerView layer) =>
-        layer.People.Count >= MaxVoices ? Loc.T("Speakers.VoiceLimit") : null;
+        layer.People.Count >= MaxVoices && !layer.PeopleByVoice ? Loc.T("Speakers.VoiceLimit") : null;
 
     /// <summary>Versions tab: <c>Speakers 3 · Nemotron Diarization INT8</c>.</summary>
     public static string VersionLine(SpeakerLayerView layer) =>

@@ -5,6 +5,8 @@
 //       [--threads 4] [--files conv00_en_2spk,conv04_en_4spk] [--post raw|default] [--stream-block 1.0]
 //       [--compare <DiarBench dump .f32>]   (single file: probability parity against a dump)
 //       [--dump <out.f32>]                  (single file: write the 10 ms probabilities)
+//       [--dump-dir <dir>]                  (every file: <name>.<channels>.f32)
+//       [--voices <folder of a speaker-embedding model>]   (VoiceDiarizer: the speaker of every reply by its own voice, any number of people)
 //
 // --stream-block S feeds the audio S seconds at a time through StreamingDiarizer (live simulation) instead of the
 // OfflineDiarizer wrapper; both run the same engine.
@@ -26,6 +28,8 @@ using var model = DiarizationModel.Load(new DiarizationModelOptions { ModelFolde
 Console.WriteLine($"model {model.Descriptor.StepFile} ({model.Descriptor.Precision}) ep={model.ExecutionProvider} threads={threads} load={sw.ElapsedMilliseconds} ms ws={Proc.WorkingSetMb():F0} MB");
 Console.WriteLine($"preset {preset} geometry={model.Config.GetGeometry(preset)} buffer latency={model.Config.GetGeometry(preset).BufferLatencySeconds:F2} s post={(ReferenceEquals(post, PostProcessingOptions.Raw) ? "raw" : "default")}");
 
+using var embedder = a.Get("voices") is { } voices ? SpeakerEmbedder.Load(new SpeakerEmbedderOptions { ModelFolder = voices, Threads = 2 }) : null;
+
 var files = new List<string>();
 if (a.Get("wav") is { } single) files.Add(single);
 else
@@ -42,7 +46,26 @@ foreach (var wav in files)
 {
     DiarizationResult result;
     var t0 = Stopwatch.GetTimestamp();
-    if (streamBlock is { } blk) result = RunStreaming(model, wav, preset, post, blk);
+    string voiceStats = "";
+    if (embedder is not null)
+    {
+        int vectors = 0;
+        double voiceSeconds = 0;
+        float[]? Embed(float[] speech)
+        {
+            var t = Stopwatch.GetTimestamp();
+            var v = embedder.Embed(speech, 1)?.Vector;
+            voiceSeconds += Stopwatch.GetElapsedTime(t).TotalSeconds;
+            vectors++;
+            return v;
+        }
+        var audio = ReadWav(wav);
+        var r = new VoiceDiarizer(model, Embed, new OfflineDiarizerOptions { Preset = preset, PostProcessing = post })
+            .Diarize(() => audio.Chunk(80000).Select(b => new ReadOnlyMemory<float>(b)), audio.Length / 16000.0);
+        voiceStats = $" | windows {r.Voices.Windowed} replies {r.Voices.Replies} judged {r.Voices.Judged} moved {r.Voices.Moved} mixed {100 * r.Voices.Mixed:F1} % vectors {vectors} in {voiceSeconds:F1} s";
+        result = new DiarizationResult(r.Turns, r.Timeline, r.DurationSeconds, r.ElapsedSeconds, preset);
+    }
+    else if (streamBlock is { } blk) result = RunStreaming(model, wav, preset, post, blk);
     else
     {
         using var off = new OfflineDiarizer(model, new OfflineDiarizerOptions { Preset = preset, PostProcessing = post });
@@ -56,7 +79,7 @@ foreach (var wav in files)
     string name = Path.GetFileNameWithoutExtension(wav);
     var firstSeen = result.Turns.OrderBy(t => t.Start).Select(t => t.Speaker).Distinct().ToList();
     string order = firstSeen.SequenceEqual(firstSeen.Order()) ? "ordered" : "OUT-OF-ORDER[" + string.Join(",", firstSeen) + "]";
-    string line = $"{name,-22} {result.DurationSeconds,7:F1}s RTF {elapsed / result.DurationSeconds:F4} speakers {result.SpeakerCount} ({order}) turns {result.Turns.Count}";
+    string line = $"{name,-22} {result.DurationSeconds,7:F1}s RTF {elapsed / result.DurationSeconds:F4} speakers {result.SpeakerCount} ({order}) turns {result.Turns.Count}{voiceStats}";
     string rttm = Path.ChangeExtension(wav, ".rttm");
     if (File.Exists(rttm))
     {
@@ -76,7 +99,13 @@ foreach (var wav in files)
     if (a.Get("dump") is { } outPath && result.Timeline != null)
     {
         File.WriteAllBytes(outPath, System.Runtime.InteropServices.MemoryMarshal.AsBytes(result.Timeline.ToMatrix().AsSpan()).ToArray());
-        Console.WriteLine($"dumped {result.Timeline.FrameCount} x 8 -> {outPath}");
+        Console.WriteLine($"dumped {result.Timeline.FrameCount} x {result.Timeline.Channels} -> {outPath}");
+    }
+    if (a.Get("dump-dir") is { } outDir && result.Timeline != null)
+    {
+        Directory.CreateDirectory(outDir);
+        File.WriteAllBytes(Path.Combine(outDir, $"{name}.{result.Timeline.Channels}.f32"),
+            System.Runtime.InteropServices.MemoryMarshal.AsBytes(result.Timeline.ToMatrix().AsSpan()).ToArray());
     }
 }
 
