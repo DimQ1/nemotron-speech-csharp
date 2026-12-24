@@ -23,9 +23,10 @@ base = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(base)
 NEW = json.loads((HERE / VERSION / "texts.json").read_text(encoding="utf-8"))
 
-# (folder, file, caption): caption = a key of "captions" in texts.json, or the index of a 2.0 caption.
+# At most 10, the limit of the Store. (folder, file, caption): caption = a key of "captions" in texts.json, or the index of a 2.0 caption.
 SCREENSHOTS = [
     ("v2.3.0", "01-meeting-offer.png", "offer"),
+    ("v2.3.0", "06-meeting-recording.png", "recording"),
     ("v2.3.0", "02-live-speakers.png", "live"),
     ("v2.3.0", "03-history-speakers.png", "history"),
     ("v2.0.0", "02-live-translation.png", 1),
@@ -34,7 +35,6 @@ SCREENSHOTS = [
     ("v2.3.0", "05-voices.png", "voices"),
     ("v2.3.0", "04-meetings-settings.png", "meetings"),
     ("v2.0.0", "05-typing-into-apps.png", 4),
-    ("v2.0.0", "06-hotkeys.png", 5),
 ]
 
 
@@ -72,7 +72,7 @@ def main():
             print("left out, no English picture:", s[1])
     texts = {lang: compose(lang) for lang in base.LANGS}
     for lang, d in texts.items():
-        assert set(NEW[lang]["captions"]) == {"offer", "live", "history", "meetings", "voices"}, lang
+        assert set(NEW[lang]["captions"]) == {"offer", "recording", "live", "history", "meetings", "voices"}, lang
         d["captions"] = [NEW[lang]["captions"][c] if isinstance(c, str) else base.L[lang]["captions"][c] for _, _, c in shots]
         assert len(d["short"]) <= 1000 and len(d["description"]) <= 10000, lang
         assert len(d["notes"]) <= 1500, (lang, "notes", len(d["notes"]))
