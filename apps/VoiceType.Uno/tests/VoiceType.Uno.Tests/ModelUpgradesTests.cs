@@ -150,7 +150,8 @@ public sealed class ModelUpgradesTests
         Assert.Equal(ModelUpgradeSwitch.No, ModelUpgrades.WhenReady(offer, null, isRecording: true));
     }
 
-    private const string Alloy = "alloy-asr-multilingual-onnx-int4-int8-v3";
+    private const string Alloy = "alloy-asr-multilingual-onnx-int4-int8-v4";
+    private const string AlloyBefore = "alloy-asr-multilingual-onnx-int4-int8-v3";
     private const string Ultra = "parakeet-ultra-onnx-int4-v2";
     private const string OldAlloy = "alloy-asr-multilingual-onnx-int4-int8-v2";
     private const string OldUltra = "parakeet-ultra-onnx-int4";
@@ -161,7 +162,7 @@ public sealed class ModelUpgradesTests
     // The former first-run model: the model that a first start installs today.
     [InlineData(KnownModels.DefaultFolder, "en", true, Ultra)]
     [InlineData(KnownModels.DefaultFolder, "uk", true, Ultra)]
-    [InlineData(KnownModels.DefaultFolder, "ru", true, Alloy)]
+    [InlineData(KnownModels.DefaultFolder, "ru", true, GigaAm)]
     [InlineData(KnownModels.DefaultFolder, "ru", false, GigaAm)]
     [InlineData(KnownModels.DefaultFolder, "kk", true, GigaAm)]
     [InlineData(KnownModels.DefaultFolder, "ja", true, null)] // only Nemotron knows it, and the other builds are not much better
@@ -169,18 +170,21 @@ public sealed class ModelUpgradesTests
     // The next version of the same model, and a much better one where there is one.
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "en", true, Ultra)]
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ja", true, Ultra)]
-    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ru", true, Alloy)]
+    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ru", true, GigaAm)]
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4-compact", "de", true, Ultra)]
     [InlineData("alloy-asr-multilingual-onnx-int4-int8", "en", false, Alloy)]
     // The builds that left the catalog: their successor, also on a weak device; for Russian the model that is much better in it.
     [InlineData(OldUltra, "en", false, Ultra)]
     [InlineData(OldUltra, "de", true, Ultra)]
     [InlineData("parakeet-ultra-onnx-int4-compact", "fr", true, Ultra)]
-    [InlineData(OldUltra, "ru", true, Alloy)]
+    [InlineData(OldUltra, "ru", true, GigaAm)]
     [InlineData(OldUltra, "ru", false, GigaAm)]
     [InlineData(OldAlloy, "ru", true, Alloy)]
     [InlineData(OldAlloy, "en", false, Alloy)]
-    [InlineData(Ultra, "ru", true, Alloy)]
+    [InlineData(AlloyBefore, "ru", true, Alloy)]
+    [InlineData(AlloyBefore, "en", false, Alloy)]
+    [InlineData(AlloyBefore, "sl", true, null)] // the new build is weaker in Slovenian: they keep the one they have
+    [InlineData(Ultra, "ru", true, GigaAm)]
     [InlineData(Ultra, "ru", false, GigaAm)]
     [InlineData(Ultra, "pt", true, GigaAm)]
     [InlineData(OldGigaAm, "ru", true, GigaAm)]
@@ -202,22 +206,24 @@ public sealed class ModelUpgradesTests
     [Fact]
     public void Find_ShouldOfferTheNextVersion_WhenTheMuchBetterModelWasDeclined()
     {
-        var settings = new AppSettings { DeclinedModelUpgrades = [Alloy] };
+        var settings = new AppSettings { DeclinedModelUpgrades = [GigaAm] };
 
         Assert.Equal(Ultra, ModelUpgrades.Find("parakeet-tdt-0.6b-v3-onnx-int4", settings, Context("ru"), Now)?.To.SubfolderName);
         Assert.Null(ModelUpgrades.Find(KnownModels.DefaultFolder, settings, Context("ru"), Now));
     }
 
     [Theory]
-    [InlineData(Ultra, "ru en", true, null)] // 1.2 times the errors of Alloy
+    [InlineData(Ultra, "ru en", true, null)] // 1.2 times the errors of GigaAM
     [InlineData(Ultra, "en kk", true, GigaAm)] // Ultra does not know Kazakh
     [InlineData(Ultra, "en ja", true, "nemotron-3.5-asr-streaming-0.6b-onnx-int4-c112-compact-cpu")]
     [InlineData(KnownModels.DefaultFolder, "en ja", true, null)] // nothing better knows both
     [InlineData(KnownModels.DefaultFolder, "ru uk", true, Ultra)] // Alloy is not proposed for Ukrainian
     [InlineData(OldAlloy, "ru uk", true, Ultra)]
+    [InlineData(AlloyBefore, "ru sl", true, null)] // no upgrade that loses a language
+    [InlineData(AlloyBefore, "ru en", true, Alloy)]
     [InlineData(OldAlloy, "ru bg", true, Alloy)] // the build before took Bulgarian for Russian
     [InlineData(KnownModels.DefaultFolder, "ru uk", false, null)]
-    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ru en", true, Alloy)] // the next version is Ultra, but a new installation gets Alloy
+    [InlineData("parakeet-tdt-0.6b-v3-onnx-int4", "ru en", true, GigaAm)] // the next version is Ultra, but a new installation gets GigaAM
     [InlineData("parakeet-tdt-0.6b-v3-onnx-int4-compact", "en de", true, Ultra)]
     public void Find_ShouldServeAllLanguagesTheUserChose(string folder, string languages, bool strong, string? offered)
     {
@@ -255,7 +261,7 @@ public sealed class ModelUpgradesTests
     public void Find_ShouldEndAtOneModel()
     {
         // Whoever follows the offers must arrive, not go round.
-        foreach (var language in new[] { "en", "ru", "de", "es", "fr", "it", "nl", "pt", "pl", "uk", "kk", "ja", "ru en", "ru kk", "en ja kk", "pt en", "uk kk" })
+        foreach (var language in new[] { "en", "ru", "de", "es", "fr", "it", "nl", "pt", "pl", "uk", "kk", "ja", "ru en", "ru kk", "sl", "ru sl", "ru bg", "en ja kk", "pt en", "uk kk" })
         foreach (var strong in new[] { true, false })
         foreach (var start in ModelCatalog.Models.Concat(ModelCatalog.Retired))
         {
@@ -285,10 +291,10 @@ public sealed class ModelUpgradesTests
     }
 
     [Theory]
-    [InlineData(Ultra, "ru", "Wrong words in our test: 3.2% (now 6.2%)")]
-    [InlineData(KnownModels.DefaultFolder, "ru", "Wrong words in our test: 3.2% (now 15.2%)")]
+    [InlineData(Ultra, "ru", "Wrong words in our test: 3.3% (now 6.2%)")]
+    [InlineData(KnownModels.DefaultFolder, "ru", "Wrong words in our test: 3.3% (now 15.2%)")]
     [InlineData(KnownModels.DefaultFolder, "cs", "Wrong words in our test: 8.5% (now 18.8%)")] // Czech was not measured: Russian and English
-    [InlineData("alloy-asr-multilingual-onnx-int4-int8", "fr", "Wrong words in our test: 7.2%")]
+    [InlineData("alloy-asr-multilingual-onnx-int4-int8", "fr", "Wrong words in our test: 7.4%")]
     public void Text_ShouldShowTheErrorsInTheLanguageOfTheUser(string folder, string language, string line)
     {
         Assert.Equal(line, ModelUpgradeText.Facts(ModelUpgrades.Find(folder, new AppSettings(), Context(language), Now)!)[0]);

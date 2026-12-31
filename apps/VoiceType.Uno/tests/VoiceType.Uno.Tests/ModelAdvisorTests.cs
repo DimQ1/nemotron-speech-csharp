@@ -7,7 +7,7 @@ namespace VoiceType.Uno.Tests;
 
 public sealed class ModelAdvisorTests
 {
-    private const string Alloy = "alloy-asr-multilingual-onnx-int4-int8-v3";
+    private const string Alloy = "alloy-asr-multilingual-onnx-int4-int8-v4";
     private const string Ultra = "parakeet-ultra-onnx-int4-v2";
     private const string GigaAm = "gigaam-multilingual-v2-onnx-int4-v2";
     private const string Nemotron = "nemotron-3.5-asr-streaming-0.6b-onnx-int4-c112-compact-cpu";
@@ -16,7 +16,7 @@ public sealed class ModelAdvisorTests
     private static readonly DeviceProfile Phone = new(true, 8, 12L << 30);
 
     [Theory]
-    [InlineData("ru", Alloy, GigaAm)]
+    [InlineData("ru", GigaAm, GigaAm)] // as good as Alloy, fewer words of people in the background, faster
     [InlineData("en", Ultra, GigaAm)]
     [InlineData("de", Ultra, GigaAm)]
     [InlineData("es", Ultra, GigaAm)]
@@ -46,8 +46,9 @@ public sealed class ModelAdvisorTests
     }
 
     [Theory]
-    [InlineData("ru en", Alloy, GigaAm)]
+    [InlineData("ru en", GigaAm, GigaAm)]
     [InlineData("en de fr", Ultra, GigaAm)]
+    [InlineData("ru sl", Ultra, GigaAm)] // nor for Slovenian
     [InlineData("ru uk", Ultra, Nemotron)] // Alloy is not proposed for Ukrainian, GigaAM does not know it
     [InlineData("ru bg", Alloy, Nemotron)]
     [InlineData("ru kk", GigaAm, GigaAm)]

@@ -1,6 +1,10 @@
 namespace SpeechLib.ModelDownload;
 
-/// <summary>Word error rate measured on a test set.</summary>
+/// <summary>
+/// Word error rate measured on a test set. <paramref name="TotalPercent"/> is what the Models page compares, ranks and gives stars for, so it always
+/// covers the same clips: all errors of the 250 Russian and 250 English ones together. Results on more languages go to
+/// <see cref="ModelResearch.ErrorsByLanguage"/>.
+/// </summary>
 public sealed record WerMetrics(double TotalPercent, double? RuPercent = null, double? EnPercent = null);
 
 /// <summary>

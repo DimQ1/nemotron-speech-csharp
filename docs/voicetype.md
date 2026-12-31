@@ -75,15 +75,15 @@ streaming mode: lower is better.
 | Model | Download | Languages | Errors, Russian | Errors, English | Good for |
 |---|---|---|---|---|---|
 | Parakeet Ultra 0.6B | 474 MB | 25 European | 6.4 % | 10.8 % | the default choice, long recordings |
-| Alloy Multilingual | 724 MB | the same 25 | 5.6 % (3.2 % when "ё" and "е" count as one letter) | 10.8 % | Russian, and Russian mixed with other languages |
+| Alloy Multilingual | 609 MB | the same 25 | 5.7 % (3.4 % when "ё" and "е" count as one letter) | 10.5 % | Russian and English, also mixed; meetings and long recordings |
 | Parakeet TDT 0.6B v3 | 731 MB (compact 477 MB) | 25 European | 6.7 % | 11.2 % | the original NVIDIA model |
-| GigaAM Multilingual v2 | 503 MB | 21 | 5.5 % (3.3 % when "ё" and "е" count as one letter) | 11.5 % | slower computers, little memory, quiet rooms (it also writes down people talking in the background) |
+| GigaAM Multilingual v2 | 503 MB | 21 | 5.5 % (3.3 % when "ё" and "е" count as one letter) | 11.5 % | Russian and Portuguese, slower computers, little memory |
 | Nemotron 3.5 ASR | 794 MB (compact 496 MB) | more than 30 | 14.8 % | 21.0 % | languages the others do not have |
 | Qwen3-ASR 1.7B | 4.1 GB | multilingual | not measured here | not measured here | strong computers |
 
-The version after 2.1.6 replaces Parakeet Ultra (new download 474 MB, no separate compact build) and Alloy (724 MB) with builds that need about half the
-processor time. In continuous English speech (recordings of 77 to 90 seconds) they get 2.3 % and 2.6 % of the words wrong instead of 8.3 % and 10.1 %; on short
-phrases like those of the table they are about as accurate as before. The app offers the new build to everyone who has the old one.
+Version 2.4 replaces Alloy (724 MB) with a build of 609 MB that is faster and needs less memory. After pauses and in noise it gets about half as many Russian words
+wrong as the one before, and it makes fewer mistakes in English, above all in long recordings. The app offers it to everyone who has the old one, except for Slovenian, where
+the old build makes fewer mistakes. With the same version GigaAM writes down far less of what people in the background say, without a new download.
 
 The list in the app comes from `libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelCatalog.cs`. The licences of the models
 are listed in the app under *Settings > General > Licences and third-party notices*.
@@ -130,7 +130,7 @@ absolute local paths, not URLs or network paths; long transcripts are cut and sa
 
 - **Does it need the internet?** Only to download models and updates. Everything else works offline.
 - **Is it free?** Yes, with no limits on time or length. Donations are welcome: [DONATE.md](../DONATE.md).
-- **Which model should I take?** The one the app recommends. For Russian take Alloy Multilingual, for a slow computer GigaAM or a compact model.
+- **Which model should I take?** The one the app recommends. For Russian take GigaAM or Alloy Multilingual (better when you also speak English), for a slow computer GigaAM or a compact model.
 - **Can it transcribe a Teams, Zoom or YouTube conversation?** Yes: choose *System audio* or *Microphone + system audio*. It records what the computer plays and does not join the call as a bot.
 - **Text is not typed into my program.** Switch on *Inject text* in the menu. On Windows a program that runs as administrator accepts typed text only when VoiceType runs as administrator too. On macOS use Copy for now.
 - **Is there an API?** The MCP server above. For developers there are the `NemotronSpeech` command-line tool and the `SpeechLib` .NET libraries in the same repository.

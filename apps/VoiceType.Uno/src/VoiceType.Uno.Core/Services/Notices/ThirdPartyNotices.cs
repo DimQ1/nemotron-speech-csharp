@@ -135,10 +135,10 @@ public static class ThirdPartyNotices
 
         new("alloy-asr-multilingual", NoticeKind.OtherModel,
             "Alloy Multilingual (speech recognition)",
-            "Combination by the VoiceType project of Parakeet (NVIDIA) and GigaAM (ai-sage / SberDevices)",
+            "Combination by the VoiceType project of Fluid Speech Pro (FluidVoice), built on Parakeet (NVIDIA) and Parakeet Ultra (Moondream), and GigaAM (ai-sage / SberDevices)",
             "CC BY 4.0 (Parakeet parts); MIT and Apache-2.0 (GigaAM parts)", CcBy4Url,
             "https://huggingface.co/DimQ1/alloy-asr-multilingual-onnx (see the NOTICE.md of the repo)",
-            "Alloy joins layers of NVIDIA Parakeet Ultra (CC BY 4.0) with the GigaAM-v4 Russian stack (ai-sage / SberDevices, MIT and Apache-2.0 parts).",
+            "Alloy joins Fluid Speech Pro by FluidVoice, built on NVIDIA Parakeet TDT 0.6B v3 and Moondream Parakeet Ultra (CC BY 4.0), with the GigaAM-v4 Russian stack (ai-sage / SberDevices, MIT and Apache-2.0 parts). Builds before int4-int8-v4 hold Parakeet Ultra itself.",
             Changes: "MODIFIED. Layers of the two models combined in one ONNX graph; quantised to INT4 and INT8."),
 
         new("silero-vad", NoticeKind.OtherModel,

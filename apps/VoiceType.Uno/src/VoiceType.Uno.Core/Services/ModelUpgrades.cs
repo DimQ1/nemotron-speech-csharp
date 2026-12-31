@@ -123,7 +123,10 @@ public static class ModelUpgrades
 
     private static bool Suits(string fromFolder, ModelDescriptor? from, ModelDescriptor to, ModelUpgradeContext context)
     {
-        // A newer build of the same repository: same languages, same class of model.
+        // A loss is no upgrade: a newer build can be weaker in a language and no longer state it (Alloy and Slovenian).
+        if (from is not null && context.Languages.Any(l => ModelAdvisor.Knows(from, l) && !ModelAdvisor.Knows(to, l)))
+            return false;
+        // A newer build of the same repository: the same class of model.
         if (fromFolder.StartsWith(to.RepoId[(to.RepoId.LastIndexOf('/') + 1)..] + "-", StringComparison.OrdinalIgnoreCase))
             return true;
         return CoversLanguage(from, to, context) && (context.Device.IsStrong || !IsSlower(from, to));
