@@ -1,0 +1,130 @@
+{
+ "en-us": {
+  "header": "New in 2.4:",
+  "news": [
+   "A new version of Alloy, the speech model for Russian and English: fewer mistakes in English and in Russian with pauses or noise, faster, a smaller download and less memory. VoiceType offers it to you if you use Alloy.",
+   "The GigaAM model writes down far less of what other people say in the background.",
+   "After a pause the beginning of the next sentence gets lost less often, and a word is no longer typed several times in a row."
+  ]
+ },
+ "ru-ru": {
+  "header": "Новое в 2.4:",
+  "news": [
+   "Новая версия Alloy, модели для русского и английского: меньше ошибок в английском и в русском с паузами или шумом, быстрее, меньше загрузка и расход памяти. Если вы пользуетесь Alloy, VoiceType сам её предложит.",
+   "Модель GigaAM намного реже записывает то, что говорят другие люди на фоне.",
+   "После паузы реже теряется начало следующей фразы, а слово больше не печатается несколько раз подряд."
+  ]
+ },
+ "de-de": {
+  "header": "Neu in 2.4:",
+  "news": [
+   "Eine neue Version von Alloy, dem Sprachmodell für Russisch und Englisch: weniger Fehler im Englischen und im Russischen mit Pausen oder Lärm, schneller, kleinerer Download und weniger Speicherbedarf. Wenn Sie Alloy verwenden, bietet VoiceType sie Ihnen an.",
+   "Das Modell GigaAM schreibt viel seltener mit, was andere Personen im Hintergrund sagen.",
+   "Nach einer Pause geht der Anfang des nächsten Satzes seltener verloren, und ein Wort wird nicht mehr mehrmals hintereinander geschrieben."
+  ]
+ },
+ "fr-fr": {
+  "header": "Nouveautés de la version 2.4 :",
+  "news": [
+   "Une nouvelle version d'Alloy, le modèle vocal pour le russe et l'anglais : moins d'erreurs en anglais et en russe avec des pauses ou du bruit, plus rapide, téléchargement plus petit et moins de mémoire. Si vous utilisez Alloy, VoiceType vous la propose.",
+   "Le modèle GigaAM transcrit beaucoup moins ce que d'autres personnes disent en arrière-plan.",
+   "Après une pause, le début de la phrase suivante se perd moins souvent, et un mot n'est plus écrit plusieurs fois de suite."
+  ]
+ },
+ "es-es": {
+  "header": "Novedades de la versión 2.4:",
+  "news": [
+   "Una nueva versión de Alloy, el modelo de voz para ruso e inglés: menos errores en inglés y en ruso con pausas o ruido, más rápido, con una descarga más pequeña y menos memoria. Si usa Alloy, VoiceType se la ofrecerá.",
+   "El modelo GigaAM transcribe mucho menos lo que dicen otras personas de fondo.",
+   "Después de una pausa, el principio de la frase siguiente se pierde con menos frecuencia, y una palabra ya no se escribe varias veces seguidas."
+  ]
+ },
+ "zh-cn": {
+  "header": "2.4 版新功能：",
+  "news": [
+   "适用于俄语和英语的语音模型 Alloy 推出新版本：英语以及带停顿或噪声的俄语错误更少，速度更快，下载更小，占用内存更少。如果您使用 Alloy，VoiceType 会向您推荐新版本。",
+   "GigaAM 模型记录背景中其他人说话内容的情况大大减少。",
+   "停顿之后，下一句的开头更少丢失，同一个词也不会再连续输入多次。"
+  ]
+ },
+ "ja-jp": {
+  "header": "2.4 の新機能：",
+  "news": [
+   "ロシア語と英語向けの音声モデル Alloy の新バージョン。英語と、間や雑音のあるロシア語での誤りが減り、より速く、ダウンロードも小さく、メモリの使用量も減りました。Alloy をお使いの場合は VoiceType がご案内します。",
+   "GigaAM モデルが、背後で話すほかの人の声を書き起こすことが大幅に減りました。",
+   "間を置いたあと、次の文の始まりが抜けることが減り、同じ単語が続けて何度も入力されることもなくなりました。"
+  ]
+ },
+ "ko-kr": {
+  "header": "2.4의 새로운 기능:",
+  "news": [
+   "러시아어와 영어용 음성 모델 Alloy의 새 버전: 영어와, 쉼이나 소음이 있는 러시아어에서 오류가 줄었고, 더 빠르며, 다운로드 크기와 메모리 사용량도 줄었습니다. Alloy를 사용 중이면 VoiceType이 새 버전을 제안합니다.",
+   "GigaAM 모델이 배경에서 다른 사람이 하는 말을 받아쓰는 일이 크게 줄었습니다.",
+   "말을 멈춘 뒤 다음 문장의 앞부분이 빠지는 일이 줄었고, 같은 단어가 연달아 여러 번 입력되지 않습니다."
+  ]
+ },
+ "pt-br": {
+  "header": "Novidades da versão 2.4:",
+  "news": [
+   "Uma nova versão do Alloy, o modelo de voz para russo e inglês: menos erros em inglês e em russo com pausas ou ruído, mais rápido, com download menor e menos memória. Se você usa o Alloy, o VoiceType oferece a nova versão.",
+   "O modelo GigaAM transcreve muito menos o que outras pessoas dizem ao fundo.",
+   "Depois de uma pausa, o começo da frase seguinte se perde com menos frequência, e uma palavra não é mais digitada várias vezes seguidas."
+  ]
+ },
+ "it-it": {
+  "header": "Novità della versione 2.4:",
+  "news": [
+   "Una nuova versione di Alloy, il modello vocale per russo e inglese: meno errori in inglese e in russo con pause o rumore, più veloce, download più piccolo e meno memoria. Se usi Alloy, VoiceType te la propone.",
+   "Il modello GigaAM trascrive molto meno ciò che altre persone dicono in sottofondo.",
+   "Dopo una pausa l'inizio della frase successiva si perde meno spesso, e una parola non viene più scritta più volte di seguito."
+  ]
+ },
+ "ar-sa": {
+  "header": "الجديد في الإصدار 2.4:",
+  "news": [
+   "إصدار جديد من Alloy، نموذج التعرف على الكلام للروسية والإنجليزية: أخطاء أقل في الإنجليزية وفي الروسية مع الوقفات أو الضوضاء، وهو أسرع وحجم تنزيله أصغر ويستهلك ذاكرة أقل. إذا كنت تستخدم Alloy فسيعرضه عليك VoiceType.",
+   "أصبح نموذج GigaAM يكتب أقل بكثير مما يقوله أشخاص آخرون في الخلفية.",
+   "بعد الوقفة أصبحت بداية الجملة التالية تضيع بشكل أقل، ولم تعد الكلمة تُكتب عدة مرات متتالية."
+  ]
+ },
+ "hi-in": {
+  "header": "2.4 में नया:",
+  "news": [
+   "रूसी और अंग्रेज़ी के लिए स्पीच मॉडल Alloy का नया संस्करण: अंग्रेज़ी में और विराम या शोर वाली रूसी में कम गलतियाँ, ज़्यादा तेज़, छोटा डाउनलोड और कम मेमोरी। अगर आप Alloy इस्तेमाल करते हैं, तो VoiceType आपको इसका सुझाव देगा।",
+   "GigaAM मॉडल पृष्ठभूमि में दूसरे लोगों की कही बातें अब बहुत कम लिखता है।",
+   "विराम के बाद अगले वाक्य की शुरुआत अब कम छूटती है, और कोई शब्द लगातार कई बार नहीं लिखा जाता।"
+  ]
+ },
+ "tr-tr": {
+  "header": "2.4 sürümündeki yenilikler:",
+  "news": [
+   "Rusça ve İngilizce için konuşma modeli Alloy'un yeni sürümü: İngilizcede ve duraklama ya da gürültü içeren Rusçada daha az hata, daha hızlı, daha küçük indirme ve daha az bellek. Alloy kullanıyorsanız VoiceType yeni sürümü size önerir.",
+   "GigaAM modeli, arka planda başkalarının söylediklerini çok daha az yazıya döker.",
+   "Duraklamadan sonra sonraki cümlenin başı daha az kaybolur ve bir kelime artık art arda birkaç kez yazılmaz."
+  ]
+ },
+ "uk-ua": {
+  "header": "Нове у 2.4:",
+  "news": [
+   "Нова версія Alloy, моделі для російської та англійської: менше помилок в англійській і в російській з паузами чи шумом, швидша, менше завантаження й витрата пам'яті. Якщо ви користуєтеся Alloy, VoiceType сам її запропонує.",
+   "Модель GigaAM набагато рідше записує те, що говорять інші люди на тлі.",
+   "Після паузи рідше губиться початок наступної фрази, а слово більше не друкується кілька разів поспіль."
+  ]
+ },
+ "pl-pl": {
+  "header": "Nowości w wersji 2.4:",
+  "news": [
+   "Nowa wersja Alloy, modelu mowy dla rosyjskiego i angielskiego: mniej błędów w angielskim oraz w rosyjskim z pauzami lub hałasem, szybsza, mniejsze pobieranie i mniejsze zużycie pamięci. Jeśli używasz Alloy, VoiceType sam ją zaproponuje.",
+   "Model GigaAM znacznie rzadziej zapisuje to, co mówią inne osoby w tle.",
+   "Po pauzie rzadziej ginie początek następnego zdania, a słowo nie jest już wpisywane kilka razy z rzędu."
+  ]
+ },
+ "nl-nl": {
+  "header": "Nieuw in 2.4:",
+  "news": [
+   "Een nieuwe versie van Alloy, het spraakmodel voor Russisch en Engels: minder fouten in het Engels en in Russisch met pauzes of lawaai, sneller, een kleinere download en minder geheugen. Als je Alloy gebruikt, stelt VoiceType de nieuwe versie voor.",
+   "Het model GigaAM schrijft veel minder op van wat andere mensen op de achtergrond zeggen.",
+   "Na een pauze gaat het begin van de volgende zin minder vaak verloren, en een woord wordt niet meer meerdere keren achter elkaar getypt."
+  ]
+ }
+}
