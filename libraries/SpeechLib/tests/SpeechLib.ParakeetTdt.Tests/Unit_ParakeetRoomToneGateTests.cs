@@ -143,4 +143,61 @@ public sealed class Unit_ParakeetRoomToneGateTests
         gate.Append(Enumerable.Repeat(float.NaN, 40 * ParakeetRoomToneGate.BlockSamples).ToArray());
         Assert.True(gate.IsQuiet(0, 39 * ParakeetRoomToneGate.BlockSamples));
     }
+
+    // ── somebody speaks up again ────────────────────────────────────────
+
+    /// <summary>What follows 5 s of speech at -20 dBFS: where speech starts in it (seconds after the sentence), or null.</summary>
+    private static double? SpeaksUpAfter(params float[][] parts)
+    {
+        var sentence = Noise(5, -20);
+        var gate = Fed(sentence);
+        var level = gate.SpeechLevel();
+        foreach (var part in parts)
+            gate.Append(part);
+        return gate.FindSpeech(sentence.Length, sentence.Length + parts.Sum(p => (long)p.Length), level) is { } at ? (at - sentence.Length) / (double)Rate : null;
+    }
+
+    [Fact]
+    public void FindSpeech_ShouldBeNullInAPause()
+    {
+        Assert.Null(SpeaksUpAfter(Noise(3, -60)));
+        Assert.Null(SpeaksUpAfter(new float[3 * Rate]));
+    }
+
+    [Theory]
+    [InlineData(0.05)]
+    [InlineData(0.1)]   // over two blocks when it does not start with one
+    public void FindSpeech_ShouldBeNullForAClick(double seconds) =>
+        Assert.Null(SpeaksUpAfter(Noise(1.04, -60), Noise(seconds, -15), Noise(1, -60)));
+
+    [Theory]
+    [InlineData(-36)]   // people in the background, 16 dB below
+    [InlineData(-32)]   // steady noise 12 dB below
+    public void FindSpeech_ShouldBeNullForWhatWasThereAllTheTime(double rmsDb) =>
+        Assert.Null(SpeaksUpAfter(Noise(4, rmsDb)));
+
+    /// <summary>A sentence 18 dB below the one before: the next speaker of a quiet room, but only a voice from the next table in a loud one.</summary>
+    [Theory]
+    [InlineData(-65, true)]
+    [InlineData(-42, false)]
+    public void FindSpeech_ShouldAskForLessInAQuietRoom(double roomDb, bool found) =>
+        Assert.Equal(found, SpeaksUpAfter(Noise(4, roomDb), Noise(1, -38), Noise(0.5, roomDb)) is not null);
+
+    [Theory]
+    [InlineData(0.4, -20)]    // a short word
+    [InlineData(1.0, -28)]    // the same voice, softer
+    public void FindSpeech_ShouldFindTheNextSentence(double seconds, double rmsDb)
+    {
+        var at = SpeaksUpAfter(Noise(1.0, -45), Noise(seconds, rmsDb), Noise(0.5, -45));
+        Assert.NotNull(at);
+        Assert.InRange(at.Value, 0.9, 1.1);
+    }
+
+    [Fact]
+    public void SpeechLevel_ShouldBeThatOfTheSpeechNotOfThePauses()
+    {
+        var gate = Fed(Noise(4, -20), Noise(12, -60));
+        Assert.InRange(20 * Math.Log10(gate.SpeechLevel()), -21, -19);
+        Assert.Equal(0, new ParakeetRoomToneGate().SpeechLevel());
+    }
 }
