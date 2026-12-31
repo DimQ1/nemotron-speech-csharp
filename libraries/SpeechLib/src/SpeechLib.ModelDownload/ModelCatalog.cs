@@ -19,10 +19,10 @@ public static class ModelCatalog
     ];
 
     /// <summary>
-    /// Alloy knows the same languages but is not proposed for Ukrainian: one window in ten still goes to its Russian branch, and it makes more errors there than
-    /// Parakeet Ultra (24 against 15 in 264 words, 2026-12-24). Bulgarian is level (63 against 60 in 374 words).
+    /// Alloy knows the same languages but is not proposed for two of them, because it makes more errors there than Parakeet Ultra: Ukrainian, which sometimes
+    /// goes to its Russian branch, and Slovenian, which comes out in English more often (docs/research/asr/hybrid-early-fork.md, "Другие языки").
     /// </summary>
-    private static readonly string[] AlloyLanguages = [.. ParakeetLanguages.Where(l => l != "uk")];
+    private static readonly string[] AlloyLanguages = [.. ParakeetLanguages.Except(["uk", "sl"])];
 
     /// <summary>The 21 languages of GigaAM-Multilingual v2 (<c>config.json</c> of the model).</summary>
     private static readonly string[] GigaAmLanguages =
@@ -131,32 +131,37 @@ public static class ModelCatalog
                 "parakeet-ultra-onnx-int4", "parakeet-ultra-onnx-int4-compact",
             ]),
 
-        // ── Alloy (training-free hybrid, tools/converters/Alloy): Parakeet Ultra layers 0..19 as the shared trunk, then per language ──
-        // either the GigaAM-v4 stack with its e2e head (punctuation, capitals; Russian) or Parakeet Ultra layers 20..23 (English and every other
-        // language), chosen by a language identifier inside the encoder graph. Weights: Parakeet (CC-BY-4.0) + GigaAM-v4
-        // (MIT, Apache-2.0 parts); see the repo's NOTICE.md. int4-int8-v3 (2026-12-24): cached left context and calibrated INT4 like Parakeet Ultra int4-v2, and
-        // a second language classifier that keeps Bulgarian and most Ukrainian speech out of the Russian branch. Russian: the e2e head writes yo, most references write e,
-        // so the strict WER of the card is higher than the one with yo = e in ErrorsByLanguage.
+        // ── Alloy (training-free hybrid, tools/converters/Alloy): layers 0..11 of Fluid Speech Pro (a Parakeet) as the shared trunk, then per language ──
+        // either the GigaAM-v4 stack with its e2e head (punctuation, capitals; Russian) or layers 12..23 of Fluid Speech Pro (English and every other
+        // language), chosen by a language identifier inside the encoder graph. Weights: Fluid Speech Pro, which goes back to Parakeet Ultra and Parakeet v3
+        // (CC-BY-4.0), + GigaAM-v4 (MIT, Apache-2.0 parts); see the repo's NOTICE.md. int4-int8-v4 (2026-12-31, docs/research/asr/hybrid-early-fork.md):
+        // the fork after 12 layers instead of 20, newer Parakeet weights, a language memory between steps, Russian feed-forward layers in INT4.
+        // Russian: the e2e head writes yo, most references write e, so the strict WER of the card is higher than the one with yo = e in ErrorsByLanguage.
+        // Speed: 0.71 (Russian) and 0.91 (English) of the time of int4-int8-v3 in runs side by side, applied to the 0.35 and 0.24 measured for that build.
         new(
             CommercialName: "Alloy Multilingual",
             RepoId: "DimQ1/alloy-asr-multilingual-onnx",
             Languages: AlloyLanguages,
-            Tagline: "Best Russian, plus all Parakeet languages",
-            Description: "Alloy joins Parakeet Ultra with a GigaAM Russian stack in one download and picks the right one for the language you speak. Punctuation and capital letters in every language, Russian errors well below Parakeet's when e and yo are treated alike, English and the other European languages as in Parakeet Ultra. Keeps the last 20 seconds in mind: in long recordings it misses and invents far fewer words than the previous version (tested in English). Live text, compact 4-bit and 8-bit weights.",
-            SizeBytes: 724_154_245,
+            Tagline: "Russian, English and the other Parakeet languages",
+            Description: "Alloy joins two models in one download, Fluid Speech Pro (a newer Parakeet) and a GigaAM stack for Russian, and picks the right one for the language you speak. Punctuation and capital letters in every language. After pauses and in noise it loses far fewer Russian words than the previous version, it makes fewer mistakes in English, and it is faster and needs less memory. Live text, compact 4-bit and 8-bit weights.",
+            SizeBytes: 609_149_724,
             Precision: ModelPrecision.Int4,
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.31, 5.56, 10.83), new SpeedMetrics(0.30), Cv17, "docs/research/asr/parakeet-hybrid-quality-speed.md",
-                NineLanguages(10.83, 3.24, 5.30, 4.43, 7.22, 4.15, 8.22, 8.56, 4.85), LongSpeechPercent: 2.62, BackgroundVoicesPercent: 13.24),
-            QuantizationFolder: "int4-int8-v3",
-            Replaces: ["alloy-asr-multilingual-onnx-int4-int8", "alloy-asr-multilingual-onnx-int4-int8-v2"]),
+            Research: new ModelResearch(new WerMetrics(8.22, 5.71, 10.52), new SpeedMetrics(0.23), Cv17, "docs/research/asr/hybrid-early-fork.md",
+                NineLanguages(10.52, 3.43, 5.90, 4.56, 7.41, 4.27, 8.92, 8.18, 5.12), LongSpeechPercent: 2.29, BackgroundVoicesPercent: 13.11),
+            QuantizationFolder: "int4-int8-v4",
+            Replaces:
+            [
+                "alloy-asr-multilingual-onnx-int4-int8", "alloy-asr-multilingual-onnx-int4-int8-v2", "alloy-asr-multilingual-onnx-int4-int8-v3",
+            ]),
 
         // ── GigaAM-Multilingual v2 (ai-sage, MIT; 21 languages, plain ONNX Runtime) ─
         // Full context over a window with a cached left context, run by the Parakeet recognizer (2026-12-24, docs/research/asr/gigaam-window.md); the builds in
         // Retired are the model's own streaming mode, which hears at most 0.64 s ahead. CV17 TEST, 250 clips x 9 languages, the language told: 8.71 -> 6.85 %
-        // strict, 8.47 -> 6.62 % with yo = e; all nine languages gained.
+        // strict, 8.47 -> 6.62 % with yo = e; all nine languages gained. The total of the entry is Russian and English only, like that of every other model.
+        // Background voices: 36.64 % with the recognizer before 2026-12-31, which forgot its context in the pause itself (docs/research/asr/hybrid-early-fork.md).
         new(
             CommercialName: "GigaAM Multilingual v2",
             RepoId: "DimQ1/gigaam-multilingual-v2-onnx",
@@ -168,8 +173,8 @@ public static class ModelCatalog
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(6.85, 5.51, 11.50), new SpeedMetrics(0.164), Cv17, "docs/research/asr/gigaam-window.md",
-                NineLanguages(11.50, 3.34, 5.39, 5.02, 9.20, 5.29, 8.31, 4.44, 6.05), LongSpeechPercent: 2.67, BackgroundVoicesPercent: 36.64),
+            Research: new ModelResearch(new WerMetrics(8.63, 5.51, 11.50), new SpeedMetrics(0.164), Cv17, "docs/research/asr/gigaam-window.md",
+                NineLanguages(11.50, 3.34, 5.39, 5.02, 9.20, 5.29, 8.31, 4.44, 6.05), LongSpeechPercent: 2.67, BackgroundVoicesPercent: 11.40),
             QuantizationFolder: "int4-v2",
             Replaces: ["gigaam-multilingual-v2-onnx-int4", "gigaam-multilingual-v2-onnx-int8"]),
 
@@ -298,6 +303,21 @@ public static class ModelCatalog
             UseCase: ModelUseCase.Multilingual,
             Research: new ModelResearch(new WerMetrics(8.56, 5.71, 11.19), new SpeedMetrics(0.428), Cv17, "build/wer-reports/parakeet-ultra-int4-compact-20261204.md"),
             QuantizationFolder: "int4-compact"),
+        // Revision 3, measured 2026-12-24 on an idle CPU.
+        new(
+            CommercialName: "Alloy Multilingual (2026-12-24)",
+            RepoId: "DimQ1/alloy-asr-multilingual-onnx",
+            Languages: [.. ParakeetLanguages.Except(["uk"])],
+            Tagline: "Previous version",
+            Description: "The third build of Alloy, replaced by a smaller and faster one that makes fewer errors in English and loses fewer Russian words after pauses.",
+            SizeBytes: 724_154_245,
+            Precision: ModelPrecision.Int4,
+            ContextWindow: null,
+            Latency: ModelLatencyProfile.Streaming,
+            UseCase: ModelUseCase.Multilingual,
+            Research: new ModelResearch(new WerMetrics(8.31, 5.56, 10.83), new SpeedMetrics(0.30), Cv17, "docs/research/asr/parakeet-hybrid-quality-speed.md",
+                NineLanguages(10.83, 3.24, 5.30, 4.43, 7.22, 4.15, 8.22, 8.56, 4.85), LongSpeechPercent: 2.62, BackgroundVoicesPercent: 13.24),
+            QuantizationFolder: "int4-int8-v3"),
         // Revision 2, measured 2026-12-14 on an idle CPU; RTF of the Russian run (English 0.37, the other languages about 0.45).
         new(
             CommercialName: "Alloy Multilingual (2026-12-14)",
@@ -310,7 +330,7 @@ public static class ModelCatalog
             ContextWindow: null,
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(7.89, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md",
+            Research: new ModelResearch(new WerMetrics(8.40, 5.51, 11.05), new SpeedMetrics(0.53), Cv17, "build/wer-reports/alloy-asr-multilingual-int4-int8-e2e-20261214.md",
                 NineLanguages(11.05, 3.19, 5.60, 4.89, 7.29, 4.19, 8.68, 8.94, 5.01), LongSpeechPercent: 10.09),
             QuantizationFolder: "int4-int8-v2"),
         // The streaming mode of the model itself, measured 2026-12-14 on an idle CPU, tools/WerEval gigaam --streaming --vad --future 640, the same nine sets
@@ -326,7 +346,7 @@ public static class ModelCatalog
             ContextWindow: "0.64s",
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.71, 6.09, 13.23), new SpeedMetrics(0.127), Cv17, "build/wer-reports/gigaam-int4-20261214.md",
+            Research: new ModelResearch(new WerMetrics(9.81, 6.09, 13.23), new SpeedMetrics(0.127), Cv17, "build/wer-reports/gigaam-int4-20261214.md",
                 NineLanguages(13.23, 3.77, 6.45, 5.40, 9.77, 6.91, 15.97, 5.52, 8.56), LongSpeechPercent: 3.10),
             QuantizationFolder: "int4"),
         new(
@@ -340,7 +360,7 @@ public static class ModelCatalog
             ContextWindow: "0.64s",
             Latency: ModelLatencyProfile.Streaming,
             UseCase: ModelUseCase.Multilingual,
-            Research: new ModelResearch(new WerMetrics(8.26, 5.90, 12.56), new SpeedMetrics(0.154), Cv17, "build/wer-reports/gigaam-int8-20261214.md",
+            Research: new ModelResearch(new WerMetrics(9.37, 5.90, 12.56), new SpeedMetrics(0.154), Cv17, "build/wer-reports/gigaam-int8-20261214.md",
                 NineLanguages(12.56, 3.58, 6.58, 5.44, 9.32, 5.89, 14.94, 5.26, 8.07)),
             QuantizationFolder: "int8"),
     };

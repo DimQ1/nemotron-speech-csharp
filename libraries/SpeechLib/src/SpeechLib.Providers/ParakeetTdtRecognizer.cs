@@ -138,6 +138,12 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     private readonly bool _freshContextAfterPause;          // the encoder forgets what was said before a pause (config.json, fresh_context_after_pause)
     private readonly LanguageInput? _languageInput;         // the language the encoder is told (null: the graph has no such input)
     private readonly LogMelStream? _logMel;                 // features of the window, frame by frame (null: computed anew for every window)
+    private readonly bool _remembersLanguage;               // the graph asks what the step before was (the hybrid's input heard_russian)
+    private float _heardRussian;                            // 1 = Russian, -1 = another language, 0 = nothing yet
+    private long? _forgetFrom;              // absolute sample in the pause behind which the encoder starts anew once somebody speaks up again
+    private float _levelBeforePause;        // how loud the speech before that pause was
+    private const string HeardRussianInput = "heard_russian";
+    private const int SpeechLeadSamples = 8000;   // audio in front of the first loud 0.1 s of a sentence: a soft beginning
     private long _contextStart;             // absolute sample before which the encoder does not look: the last pause of a model that forgets
     private double _melSeconds, _encoderSeconds;   // parts of the last step (trace)
     private double _lastStepSeconds;    // compute time of the last encoder step (adaptive step rate)
@@ -338,6 +344,7 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         if (_encoderCache is not null && _preprocessor.OutputMetadata.ContainsKey(LogMelOutput))
             _logMel = new LogMelStream(_melDim, RunLogMel);
         _languageInput = LanguageInput.For(_encoder, configPath);
+        _remembersLanguage = _encoder.OverridableInitializerMetadata.ContainsKey(HeardRussianInput);
         _freshContextAfterPause = LoadConfigInt(configPath, "fresh_context_after_pause", 0) > 0;
         _tokenDelaySamples = (int)(Math.Clamp(LoadConfigDouble(configPath, "word_timing", "token_delay_seconds") ?? 0, 0, 1) * SampleRate);
     }
@@ -471,6 +478,8 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
         _audio.Clear();
         _trimmedSamples = 0;
         _contextStart = 0;
+        _forgetFrom = null;
+        _heardRussian = 0;
         _committedSamples = 0;
         _examinedSamples = 0;
         _steppedSamples = 0;
@@ -596,6 +605,9 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             _previewTokens = new();
             return committed;
         }
+
+        if (_forgetFrom is not null && ForgetBeforeNextSentence())
+            open = _audio.Count - _committedSamples;
 
         // The first word of an utterance (fresh decoder state) needs more right context
         // than the words after it before the joint reliably prefers it over blank.
@@ -726,6 +738,10 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             _encoderCache?.Advance(pass.Read, windowStartAbs / _alignSamples, boundaryFrame,
                 (_trimmedSamples + _committedSamples) / _alignSamples);
 
+        // The last value of a frame of the hybrid says which of its branches it comes from: 1 = the Russian one. Silence says nothing about the language.
+        if (_remembersLanguage && (committed.Count > 0 || IsPreviewSpeech()))
+            _heardRussian = encodings[^1][^1] > 0.5f ? 1 : -1;
+
         _lastTokenCount = committed.Count;
         _lastStepSeconds = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds;
         if (TraceEnabled)
@@ -818,19 +834,49 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
     {
         if (_state.LastToken == _blankIdx)
             return; // already fresh
-        // With an encoder that has forgotten the words before the pause, the decoder that remembers them invents a continuation.
-        _carriedState = _freshContextAfterPause ? null : _state;
+        _carriedState = _state;
         _state = new DecoderState(_blankIdx) { LastEmitSample = _state.LastEmitSample };
 
+        // A token without a duration (every token of an RNN-T head) leaves the boundary on the frame that emitted it. The state that would have
+        // kept it from being emitted twice is gone, so the boundary has to pass that frame: otherwise the word is written again on every step.
+        long wordEnd = _state.LastEmitSample + _frameSamples;
         if (_freshContextAfterPause)
         {
-            // The window of the next utterance starts in the pause, half way between the last word and what proved that it was the last.
-            long inPause = (_state.LastEmitSample + _frameSamples + _stopEouSamples / 2) / _alignSamples * _alignSamples;
-            _contextStart = Math.Max(_trimmedSamples + _committedSamples, Math.Min(inPause, _trimmedSamples + _audio.Count)) / _alignSamples * _alignSamples;
-            _committedSamples = Math.Max(_committedSamples, (int)(_contextStart - _trimmedSamples));
-            _examinedSamples = Math.Max(_examinedSamples, _committedSamples);
-            _encoderCache?.Clear();
+            // Half way between the last word and what proved that it was the last: nothing before is needed by the next sentence.
+            wordEnd = (wordEnd + _stopEouSamples / 2) / _alignSamples * _alignSamples;
+            _forgetFrom = wordEnd;
+            _levelBeforePause = _roomTone.SpeechLevel();
         }
+
+        _committedSamples = Math.Max(_committedSamples, (int)(Math.Min(wordEnd, _trimmedSamples + _audio.Count) - _trimmedSamples));
+        _examinedSamples = Math.Max(_examinedSamples, _committedSamples);
+    }
+
+    /// <summary>
+    /// A model that learned from single sentences misses the next one while it still sees a finished one. So its encoder forgets what was said before the
+    /// pause, but only when somebody speaks up again about as loud as before. Until then it has to remember whom it listened to: without that it writes down
+    /// people who talk in the background, and "Okay." into silence.
+    /// </summary>
+    /// <returns>True when the context was dropped: the window starts anew.</returns>
+    private bool ForgetBeforeNextSentence()
+    {
+        if (_state.LastToken != _blankIdx)
+        {
+            _forgetFrom = null;   // it heard the next sentence all the same
+            return false;
+        }
+
+        long from = Math.Max(_forgetFrom!.Value, _trimmedSamples + _committedSamples);
+        if (_roomTone.FindSpeech(from, _trimmedSamples + _audio.Count, _levelBeforePause) is not { } speech)
+            return false;
+
+        _forgetFrom = null;
+        _carriedState = null;     // with an encoder that has forgotten the words before the pause, the decoder that remembers them invents a continuation
+        _contextStart = Math.Max(from, speech - SpeechLeadSamples) / _alignSamples * _alignSamples;
+        _committedSamples = Math.Max(_committedSamples, (int)(_contextStart - _trimmedSamples));
+        _examinedSamples = Math.Max(_examinedSamples, _committedSamples);
+        _encoderCache?.Clear();
+        return true;
     }
 
     /// <summary>The revisable tail holds words, not only marks: a model may close the sentence at the end of every window in a pause.</summary>
@@ -1387,6 +1433,11 @@ public sealed class ParakeetTdtRecognizer : IStreamingSpeechRecognizer, ITimedUt
             if (cachedFrames > 0)
                 _encoderCache!.AddInputs(boundaryFrame, names, values);
             _languageInput?.Add(names, values);
+            if (_heardRussian != 0)
+            {
+                names.Add(HeardRussianInput);
+                values.Add(OrtValue.CreateTensorValueFromMemory(new[] { _heardRussian }, [1]));
+            }
 
             using var run = new RunOptions();
             var outputs = _encoder.Run(run, names, values, _encoder.OutputNames);

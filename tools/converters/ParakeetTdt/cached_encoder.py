@@ -1,17 +1,18 @@
 """Rebuilds a Parakeet TDT encoder graph so that a streaming step can continue from the activations of its left context.
 
-Weights are not trained or changed (unless --codes replaces the 4-bit codes; --language adds a second language classifier): the same layers are written again without the per-layer
-shape and mask arithmetic of the exported graph, and with optional cache inputs.  Sources:
+Weights are not trained or changed (unless --codes replaces the 4-bit codes; the hybrid gets a new language classifier, --language): the same
+layers are written again without the per-layer shape and mask arithmetic of the exported graph, and with optional cache inputs.  Sources:
 
   parakeet   encoder-model.onnx of a Parakeet TDT INT4 folder (24 layers)
-  alloy      encoder-model.onnx of the hybrid (tools/converters/Alloy): Parakeet layers 0..19, language id, then an `If` with the
-             Parakeet top (layers 20..23) or the GigaAM branch, which gets caches of its own (class GigaBranch).
+  alloy      encoder-model.onnx of the hybrid (tools/converters/Alloy): Parakeet layers 0..19, language id, then an `If`.
+             Written again with the `If` after layer 11 (FORK): the Parakeet top (layers 12..23) or the GigaAM branch, which gets caches
+             of its own (class GigaBranch) and nothing from Parakeet: the source mixed 2 % of it in.
 
 inputs    audio_signal [1,128|192,M]  features of the WHOLE window: nemo128.onnx "features" as before, or its new output "log_mel"
                                       (the graph normalises them itself, which changes nothing for normalised ones);  length [1]
           cache_kNN, cache_vNN [1,Tc,1024], cache_gNN [1,4,1024]   layer NN: keys, values and depthwise-convolution inputs of the
                                                                    window's first Tc frames (one row per 80 ms)
-          cache_x [1,Tc,1024]          alloy: the output of layer 19 for the same frames
+          cache_x [1,Tc,1024]          alloy: the output of layer 11 for the same frames
           top_cache_*, ru_cache_*      alloy: the caches of the two branches, each with a frame count of its own (0 when the last
                                        step took the other branch; the frames end where those of cache_* end)
           All cache inputs are initializers that a caller may override: without them the graph encodes the whole window.
@@ -22,7 +23,7 @@ outputs   outputs [1,C,T]              the whole window; the frames that came fr
 Only the subsampling, the feed-forward, the attention queries and the convolutions of the new frames are computed; attention reads
 the cached keys and values.  Relative positions come from a table for windows up to --table frames and are computed for longer ones.
 
-usage: python cached_encoder.py <source folder> <target folder> [--codes weights.safetensors] [--language lda.npz] [--context 250] [--table 320]
+usage: python cached_encoder.py <source folder> <target folder> [--codes weights.safetensors] [--language fork.npz] [--weights name] [--context 250] [--table 320]
 """
 import argparse
 import json
@@ -41,7 +42,8 @@ WIDTH, HEADS, HEAD = 1024, 8, 128
 FUTURE = 64                  # frames of one run the position table covers; the cached and new frames together: --table
 COLD = 62                    # left context (5 s) of a layer group that has to start without a cache
 CONV_LEFT = 4
-TAP = "/layers.19/norm_out/LayerNormalization_output_0"
+FORK = 12                    # hybrid: Parakeet layers every language runs. They tell Russian as well as 20 do (fewer do not), the rest is work for nothing
+TAP = "fork"
 
 
 def round_to_nearest(w, block):
@@ -489,18 +491,8 @@ class GigaBranch:
         return s.n("Add", [residual, self.linear(bypass, e + "/proj_1", f"g{index}_back")], f"g{index}_res")
 
     def blend(self, x):
-        """the ridge adapter from Parakeet's layer 19 and the language gate, as in the source, for the new frames"""
-        b, s = self.b, self.s
-        tap = "p_" + TAP
-        for i in ("h_w3", "h_b", "h_gw", "h_gc", "h_gk", "h_pad1"):
-            b.weight(i)
-        s.n("Min", ["ru_from", "i1"], "h_lead")
-        y = s.n("Transpose", [s.n("Slice", [tap, s.n("Sub", ["ru_from", "h_lead"], "h_from"), "big", "i1"], "h_tap")], "h_ct", perm=[0, 2, 1])
-        y = s.n("Conv", [s.n("Pad", [y, "h_pad1"], "h_padded", mode="edge"), "h_w3", "h_b"], "h_ap", kernel_shape=[3])
-        y = s.n("Transpose", [s.n("Slice", [y, "h_lead", "big", "ax2"], "h_ap_n")], "h_ap_t", perm=[0, 2, 1])
-        g = s.n("ReduceMean", [s.n("Add", [s.n("MatMul", ["recent", "h_gw"], "h_sc"), "h_gc"], "h_sc2")], "h_scm", axes=[1], keepdims=1)
-        g = s.n("Sigmoid", [s.n("Mul", [g, "h_gk"], "h_scz")], "h_gate")
-        return s.n("Add", [y, s.n("Mul", [s.n("Sub", [x, y], "h_diff"), g], "h_gdiff")], "h_mix")
+        """nothing of Parakeet goes into the Russian branch: the gate of the source was 1 for Russian"""
+        return x
 
     def build(self):
         b, s, c = self.b, self.s, self.b.const
@@ -558,57 +550,79 @@ def build_parakeet(source, target, codes, table):
     b.save("parakeet_encoder", inputs, outputs, target)
 
 
-RIVALS, RIVAL_MARGIN = ("uk", "bg"), 50.0       # languages the language id of the hybrid takes for Russian
+# How far the mean score of a frame for another language must lie above Russian for the branch of the other languages: nothing named; Russian named, for
+# English and the other named languages; Russian named, for a language that was not (a German or Polish video must not come out in Cyrillic).
+OPEN_MARGIN, NAMED_MARGIN, STRANGER_MARGIN = 3.0, 6.0, 12.0
+# The language of the step before has a head start (optional input heard_russian [1]: 1 Russian, -1 another language, 0 nothing yet; the recognizer keeps
+# it).  Single steps in the middle of a sentence lay 7 or 8 on the wrong side; over 4 s of speech the languages lie about 30 apart, so a real change of
+# language still wins.  Russian after Russian, with Russian named; the same with nothing named; another language after another, with nothing named only:
+# the first second of a Russian sentence is often taken for another language, and somebody who named Russian speaks it.  Decisions after 4 s, half of them
+# in noise: Russian lost 0.6 % (named) and 1.9 % (nothing named), Ukrainian taken for Russian 0 % with nothing named.
+NAMED_MEMORY, OPEN_MEMORY, OTHER_MEMORY = 10.0, 5.0, 10.0
 # config.json, language.languages: slot i + 1 of the optional input language_vector [1, 26], slot 0 = the user named no language (the default)
 LANGUAGES = ["bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"]
 
 
-def language_veto(b, s, x, path):
-    """Ukrainian and Bulgarian speech the shipped language id sends to the Russian branch goes back to the Parakeet top: true when the
-    mean score of one of them over the speech frames beats that of Russian by RIVAL_MARGIN.  The rest of the decision stays as it is.
-    path: .npz with a linear classifier per frame, W [1024, languages + 1], b, classes; the last class is "sil"."""
+def language_choice(b, s, x, path):
+    """Russian or not, from the output x of the fork layer.  path: .npz of fit_fork_language.py, a linear classifier per frame, W [1024, languages + 1], b,
+    classes; the last class is "sil".  It is not Russian when another language scores higher over the speech frames by more than a margin per
+    frame: NAMED_MARGIN or, for languages that were not named, STRANGER_MARGIN when the user named Russian (and no language the classifier does not know;
+    English counts as named), OPEN_MARGIN otherwise; changed by the head start of the language of the step before (input heard_russian)."""
     d, c = np.load(path), b.const
     names = [str(n) for n in d["classes"]]
-    if names[-1] != "sil" or not {"ru", *RIVALS} <= set(names):
-        sys.exit(f"{path}: expected the classes ru, {', '.join(RIVALS)} and, at the end, sil")
-    y = s.n("Add", [s.n("MatMul", [x, c("m_vw", d["W"], F32)], "m_vs0"), c("m_vb", d["b"], F32)], "m_vs1")
-    s.n("Split", [y, c("m_split", [len(names) - 1, 1])], ["m_languages", "m_silence"], axis=2)
+    languages = names[:-1]
+    if names[-1] != "sil" or "ru" not in languages or "en" not in languages:
+        sys.exit(f"{path}: expected the classes ru, en, other languages and, at the end, sil")
+    slot = lambda n: LANGUAGES.index(n) + 1
+    zero = c("m_zero", 0.0, F32)
+    y = s.n("Add", [s.n("MatMul", [x, c("m_w", d["W"], F32)], "m_scores_0"), c("m_b", d["b"], F32)], "m_scores")
+    s.n("Split", [y, c("m_split", [len(languages), 1])], ["m_languages", "m_silence"], axis=2)
     speech = s.n("Cast", [s.n("Greater", [s.n("ReduceMax", ["m_languages"], "m_best", axes=[2], keepdims=1), "m_silence"], "m_is_speech")], "m_speech", to=TP.FLOAT)
-    total = s.n("ReduceSum", [s.n("Mul", ["m_languages", speech], "m_vs2"), "i1"], "m_total", keepdims=1)
-    ru = s.n("Add", [s.n("Gather", [total, c("m_ru", [names.index("ru")])], "m_total_ru", axis=2),
-                     s.n("Mul", [s.n("ReduceSum", [speech, "i1"], "m_frames", keepdims=1), c("m_margin", RIVAL_MARGIN, F32)], "m_bonus")], "m_score_ru")
-    rival = s.n("ReduceMax", [s.n("Gather", [total, c("m_rivals", [names.index(n) for n in RIVALS])], "m_total_rivals", axis=2)], "m_score_rival", axes=[2], keepdims=1)
-    # nobody speaks them: the user named other languages, so Russian that sounds like one of them stays Russian
-    spoken = s.n("ReduceSum", [s.n("Gather", ["language_vector", c("m_spoken_i", [0] + [LANGUAGES.index(n) + 1 for n in RIVALS])], "m_spoken0", axis=1), "i1"], "m_spoken1", keepdims=0)
-    return s.n("And", [s.n("Reshape", [s.n("Greater", [rival, ru], "m_veto0"), "i1"], "m_veto1"), s.n("Greater", [spoken, c("m_none", 0.0, F32)], "m_spoken")], "m_veto")
+    total = s.n("ReduceSum", [s.n("Mul", ["m_languages", speech], "m_heard_scores"), "i1"], "m_total", keepdims=1)                 # [1,1,languages]
+    frames = s.n("ReduceSum", [speech, "i1"], "m_frames", keepdims=1)
+    ru = s.n("Gather", [total, c("m_ru", [languages.index("ru")])], "m_total_ru", axis=2)
+    # what the user said: the first slot stands for "nothing named"
+    share = lambda slots, out: s.n("ReduceSum", [s.n("Gather", ["language_vector", c(out + "_slots", slots)], out + "_0", axis=1), "i1"], out, keepdims=0)
+    known = s.n("LessOrEqual", [share([0] + [slot(n) for n in LANGUAGES if n not in languages], "m_unknown"), zero], "m_known")
+    named_ru = s.n("And", [known, s.n("Greater", [share([slot("ru")], "m_share_ru"), zero], "m_has_ru")], "m_named_ru")
+    named = s.n("Add", [s.n("Gather", ["language_vector", c("m_slots", [slot(n) for n in languages])], "m_named_0", axis=1),
+                        c("m_english", [[float(n == "en") for n in languages]], F32)], "m_named")
+    stranger = s.n("LessOrEqual", [named, zero], "m_not_named")
+    margin = s.n("Where", [stranger, c("m_stranger_margin", STRANGER_MARGIN, F32), c("m_margin", NAMED_MARGIN, F32)], "m_named_margins")
+    margin = s.n("Where", [s.n("Reshape", [named_ru, c("m_shape", [1, 1])], "m_named_ru_2"), margin, c("m_open_margin", OPEN_MARGIN, F32)], "m_margins")
+    # the language of the step before
+    was_ru, was_other = s.n("Relu", ["heard_russian"], "m_was_ru"), s.n("Relu", [s.n("Neg", ["heard_russian"], "m_was_not")], "m_was_other")
+    stay = s.n("Where", [named_ru, c("m_named_memory", NAMED_MEMORY, F32), c("m_open_memory", OPEN_MEMORY, F32)], "m_stay_ru")
+    leave = s.n("Where", [named_ru, zero, c("m_other_memory", OTHER_MEMORY, F32)], "m_stay_other")
+    start = s.n("Sub", [s.n("Mul", [was_ru, stay], "m_start_ru"), s.n("Mul", [was_other, leave], "m_start_other")], "m_head_start")
+    others = s.n("Sub", [total, s.n("Mul", [s.n("Add", [margin, start], "m_needed"), frames], "m_ahead")], "m_others_0")
+    others = s.n("Gather", [others, c("m_other_languages", [k for k, n in enumerate(languages) if n != "ru"])], "m_others", axis=2)
+    other = s.n("ReduceMax", [others], "m_score_other", axes=[2], keepdims=1)
+    # nobody speaks in the window: as before, and at the beginning the branch of the language the user named
+    heard = s.n("Reshape", [s.n("Greater", [frames, zero], "m_heard_0"), "i1"], "m_heard")
+    before = s.n("Greater", [s.n("Add", ["heard_russian", s.n("Mul", [s.n("Cast", [named_ru], "m_named_ru_f", to=TP.FLOAT), c("m_half", 0.5, F32)], "m_wait_0")], "m_wait_1"), zero], "m_wait_ru")
+    s.n("Or", [s.n("And", [heard, s.n("Reshape", [s.n("Greater", [other, ru], "m_other_0"), "i1"], "m_other")], "m_rest_heard"),
+               s.n("Not", [s.n("Or", [heard, before], "m_silent_ru")], "m_rest_silent")], "m_rest")
 
 
 def build_alloy(source, target, codes, table, language=None):
     b = Builder(source, "p_", codes, table)
     s, c = b.main, b.const
     old = next(n for n in b.model.graph.node if n.op_type == "If")
-    inputs = [info("audio_signal", [1, 192, "M"]), info("length", [1], TP.INT64)] + b.layer_caches("", range(20)) + b.layer_caches("top_", range(20, 24)) + [b.cache("cache_x", WIDTH)]
+    inputs = [info("audio_signal", [1, 192, "M"]), info("length", [1], TP.INT64)] + b.layer_caches("", range(FORK)) + b.layer_caches("top_", range(FORK, 24)) + [b.cache("cache_x", WIDTH)]
     ru = GigaBranch.cache_widths()
     inputs += [b.cache(f"ru_cache_{k}", width) for k, width in ru.items()]
     b.frame_offsets(s)
-    new_x = b.layers(s, b.subsampling(s, b.normalized(s, "audio_signal")), range(20), "")
+    new_x = b.layers(s, b.subsampling(s, b.normalized(s, "audio_signal")), range(FORK), "")
     s.n("Identity", [new_x], "new_x")
-    tap = s.n("Concat", ["cache_x", "new_x"], "p_" + TAP, axis=1)                        # layer 19 of the whole window: language id, adapter, top layers
+    tap = s.n("Concat", ["cache_x", "new_x"], "p_" + TAP, axis=1)                        # the fork layer of the whole window: language id, top layers
     # the language id sees the last 5 s and the new frames, as long as the cached context may be
     recent = s.n("Slice", [tap, s.n("Max", [s.n("Sub", ["Tc", c("cold", [COLD])], "recent_0"), "i0"], "recent_from"), "big", "i1"], "recent")
-    for n in b.model.graph.node:                                                         # unchanged
-        if n.name.startswith("m_lang"):
-            s.nodes.append(n)
-            if n.input[0] == tap:
-                n.input[0] = recent
-            for i in n.input:
-                if i in b.src:
-                    b.weight(i)
-    if language:
-        c("language_vector", [[1.0] + [0.0] * len(LANGUAGES)], F32)
-        inputs.append(info("language_vector", [1, len(LANGUAGES) + 1]))
-        s.nodes[-1].output[0] = "m_rest_0"
-        s.n("Or", ["m_rest_0", language_veto(b, s, recent, language)], "m_rest")
+    c("language_vector", [[1.0] + [0.0] * len(LANGUAGES)], F32)
+    inputs.append(info("language_vector", [1, len(LANGUAGES) + 1]))
+    c("heard_russian", [0.0], F32)
+    inputs.append(info("heard_russian", [1]))
+    language_choice(b, s, recent, language)
     # A branch continues from its own cache, or starts 5 s back in the window when the last step took the other one
     def first_frame(sc, g, cache):
         sc.n("Slice", [sc.n("Shape", [cache], g + "own_shape"), "i1", "i2", "ax0"], g + "own")
@@ -617,14 +631,14 @@ def build_alloy(source, target, codes, table, language=None):
 
     # Parakeet top
     t = Scope(b)
-    first_frame(t, "top_", "top_cache_k20")
-    x = b.layers(t, t.n("Slice", [tap, "top_from", "big", "i1"], "top_x"), range(20, 24), "top_", "__then")
+    first_frame(t, "top_", f"top_cache_k{FORK}")
+    x = b.layers(t, t.n("Slice", [tap, "top_from", "big", "i1"], "top_x"), range(FORK, 24), "top_", "__then")
     t.n("Concat", [c("z2", [0, 0]), "top_from", c("z3", [0, 0, 0])], "top_pad", axis=0)
     x = t.n("Pad", [t.n("Transpose", [x], "top_ct", perm=[0, 2, 1]), "top_pad"], "top_whole")
     x = t.n("Resize", [x, "", c("m_scales", [1.0, 1.0, 2.0], F32)], "top_rep", mode="nearest", nearest_mode="floor", coordinate_transformation_mode="asymmetric")
     t.n("Pad", [x, c("m_padP", [0, 0, 0, 0, 1, 0])], "outputs__then", mode="constant")
     t.n("Mul", [t.n("Add", ["top_from", "top_Tq"], "top_total"), "i2"], "encoded_lengths__then")
-    groups = [f"top_new_{k}{l}" for l in range(20, 24) for k in "kvg"]
+    groups = [f"top_new_{k}{l}" for l in range(FORK, 24) for k in "kvg"]
     # GigaAM branch: its own cache; it leaves no activations of the Parakeet top behind, and the other way round
     other = Scope(b)
     first_frame(other, "ru_", "ru_cache_k0_00")
@@ -638,8 +652,8 @@ def build_alloy(source, target, codes, table, language=None):
     typed = lambda n, suffix: info(n + suffix, None, TP.INT64 if n == "encoded_lengths" else TP.FLOAT)
     then = h.make_graph(t.nodes, "parakeet_top", [], [typed(n, "__then") for n in order])
     els = h.make_graph(other.nodes, "gigaam", [], [typed(n, "__else") for n in order])
-    s.nodes.append(h.make_node("If", list(old.input), order, name="m_if", then_branch=then, else_branch=els))
-    outputs = [info("outputs", [1, WIDTH + 1, "T"]), info("encoded_lengths", [1], TP.INT64)] + [info(f"new_{k}{l:02}", [1, "Tq", WIDTH]) for l in range(20) for k in "kvg"]
+    s.nodes.append(h.make_node("If", ["m_rest"], order, name="m_if", then_branch=then, else_branch=els))
+    outputs = [info("outputs", [1, WIDTH + 1, "T"]), info("encoded_lengths", [1], TP.INT64)] + [info(f"new_{k}{l:02}", [1, "Tq", WIDTH]) for l in range(FORK) for k in "kvg"]
     outputs += [info("new_x", [1, "Tq", WIDTH])] + [info(n, [1, "top_Tq", WIDTH]) for n in groups]
     outputs += [info(f"ru_new_{k}", [1, "ru_Tq", width]) for k, width in ru.items()]
     b.save("alloy_encoder", inputs, outputs, target)
@@ -680,13 +694,16 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("source"), a.add_argument("target"), a.add_argument("--codes"), a.add_argument("--table", type=int, default=320)
     a.add_argument("--context", type=int, default=250, help="cached left context the recognizer keeps, in 80 ms frames (config.json: cached_left_frames)")
-    a.add_argument("--language", help="hybrid: .npz with a classifier (W, b, classes) that takes Ukrainian and Bulgarian back from the Russian branch")
+    a.add_argument("--weights", default="Parakeet Ultra", help="hybrid: the fine-tune of Parakeet the source holds (swap_parakeet.py), for config.json")
+    a.add_argument("--language", help="hybrid, required: the language classifier of fit_fork_language.py")
     o = a.parse_args()
     if os.path.abspath(o.source) == os.path.abspath(o.target):
         sys.exit("the target folder must not be the source folder")
     source = os.path.join(o.source, "encoder-model.onnx")
     head = onnx.load(source, load_external_data=False)
     alloy = any(n.op_type == "If" and n.name == "m_if" for n in head.graph.node)
+    if alloy and not o.language:
+        sys.exit("the hybrid needs --language (fit_fork_language.py)")
     os.makedirs(o.target, exist_ok=True)
     encoder = os.path.join(o.target, "encoder-model.onnx")
     build_alloy(source, encoder, o.codes, o.table, o.language) if alloy else build_parakeet(source, encoder, o.codes, o.table)
@@ -695,8 +712,14 @@ def main():
     with open(os.path.join(o.source, "config.json"), encoding="utf-8") as f:
         config = json.load(f)
     config["cached_left_frames"] = o.context
-    if alloy and o.language:
+    if alloy:
         config["language"] = {"slots": len(LANGUAGES) + 1, "auto": 0, "languages": LANGUAGES}
+        config["source"] = {
+            "trunk": f"{o.weights} layers 0..{FORK - 1} (INT4)",
+            "upper": f"GigaAM-v4 and its e2e RNN-T head (punctuation, capitals, digits) for Russian, or {o.weights} layers {FORK}..23 and its TDT head (INT4)"
+                     " for every other language, English included",
+            "language id": f"LDA on the frames of Parakeet layer {FORK - 1}: Russian against the languages the user named, or against all"}
+        config["fresh_context_after_pause"] = 1         # GigaAM learned from single sentences: behind a finished one it misses the next
     with open(os.path.join(o.target, "config.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
     for f in os.listdir(o.source):

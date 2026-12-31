@@ -101,3 +101,18 @@ Measured on DEV (100 clips per language): e2e for en and ru costs English 1.7 po
 So the delivered build sends English to the Parakeet branch and only Russian to GigaAM's e2e head: `p2_langid.py --langs ru --rest en,de,es,fr,it,nl,pt,pl,el` (ru | rest), put into the three-class file with the `en` class unreachable
 (bias -1e4; `work/fixes-2026-12-14/scripts/mk_lid3.py`), then `build_multi.py <pg-e2e fp32> <ultra fp32> <langid> <out> --compact --acc 0 --g-acc 4`.
 `scripts/punct_score.py` scores WER together with sentence-mark / comma / capital F1 against the Common Voice references.
+
+## The build of today: `int4-int8-v4` (2026-12-31)
+
+Measurements, what changed and what was rejected: `docs/research/asr/hybrid-early-fork.md` (Russian). Everything is closed form or calibration, no gradient training. In short:
+
+- **Early fork.** The language is decided after 12 Parakeet layers instead of 20 (`FORK` in `ParakeetTdt/cached_encoder.py`). The Russian branch is the GigaAM stack from its own mel on, without the
+  adapter and the gate of phase 1; the other branch is Parakeet layers 12..23.
+- **Other Parakeet weights without a new export.** `scripts/swap_parakeet.py <hybrid folder> <old.safetensors> <new.safetensors> <out>` finds every weight of the graph in the old checkpoint
+  (it must match exactly) and writes the one of the new checkpoint. Used for Fluid Speech Pro (CC BY 4.0) in place of Parakeet Ultra.
+- **Decoder.** `scripts/small_decoder.py`: 8-bit joint and word tables, several frames per run.
+- **Russian feed-forward layers in INT4.** `scripts/calibrate_russian_int4.py`: the statistics need the ONNX Runtime of the app (`--statistics-only`), the codes a CUDA PyTorch.
+- **Test models.** `scripts/make_toy_geometry_model.py --memory` and `--rnnt` write the two small graphs of `Unit_ParakeetWordMarkTests`.
+
+Always measure with pauses, with noise and with people talking in the background as well: a change that repairs the text after a pause can make the model write down the next table, and short clean clips
+show neither.

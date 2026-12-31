@@ -36,13 +36,32 @@ public sealed class Unit_ModelCatalogReplacesTests
         }
     }
 
+    /// <summary>
+    /// The Models page ranks by the total, so it must be of one set for every model: a total over nine languages (GigaAM, 6.85 %) once stood next to
+    /// totals over Russian and English (Alloy, 8.31 %) and made the less accurate model "the most accurate".
+    /// </summary>
+    [Fact]
+    public void Total_ShouldBeOfTheRussianAndEnglishClips_ForEveryModel()
+    {
+        const double ruWords = 2068, enWords = 2253; // Common Voice 17 TEST, 250 clips each
+        var measured = ModelCatalog.Models.Concat(ModelCatalog.Retired).Where(m => m.Research.Wer is { RuPercent: not null, EnPercent: not null }).ToList();
+
+        Assert.NotEmpty(measured);
+        foreach (var model in measured)
+        {
+            var wer = model.Research.Wer!;
+            var both = (wer.RuPercent!.Value * ruWords + wer.EnPercent!.Value * enWords) / (ruWords + enWords);
+            Assert.True(Math.Abs(wer.TotalPercent - both) < 0.03, $"{model.SubfolderName}: total {wer.TotalPercent}, Russian and English together {both:F2}");
+        }
+    }
+
     [Fact]
     public void Languages_ShouldBeWhatEachFamilyRecognizes()
     {
         List<int> Counts(string family) => ModelCatalog.Models.Where(m => m.RepoId.Contains(family)).Select(m => m.Languages!.Distinct().Count()).ToList();
 
         Assert.Equal([25, 25, 25, 25, 25], Counts("parakeet"));
-        Assert.Equal([24], Counts("alloy")); // some Ukrainian still goes to its Russian branch
+        Assert.Equal([23], Counts("alloy")); // without Ukrainian and Slovenian: Parakeet Ultra makes fewer errors there
         Assert.Equal([21], Counts("gigaam"));
         Assert.Equal([28, 28, 28, 28, 28, 28], Counts("nemotron"));
         Assert.Equal(44, ModelCatalog.Languages.Count);

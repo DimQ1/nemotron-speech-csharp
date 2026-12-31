@@ -20,15 +20,16 @@ public sealed class Unit_ParakeetWordMarkTests : IDisposable
 
     /// <param name="more">Further keys of config.json, starting with a comma.</param>
     /// <param name="vocab">The words of the two tokens.</param>
+    /// <param name="memory">The encoder asks whether it was Russian a step ago and hears twice as well when it was.</param>
     /// <param name="language">The encoder takes a language: it is deaf when told "en" (tools/converters/Alloy/scripts/make_toy_geometry_model.py).</param>
-    private string MakeFolder(string more = "", string vocab = "▁a 0\nb 1\n<blk> 2\n", bool language = false)
+    private string MakeFolder(string more = "", string vocab = "▁a 0\nb 1\n<blk> 2\n", bool language = false, bool memory = false)
     {
         var dir = Path.Combine(_root, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var toy = Path.Combine(AppContext.BaseDirectory, "Fixtures");
         foreach (var f in new[] { "decoder_joint-model.onnx", "nemo128.onnx" })
             File.Copy(Path.Combine(toy, "toy-geometry", f), Path.Combine(dir, f));
-        File.Copy(Path.Combine(toy, language ? "toy-language" : "toy-geometry", "encoder-model.onnx"), Path.Combine(dir, "encoder-model.onnx"));
+        File.Copy(Path.Combine(toy, language ? "toy-language" : memory ? "toy-memory" : "toy-geometry", "encoder-model.onnx"), Path.Combine(dir, "encoder-model.onnx"));
         File.WriteAllText(Path.Combine(dir, "vocab.txt"), vocab);
         File.WriteAllText(Path.Combine(dir, "config.json"), "{ " + Geometry + more + " }");
         return dir;
@@ -201,6 +202,37 @@ public sealed class Unit_ParakeetWordMarkTests : IDisposable
         Assert.All(text.ToString().Split(' '), w => Assert.Equal("b", w));   // no word glued to the next one, no double blank
     }
 
+    /// <summary>
+    /// A token without a duration leaves the boundary on the frame that emitted it. After the pause the decoder starts anew and saw that frame again: the
+    /// word was written on every step until the next sentence ("она" eleven times).
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(", \"fresh_context_after_pause\": 1")]
+    public void Pause_ShouldNotWriteTheLastWordAgain_WhenTokensHaveNoDuration(string more)
+    {
+        var folder = MakeFolder(more);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "toy-rnnt", "decoder_joint-model.onnx"), Path.Combine(folder, "decoder_joint-model.onnx"), overwrite: true);
+        using var recognizer = new ParakeetTdtRecognizer(folder, refineTimings: false);
+        var text = Stream(recognizer, Tones(4.0, 0.04, 0.04)).Sum(r => Letters(r.Final)) + Letters(recognizer.FlushUtterance().Final);
+        Assert.Equal(2, text);   // two short sounds, a word each
+    }
+
+    /// <summary>The hybrid needs more to leave Russian than to stay in it, so it is told whether the step before was Russian (the last value of its frames).</summary>
+    [Fact]
+    public void HeardRussian_ShouldBeToldToTheNextStep_UntilTheStreamIsReset()
+    {
+        float[] soft = [.. Tones(0.5, 1.28).Select(x => x * 0.4f)];   // too soft for the toy model, unless it was told
+        using var recognizer = new ParakeetTdtRecognizer(MakeFolder(memory: true), refineTimings: false);
+        int Count(params float[][] parts) => parts.Sum(p => Stream(recognizer, p).Sum(r => Letters(r.Final))) + Letters(recognizer.FlushUtterance().Final);
+
+        Assert.Equal(0, Count(soft));
+        recognizer.ResetStreamingState();
+        Assert.InRange(Count(Tones(0.5, 1.28), soft), 60, 68);        // the loud tone and, after it, the soft one
+        recognizer.ResetStreamingState();
+        Assert.Equal(0, Count(soft));
+    }
+
     // ── word times ──────────────────────────────────────────────────────
 
     [Fact]
@@ -240,6 +272,37 @@ public sealed class Unit_ParakeetWordMarkTests : IDisposable
         var words = results.Where(r => r.FinalWords is not null).SelectMany(r => r.FinalWords!).ToList();
         foreach (double start in new[] { 3.0, 7.28, 11.56 })                // the clock goes on
             Assert.Contains(words, w => Math.Abs(w.StartSeconds - start) < 0.06);
+    }
+
+    /// <summary>
+    /// The encoder forgets the last sentence when somebody speaks up again, not in the pause: a model that has forgotten whom it listened to writes down
+    /// people in the background (Common Voice with four other voices 15 dB below: 199 errors instead of 72). What the encoder computes shows it: after
+    /// a new start the window holds no frame from before the pause.
+    /// </summary>
+    [Theory]
+    [InlineData(0.5, 0.0, true)]       // as loud as before
+    [InlineData(0.05, 0.0, true)]      // 20 dB quieter in a quiet room: another speaker
+    [InlineData(0.05, 0.05, false)]    // no louder than what is heard in the pauses all the time
+    [InlineData(0.5, 0.05, true)]
+    public void FreshContext_ShouldStartWithTheNextVoice(double loudness, double background, bool startsAnew)
+    {
+        float[] Heard(float[] audio, double gain) =>
+            [.. audio.Select((x, i) => x == 0 ? (float)(background * Math.Sin(2 * Math.PI * 300 * i / Rate)) : (float)(x * gain))];
+        float[] sentence = Heard(Tones(3.0, 1.28), 1), next = Heard([.. Tones(0.0, 1.28), .. new float[2 * Rate]], loudness / 0.5);
+        double Encoded(string more)
+        {
+            using var recognizer = new ParakeetTdtRecognizer(MakeFolder(more), refineTimings: false);
+            Stream(recognizer, sentence);
+            double before = recognizer.EncodedSeconds;
+            Stream(recognizer, next);
+            return recognizer.EncodedSeconds - before;
+        }
+
+        double remembers = Encoded(""), forgets = Encoded(", \"fresh_context_after_pause\": 1");
+        if (startsAnew)
+            Assert.True(forgets < remembers - 1, $"{forgets:F1} s against {remembers:F1} s");
+        else
+            Assert.Equal(remembers, forgets, 3);
     }
 
     public void Dispose()
