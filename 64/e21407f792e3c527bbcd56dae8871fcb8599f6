@@ -1,0 +1,29 @@
+libraries/SpeechLib/src/SpeechLib.Providers/ParakeetRoomToneGate.cs
+  s_8ef840f9de9e5b::t_35dd45c4996850 119-172
+libraries/SpeechLib/src/SpeechLib.Providers/ParakeetTdtRecognizer.cs
+  s_8ef840f9de9e5b::t_d1dba40e7c83dc 141-146,347,481-482,609-611,741-744,837,840-842,845-848,850-879,1436-1440
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/SpeechLib.ParakeetTdt.Tests.csproj
+  s_8ef840f9de9e5b::t_2cb6188b532c9b 21-22
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Unit_ParakeetRoomToneGateTests.cs
+  s_8ef840f9de9e5b::t_81d3a7315ee134 146-202
+libraries/SpeechLib/tests/SpeechLib.ParakeetTdt.Tests/Unit_ParakeetWordMarkTests.cs
+  s_8ef840f9de9e5b::t_de534f970a3b99 23,25,32,205-235,277-307
+tools/converters/Alloy/scripts/make_toy_geometry_model.py
+  s_8ef840f9de9e5b::t_e61ad608ebd948 10-14,78-96,106-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "64e21407f792e3c527bbcd56dae8871fcb8599f6",
+  "prompts": {},
+  "sessions": {
+    "s_8ef840f9de9e5b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97023968-b439-45ce-9994-0ebd8c2d0ea7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
