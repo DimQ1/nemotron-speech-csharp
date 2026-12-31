@@ -1,0 +1,69 @@
+AGENTS.md
+  s_8ef840f9de9e5b::t_1dd1c33afae394 170,176,188
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ar/Models.json
+  s_8ef840f9de9e5b::t_d8ced7076e96eb 113-114
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/de/Models.json
+  s_8ef840f9de9e5b::t_d4aa49e232ab1e 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/en/Models.json
+  s_8ef840f9de9e5b::t_1ebfc8f831ad0f 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/es/Models.json
+  s_8ef840f9de9e5b::t_7d677108fc6577 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/fr/Models.json
+  s_8ef840f9de9e5b::t_b4c4a374bf51f2 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/hi/Models.json
+  s_8ef840f9de9e5b::t_cb465bdd7ec30a 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/it/Models.json
+  s_8ef840f9de9e5b::t_c63b73340324f2 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ja/Models.json
+  s_8ef840f9de9e5b::t_c7f8a097fd56ec 98-99
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ko/Models.json
+  s_8ef840f9de9e5b::t_2541850186dca9 98-99
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/nl/Models.json
+  s_8ef840f9de9e5b::t_88f600650a3749 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pl/Models.json
+  s_8ef840f9de9e5b::t_ab7060881115bb 107-108
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/pt-BR/Models.json
+  s_8ef840f9de9e5b::t_5707266d6b5f11 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/ru/Models.json
+  s_8ef840f9de9e5b::t_8d21f37f00492e 107-108
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/tr/Models.json
+  s_8ef840f9de9e5b::t_2aefe1730e6c1b 101-102
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/uk/Models.json
+  s_8ef840f9de9e5b::t_7b772e3ae3ee59 107-108
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Localization/Strings/zh-CN/Models.json
+  s_8ef840f9de9e5b::t_3ee55e99a11182 98-99
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/ModelUpgrades.cs
+  s_8ef840f9de9e5b::t_c89c5277f0e84f 126-129
+apps/VoiceType.Uno/src/VoiceType.Uno.Core/Services/Notices/ThirdPartyNotices.cs
+  s_8ef840f9de9e5b::t_47b9ecb508bdd7 138,141
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/ModelAdvisorTests.cs
+  s_8ef840f9de9e5b::t_adf8dcce43eccd 10,19,49,51
+apps/VoiceType.Uno/tests/VoiceType.Uno.Tests/ModelUpgradesTests.cs
+  s_8ef840f9de9e5b::t_dcde460dd6ed8f 153-154,165,173,180,184-187,209,216,222-223,226,264,294-295,297
+docs/voicetype.md
+  s_8ef840f9de9e5b::t_78f48d25f82b79 78,80,84-86,133
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelCatalog.cs
+  s_8ef840f9de9e5b::t_44625bc0ada5cb 22-23,25,134-140,145-147,152-158,163-164,176-177,306-320,333,349,363
+libraries/SpeechLib/src/SpeechLib.ModelDownload/ModelResearch.cs
+  s_8ef840f9de9e5b::t_f6884231d38b3c 3-7
+libraries/SpeechLib/tests/SpeechLib.ModelDownload.Tests/Unit_ModelCatalogReplacesTests.cs
+  s_8ef840f9de9e5b::t_4a2cfc40df65f2 39-57,64
+llms.txt
+  s_8ef840f9de9e5b::t_1a382134f9a583 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7feb95327c9129df2e5ea06bb0837affd2af2640",
+  "prompts": {},
+  "sessions": {
+    "s_8ef840f9de9e5b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97023968-b439-45ce-9994-0ebd8c2d0ea7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Dzmitry Shchamialiou <dzmitry.shchamialiou@ventionteams.com>"
+    }
+  }
+}
